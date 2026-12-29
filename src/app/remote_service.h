@@ -21,7 +21,8 @@ class RemoteService {
     virtual void stop()                                      = 0;
 
     virtual core::RemoteThermostatController::State state()  = 0;
-    virtual core::RemoteResult                      result() = 0; ///< Ergebnis des letzten Starts
+    virtual core::RemoteResult                      result() = 0; ///< Ergebnis des letzten Starts, gilt erst bei busy() == false
+    virtual bool                                    busy()   = 0; ///< Start oder Stopp steht noch aus
 };
 
 } // namespace app

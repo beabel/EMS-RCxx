@@ -8,7 +8,8 @@
 
 namespace app {
 
-enum class SensorType : uint8_t { None, Dht11, Dht22, Ds18b20, Sht3x, Bme280 };
+/// Neue Werte nur hinten anfügen, die Zahlen stehen im Speicher des Displays.
+enum class SensorType : uint8_t { None, Dht11, Dht22, Ds18b20, Sht3x, Bme280, Auto };
 
 /// Alle Texte enden mit einem Nullbyte. Leerer Text = noch nicht eingerichtet.
 struct Settings {
@@ -24,9 +25,8 @@ struct Settings {
 
     uint8_t circuit = 0; ///< Heizkreis dieses Displays, 0 = noch keiner gewählt
 
-    SensorType sensor            = SensorType::None;
-    int8_t     sensorDataPin     = -1; ///< -1 = Vorgabe aus hal::BOARD
-    int8_t     sensorSclPin      = -1; ///< -1 = Vorgabe aus hal::BOARD, nur für I2C
+    SensorType sensor            = SensorType::Auto; ///< Auto sucht am Sensorstecker
+    int8_t     sensorDataPin     = -1; ///< -1 = beide Pins aus hal::BOARD probieren
     float      temperatureOffset = 0;  ///< K
     float      humidityOffset    = 0;  ///< Prozentpunkte
 
