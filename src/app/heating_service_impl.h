@@ -20,6 +20,7 @@ class HeatingServiceImpl final : public HeatingService {
     static constexpr uint32_t kHomeMs       = 10 * 1000;
     static constexpr uint32_t kListMs       = 30 * 1000;
     static constexpr uint32_t kDiscoverMs   = 5 * 60 * 1000;
+    static constexpr uint32_t kProgramMs    = 2 * 60 * 1000;
     static constexpr uint32_t kJobMs        = 1000;
     static constexpr uint32_t kAfterWriteMs = 2000; ///< so lange braucht der Regler, bis er den neuen Wert meldet
     static constexpr uint32_t kFirstRetryMs = 5 * 1000;
@@ -53,6 +54,7 @@ class HeatingServiceImpl final : public HeatingService {
     HomeValues home() override;
     bool       system(core::SystemInfo & out) override;
 
+    bool      program(Program which, WeekProgram & out) override;
     void      openList(List list) override;
     ListState listState() override;
     uint32_t  listRevision() override;
@@ -92,6 +94,7 @@ class HeatingServiceImpl final : public HeatingService {
     void setLink(Link link);
     void readRange(uint32_t now);
     void pollHome(uint32_t now);
+    bool readProgram(uint32_t now);
     void execute(uint32_t now);
     bool order(const char * device, const char * name, const char * text, float value);
     void stepList(uint32_t now);
@@ -123,6 +126,7 @@ class HeatingServiceImpl final : public HeatingService {
     uint32_t               homeAt_         = 0;
     uint32_t               listAt_         = 0;
     uint32_t               discoverAt_     = 0;
+    uint32_t               programAt_[3]   = {};
     uint32_t               jobAt_          = 0;
     bool                   rangePending_   = false;
     uint8_t                assignmentNext_ = 0; ///< nächster zu prüfender Heizkreis, 0 = fertig
@@ -142,6 +146,8 @@ class HeatingServiceImpl final : public HeatingService {
     std::mutex              mutex_;
     Link                    link_ = Link::NotConfigured;
     HomeValues              home_;
+    WeekProgram             programs_[3];
+    bool                    programKnown_[3] = {};
     core::SystemInfo        system_{};
     bool                    systemKnown_ = false;
     core::CircuitAssignment assignments_[core::kMaxHeatingCircuits] = {};

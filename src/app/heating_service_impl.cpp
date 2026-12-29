@@ -148,6 +148,15 @@ uint32_t HeatingServiceImpl::localTime() {
     return days * 86400 + static_cast<uint32_t>(local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec);
 }
 
+bool HeatingServiceImpl::program(Program which, WeekProgram & out) {
+    const auto index = static_cast<size_t>(which);
+    Lock       lock(mutex_);
+    if (programKnown_[index]) {
+        out = programs_[index];
+    }
+    return programKnown_[index];
+}
+
 void HeatingServiceImpl::openList(List list) {
     ItemList old; // wird erst nach dem Entsperren freigegeben
     Lock     lock(mutex_);
@@ -327,6 +336,10 @@ bool HeatingServiceImpl::applySettings(uint32_t now, WifiPhase wifi) {
         revision_++;
         listState_ = list_ == List::None ? ListState::Empty : ListState::Loading;
         home_      = HomeValues{};
+        for (size_t i = 0; i < 3; i++) {
+            programKnown_[i] = false;
+            programAt_[i]    = now;
+        }
         if (gatewayChanged) {
             systemKnown_ = false;
             for (auto & assignment : assignments_) {
@@ -385,6 +398,9 @@ void HeatingServiceImpl::tick(uint32_t now, WifiPhase wifi) {
     }
     if (rangePending_) {
         readRange(now);
+        return;
+    }
+    if (readProgram(now)) {
         return;
     }
     bool listDue;
@@ -530,7 +546,7 @@ void HeatingServiceImpl::pollHome(uint32_t now) {
     JsonDocument filter;
     JsonDocument doc;
     if (circuit_ != 0) {
-        for (const char * name : {"currtemp", "seltemp", "mode", "airhumidity"}) {
+        for (const char * name : {"currtemp", "seltemp", "mode", "airhumidity", "tempautotemp", "vacationmode"}) {
             filter[static_cast<const char *>(circuitName_)][name] = true;
         }
     }
@@ -565,6 +581,17 @@ void HeatingServiceImpl::pollHome(uint32_t now) {
         }
     }
 
+    if (status == ApiStatus::Ok) {
+        // Nur Regler mit "tempautotemp" kennen eine vorübergehende Temperatur. RC30 (Produkt 67) und ES73 (76) melden
+        // den Wert zwar, EMS-ESP ändert bei ihnen aber die Tag- oder Nachttemperatur dauerhaft.
+        JsonObjectConst circuit   = doc[static_cast<const char *>(circuitName_)];
+        const float     temporary = circuit["tempautotemp"] | NAN;
+        const bool      permanent = found_.master.productId == 67 || found_.master.productId == 76;
+        values.untilNextPoint     = !std::isnan(temporary) && !permanent && !strcmp(values.mode, "auto");
+        values.overridden         = values.untilNextPoint && temporary >= (found_.fahrenheit ? 41 : 5); // sonst -1 oder 0
+        values.vacation           = isOn(circuit["vacationmode"]);
+    }
+
     filter.clear();
     for (const char * name : {"heatingactive", "outdoortemp", "errorcode"}) {
         filter[name] = true;
@@ -590,6 +617,49 @@ void HeatingServiceImpl::pollHome(uint32_t now) {
     home_ = values;
 }
 
+/// Liest höchstens ein fälliges Wochenprogramm. false, wenn nichts zu tun war.
+bool HeatingServiceImpl::readProgram(uint32_t now) {
+    if (!found_.hasMasterThermostat()) {
+        return false;
+    }
+    bool hotWater;
+    {
+        Lock lock(mutex_);
+        hotWater = list_ == List::HotWater;
+    }
+    for (size_t i = 0; i < 3; i++) {
+        if (!due(now, programAt_[i]) || (i == 0 ? circuit_ == 0 : !hotWater)) {
+            continue;
+        }
+        char path[48];
+        snprintf(path, sizeof(path), "/api/thermostat/%s/%s", i == 0 ? circuitName_ : "dhw", i == 2 ? "circswitchprogram" : "switchprogram");
+        JsonDocument filter;
+        JsonDocument doc;
+        for (const char * name : {"rc300", "absolute", "times_only", "complete"}) {
+            filter[name] = true;
+        }
+        filter["days"][0]["day"] = true;
+        for (const char * name : {"no", "minutes", "mode"}) {
+            filter["days"][0]["points"][0][name] = true;
+        }
+        const ApiStatus status = client_.readJson(path, filter, doc);
+        programAt_[i]          = now + (isMissing(status) ? kDiscoverMs : kMaxRetryMs);
+        if (!isMissing(status) && !check(status, now)) {
+            return true;
+        }
+        WeekProgram read;
+        const bool  known = status == ApiStatus::Ok && parseWeekProgram(doc, read);
+        if (known) {
+            programAt_[i] = now + kProgramMs;
+        }
+        Lock lock(mutex_);
+        programs_[i]     = read;
+        programKnown_[i] = known;
+        return true;
+    }
+    return false;
+}
+
 void HeatingServiceImpl::execute(uint32_t now) {
     Order order;
     {
@@ -611,6 +681,11 @@ void HeatingServiceImpl::execute(uint32_t now) {
     if (status == ApiStatus::Ok || status == ApiStatus::TransportError) { // auch bei verlorener Antwort kann er gewirkt haben
         homeAt_ = now + kAfterWriteMs;
         listAt_ = now + kAfterWriteMs;
+        if (strstr(order.name, "switchtime") || strstr(order.name, "prog")) {
+            for (uint32_t & at : programAt_) {
+                at = now + kAfterWriteMs;
+            }
+        }
     }
     if (status == ApiStatus::TransportError) {
         check(status, now);

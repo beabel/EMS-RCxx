@@ -1,0 +1,27 @@
+# Anlage 5: CW100, sechs feste Plätze je Tag
+level 1
+wait 6000
+expect Komfort bis 22:00
+tap Heizung
+wait 3000
+tap Zeitprogramm
+tap Programmschaltzeit
+expect Dienstag
+expect frei
+shot tag_fest
+tap 08:00
+shot schaltzeit_fest
+at 290 55
+tap Übernehmen
+tap 05:30
+at 290 55
+tap Übernehmen
+tap Speichern
+wait 5000
+written thermostat/hc1/switchtime=tu 1 08:15 eco | thermostat/hc1/switchtime=tu 0 05:45 comfort
+tap frei  Komfort
+expect 23:00
+tap Übernehmen
+tap Speichern
+wait 5000
+written thermostat/hc1/switchtime=tu 4 23:00 comfort

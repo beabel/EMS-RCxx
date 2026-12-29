@@ -15,6 +15,7 @@
 
 #include "ui/app.h"
 #include "ui/logic/entity_rules.h"
+#include "ui/logic/schedule.h"
 #include "ui/logic/pin_guard.h"
 
 LV_FONT_DECLARE(ui_font_14)
@@ -211,6 +212,7 @@ Page * makeSettingsPage();
 Page * makeSetupPage();
 Page * makeCircuitPage();
 Page * makeCurvePage();
+uint32_t modeColor(const char * mode); ///< Farbe einer Stufe im Zeitprogramm
 Page * makeRemotePage();
 Page * makeSensorPage();
 

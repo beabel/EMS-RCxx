@@ -348,6 +348,54 @@ void test_write_reaches_gateway_once_and_is_read_back() {
     TEST_ASSERT_GREATER_THAN(1, plant.gateway.received.size());
 }
 
+void test_week_program_is_read_when_available() {
+    Plant       plant;
+    WeekProgram program;
+    plant.run(20000);
+    TEST_ASSERT_FALSE(plant.service.program(Program::Circuit, program)); // ältere Firmware oder anderer Regler
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+
+    Plant       second(core::WritePolicy::TestEntitiesOnly);
+    std::string days;
+    for (const char * day : {"mo", "tu", "we", "th", "fr", "sa", "su"}) {
+        days += std::string(days.empty() ? "" : ",") + "{\"day\":\"" + day + R"(","points":[{"no":0,"time":"05:30","minutes":330,"mode":"comfort"}],"empty":false})";
+    }
+    const std::string answer = R"({"hc":1,"rc300":true,"absolute":false,"complete":true,"days":[)" + days + "]}";
+    second.gateway.entityLists["thermostat/hc1/switchprogram"] = answer;
+    second.gateway.entityLists["thermostat/dhw/switchprogram"] = answer;
+    second.run(20000);
+    TEST_ASSERT_TRUE(second.service.program(Program::Circuit, program));
+    TEST_ASSERT_EQUAL(330, program.days[6][0].minutes);
+    TEST_ASSERT_FALSE(second.service.program(Program::HotWater, program));
+    second.service.openList(List::HotWater);
+    second.run(5000);
+    TEST_ASSERT_TRUE(second.service.program(Program::HotWater, program));
+    TEST_ASSERT_FALSE(second.service.program(Program::Circulation, program));
+    TEST_ASSERT_EQUAL(0, second.gateway.postCount());
+}
+
+void test_changed_target_is_temporary_only_where_the_controller_can() {
+    const auto run = [](const char * mode, const char * temporary, const char * product) {
+        Plant         plant;
+        std::string & all = plant.gateway.deviceEntities[0].second;
+        all.pop_back();
+        all += "," + entity("hc1.tempautotemp", (std::string(R"("type":"number","writeable":true,"value":)") + temporary).c_str()) + "}";
+        const std::string old = R"("hc1.mode":{"fullname":"hc1.mode","readable":true,"type":"enum","enum":["Manuell","auto"],"value":"auto")";
+        const size_t      at  = all.find(old);
+        TEST_ASSERT_TRUE(at != std::string::npos);
+        all.replace(at + old.size() - 6, 6, std::string("\"") + mode + "\"");
+        plant.gateway.devices.replace(plant.gateway.devices.find("158"), 3, product);
+        plant.run(5000);
+        const HomeValues home = plant.service.home();
+        return (home.untilNextPoint ? 1 : 0) + (home.overridden ? 2 : 0);
+    };
+    TEST_ASSERT_EQUAL(1, run("auto", "-1", "158"));
+    TEST_ASSERT_EQUAL(3, run("auto", "22.5", "158"));
+    TEST_ASSERT_EQUAL(1, run("auto", "0", "86")); // RC35
+    TEST_ASSERT_EQUAL(0, run("Manuell", "-1", "158"));
+    TEST_ASSERT_EQUAL(0, run("auto", "0", "67")); // RC30: ändert die Tagestemperatur
+}
+
 void test_write_is_blocked_in_safe_mode() {
     Plant plant(core::WritePolicy::TestEntitiesOnly);
     plant.run(3000);
@@ -488,6 +536,8 @@ void run_connection_tests() {
     RUN_TEST(test_gateway_host_never_carries_a_path);
     RUN_TEST(test_list_circuit_hot_water_and_holiday);
     RUN_TEST(test_write_reaches_gateway_once_and_is_read_back);
+    RUN_TEST(test_week_program_is_read_when_available);
+    RUN_TEST(test_changed_target_is_temporary_only_where_the_controller_can);
     RUN_TEST(test_write_is_blocked_in_safe_mode);
     RUN_TEST(test_write_is_never_caught_up_later);
     RUN_TEST(test_circuit_change_waits_for_jobs);

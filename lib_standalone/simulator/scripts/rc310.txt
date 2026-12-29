@@ -1,10 +1,12 @@
 # Anlage 0: RC310 mit drei Heizkreisen, Display bedient Heizkreis 2
 expect Heizkreis 2
+expect Komfort bis 22:00
 expect 21,3°
 shot home
 at 290 80
 at 290 80
 expect 22,5°
+expect 22,5° bis 22:00
 wait 2500
 written thermostat/hc2/seltemp=22.5
 shot home_geaendert
@@ -19,6 +21,13 @@ tap Manuell
 wait 1500
 written thermostat/hc2/mode=Manuell
 back
+wait 11000
+expect Programm ruht
+at 290 80
+expect gilt dauerhaft
+shot home_manuell
+wait 6000
+written thermostat/hc2/seltemp=23
 tap Wasser
 wait 3000
 shot wasser

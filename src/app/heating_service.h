@@ -15,6 +15,7 @@
 #include "EmsEspRestClient.h"
 #include "EntityCatalog.h"
 #include "SystemDiscovery.h"
+#include "app/week_program.h"
 
 namespace app {
 
@@ -42,7 +43,14 @@ struct HomeValues {
     char  mode[24]           = {};  ///< Betriebsart in der Sprache des Gateways
     char  fault[80]          = {};  ///< Störung im Klartext, leer = keine
     bool  heating            = false;
+
+    bool  untilNextPoint = false; ///< Eine geänderte Wunschtemperatur gilt jetzt nur bis zum nächsten Schaltpunkt
+    bool  overridden     = false; ///< Die Wunschtemperatur wurde so geändert, auch am Regler selbst
+    bool  vacation       = false; ///< Urlaub läuft, das Zeitprogramm ruht
 };
+
+/// Zeitprogramme, die das Gateway als ganze Woche liefert
+enum class Program : uint8_t { Circuit, HotWater, Circulation };
 
 /// Ein Eintrag der geöffneten Liste, Aufbau wie core::EntityInfo.
 struct Item {
@@ -71,6 +79,12 @@ class HeatingService {
     virtual Link       link()                         = 0;
     virtual HomeValues home()                         = 0;
     virtual bool       system(core::SystemInfo & out) = 0; ///< false, solange die Anlage nicht ausgelesen ist
+
+    /// Wochenprogramm. false, wenn der Regler oder die Firmware keines liefert oder es noch fehlt.
+    /// Circuit wird immer gelesen, die beiden anderen nur, solange die Liste HotWater offen ist.
+    virtual bool program(Program, WeekProgram &) {
+        return false;
+    }
 
     /// Lädt eine Liste im Hintergrund. Es liegt immer nur eine im RAM, None gibt sie frei.
     virtual void      openList(List list)                                             = 0;

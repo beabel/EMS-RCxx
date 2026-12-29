@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -113,7 +114,23 @@ struct MemorySession : app::RemoteSessionStorage {
     }
 };
 
-uint32_t clockMs = 0; // eigene Uhr, damit Skripte schneller als in Echtzeit laufen
+bool     scripted = false;
+uint32_t clockMs  = 0; // eigene Uhr, damit Skripte schneller als in Echtzeit laufen
+
+} // namespace
+
+/// Skripte laufen immer am Dienstag, 29.12.2026, ab 17:10 Uhr. Ersetzt die Uhr der C-Bibliothek nur in diesem Programm.
+extern "C" time_t time(time_t * out) noexcept {
+    timespec now{};
+    clock_gettime(CLOCK_REALTIME, &now);
+    const time_t value = scripted ? 1798560600 + clockMs / 1000 : now.tv_sec;
+    if (out) {
+        *out = value;
+    }
+    return value;
+}
+
+namespace {
 
 struct Simulation {
     simulator::Plant        plant;
@@ -395,6 +412,9 @@ int main(int argc, char ** argv) {
         }
     }
 
+    scripted = script != nullptr;
+    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+    tzset();
     lv_init();
     static Simulation  sim(plant, configured, locked);
     const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }};

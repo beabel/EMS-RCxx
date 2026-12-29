@@ -91,6 +91,14 @@ size_t splitPath(const char * path, string_view (&segments)[kMaxSegments]) {
     }
 }
 
+// Lesende Befehle: thermostat.cpp registriert sie mit Command::add_json, sie ändern nichts und senden nichts auf den Bus.
+bool isSwitchProgram(const string_view (&s)[kMaxSegments]) {
+    if (s[0] != "thermostat") {
+        return false;
+    }
+    return s[1].substr(0, 2) == "hc" ? s[2] == "switchprogram" : s[1] == "dhw" && (s[2] == "switchprogram" || s[2] == "circswitchprogram");
+}
+
 bool isReadAllowed(const string_view (&s)[kMaxSegments], size_t n) {
     if (n == 2 && s[0] == "system") {
         return s[1] == "info";
@@ -103,7 +111,7 @@ bool isReadAllowed(const string_view (&s)[kMaxSegments], size_t n) {
     case 2: // /api/thermostat/values
         return isOneOf(s[1], kLists);
     case 3: // /api/thermostat/hc1/values oder /api/custom/test_x/value
-        return isCircuit(s[1]) ? heating && isOneOf(s[2], kLists) : isEntity(s[1]) && isOneOf(s[2], kAttributes);
+        return isCircuit(s[1]) ? heating && (isOneOf(s[2], kLists) || isSwitchProgram(s)) : isEntity(s[1]) && isOneOf(s[2], kAttributes);
     case 4: // /api/thermostat/hc1/control/value
         return heating && isCircuit(s[1]) && isEntity(s[2]) && isOneOf(s[3], kAttributes);
     default:

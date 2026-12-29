@@ -18,7 +18,17 @@ written thermostat/hc2/switchtime=tu 0 05:45 comfort | thermostat/hc2/switchtime
 at 290 55
 wait 6000
 expect Mittwoch
-written thermostat/hc2/switchtime=we
+# Blättern sendet nichts an den Regler
+written
+tap + Zeit
+tap Übernehmen
+tap + Zeit
+expect 23:00
+at 290 55
+tap Übernehmen
+absent + Zeit
+expect Höchstens 6 Zeiten je Tag
+shot tag_voll
 back
 back
 back

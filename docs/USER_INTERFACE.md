@@ -15,7 +15,16 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×24
 
 - Was bedienbar ist, entscheidet allein das Gateway. `src/ui/logic/entity_rules.cpp` ordnet bekannte Namen in Themen und Menü-Tiefen ein. Unbekannte Einstellungen erscheinen unter „Fachmann“ in „Weitere“.
 - Raumtemperaturen lassen sich von 5 bis 30 °C einstellen, Warmwasser von 20 bis 80 °C. Über 60 °C erscheint eine Warnung.
-- Zeitprogramme: Regler wie RC300 zeigen einen ganzen Tag mit bis zu sechs Schaltzeiten, RC30 und RC35 einzelne Schaltpunkte.
+- Zeitprogramme, Grenzen nach `thermostat.cpp` von EMS-ESP:
+
+  | Regler | Plätze | Raster | Besonderheit |
+  | --- | --- | --- | --- |
+  | RC300, RC310, BC400, UI800 (Heizkreis, Warmwasser, Zirkulation) | 6 je Tag | 15 min | Reihenfolge frei, das Display sortiert |
+  | RC200, CW100, CR120, CR50 (Heizkreis) | 6 je Tag | 15 min | Stufen fest, Uhrzeiten müssen aufsteigen |
+  | RC35, RC30, RC20 (Heizkreis, je nach Regler Warmwasser und Zirkulation) | 42 je Woche | 10 min | keine Grenze je Tag |
+
+- Die Hauptseite zeigt den heutigen Tag als Leiste mit der aktuellen Uhrzeit. Dafür liest das Display `thermostat/hc<x>/switchprogram` (EMS-ESP ab 3.10, Regler der Reihen RC300 und RC100/CW100). Fehlt das, zeigt es nur die Betriebsart.
+- Eine geänderte Wunschtemperatur gilt im Automatikbetrieb bis zum nächsten Schaltpunkt, wenn der Regler `tempautotemp` kennt. In den anderen Betriebsarten gilt sie dauerhaft.
 - Ein Urlaubszeitraum lässt sich über das Gateway nicht löschen. „Beenden“ setzt ihn deshalb in die Vergangenheit.
 - Die Fachmann-Ebene bleibt nach der PIN fünf Minuten ohne Bedienung offen. Nach fünf falschen Eingaben ist sie eine Minute gesperrt.
 - Mit `TEST_SAFE_MODE` meldet das Display bei Änderungen „Testbetrieb“ und sendet nichts an die Heizung.
@@ -26,7 +35,7 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×24
 - Nur die oberste Seite besteht aus Widgets. Listen werden geblättert, das hält den Speicher klein.
 - `src/ui/logic/` kommt ohne LVGL aus und wird in `test/test_ui/` geprüft.
 
-Der Simulator bringt fünf erfundene Anlagen mit und spielt Skripte ab:
+Der Simulator bringt sechs erfundene Anlagen mit (`--plant 0` bis `--plant 5`), stellt bei Skripten die Uhr auf Dienstag, 29.12.2026, 17:10 und spielt Skripte ab:
 
 ```sh
 .pio/build/simulator_320x240/program --plant 1

@@ -1,7 +1,9 @@
 #include <unity.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "ui/logic/entity_rules.h"
 #include "ui/logic/pin_guard.h"
@@ -223,6 +225,155 @@ void test_date_range_round_trip() {
     TEST_ASSERT_FALSE(parseDateRange("", from, to));
 }
 
+// --- Wochenprogramm ---
+
+app::WeekProgram week(bool timesOnly = false) {
+    app::WeekProgram out;
+    out.timesOnly = timesOnly;
+    out.editable  = true;
+    for (auto & day : out.days) {
+        day[0] = {330, app::WeekProgram::Comfort};
+        day[1] = {480, app::WeekProgram::Eco};
+        day[2] = {930, app::WeekProgram::Comfort};
+        day[3] = {1320, app::WeekProgram::Eco};
+    }
+    return out;
+}
+
+constexpr uint32_t kTuesday = 1798502400; // 29.12.2026, 00:00
+
+app::HomeValues home(const char * mode, bool untilNext, bool overridden) {
+    app::HomeValues values;
+    snprintf(values.mode, sizeof(values.mode), "%s", mode);
+    values.roomTarget     = 21.5f;
+    values.untilNextPoint = untilNext;
+    values.overridden     = overridden;
+    return values;
+}
+
+void expectLine(const char * expected, const app::HomeValues & values, const app::WeekProgram * program, uint32_t time, float changed = NAN) {
+    char text[64];
+    programLine(values, program, time, changed, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING(expected, text);
+}
+
+void test_program_line_names_the_running_section() {
+    const app::WeekProgram program = week();
+    TEST_ASSERT_EQUAL(1, weekday(kTuesday));
+    expectLine("Komfort bis 22:00", home("auto", true, false), &program, kTuesday + 17 * 3600);
+    expectLine("Absenken bis 05:30", home("auto", true, false), &program, kTuesday + 60); // läuft seit Montag
+    expectLine("Absenken bis Mi 05:30", home("auto", true, false), &program, kTuesday + 22 * 3600); // genau zum Schaltpunkt
+    expectLine("", home("auto", true, false), &program, 0); // Uhr nicht gestellt
+    const app::WeekProgram empty;
+    expectLine("", home("auto", true, false), &empty, kTuesday);
+}
+
+void test_program_line_says_how_long_a_change_lasts() {
+    const app::WeekProgram program = week();
+    const uint32_t         time    = kTuesday + 17 * 3600;
+    expectLine("22,5° bis 22:00", home("auto", true, false), &program, time, 22.5f);
+    expectLine("21,5° bis 22:00", home("auto", true, true), &program, time); // auch am Regler geändert
+    expectLine("22,5° bis zum nächsten Schaltpunkt", home("auto", true, false), nullptr, time, 22.5f); // RC35
+    expectLine("", home("auto", false, false), nullptr, time, 22.5f); // Wirkung unklar: nichts behaupten
+    expectLine("22,5° gilt dauerhaft", home("Manuell", false, false), &program, time, 22.5f);
+    expectLine("Programm ruht", home("Manuell", false, false), &program, time);
+    expectLine("Programm ruht", home("aus", false, false), &program, time, 22.5f);
+    app::HomeValues vacation = home("auto", true, false);
+    vacation.vacation        = true;
+    expectLine("Urlaub, Programm ruht", vacation, &program, time);
+}
+
+void test_week_program_is_read_from_the_gateway() {
+    JsonDocument     json;
+    app::WeekProgram program;
+    std::string      text = R"({"rc300":true,"absolute":false,"times_only":false,"complete":true,"days":[)";
+    for (const char * day : {"mo", "tu", "we", "th", "fr", "sa", "su"}) {
+        text += std::string(R"({"day":")") + day + R"(","points":[{"no":0,"minutes":330,"mode":"comfort"},{"no":3,"minutes":1320,"mode":"eco+"}]},)";
+    }
+    text.back() = ']';
+    deserializeJson(json, text + "}");
+    TEST_ASSERT_TRUE(app::parseWeekProgram(json, program));
+    TEST_ASSERT_TRUE(program.editable);
+    TEST_ASSERT_EQUAL(330, program.days[6][0].minutes);
+    TEST_ASSERT_EQUAL(app::WeekProgram::kEmpty, program.days[6][1].minutes); // Lücken bleiben erhalten
+    TEST_ASSERT_EQUAL(app::WeekProgram::EcoPlus, program.days[6][3].value);
+
+    json["complete"] = false;
+    TEST_ASSERT_FALSE(app::parseWeekProgram(json, program));
+    json["complete"]                      = true;
+    json["days"][2]["points"][0]["mode"] = "2A";
+    TEST_ASSERT_TRUE(app::parseWeekProgram(json, program));
+    TEST_ASSERT_FALSE(program.editable);
+    json["days"][2]["points"][0]["no"] = 6;
+    TEST_ASSERT_FALSE(app::parseWeekProgram(json, program));
+}
+
+void test_week_program_with_temperatures() {
+    app::WeekProgram program;
+    program.absolute    = true;
+    program.days[1][0]  = {360, 43};
+    const Schedule plan = fromWeek(program, 1);
+    TEST_ASSERT_EQUAL_STRING("21.5", plan.points[0].mode);
+    program.days[1][0] = {};
+    toWeek(plan, program);
+    TEST_ASSERT_EQUAL(43, program.days[1][0].value);
+    expectLine("21,5° bis Di 06:00", home("auto", true, false), &program, kTuesday + 7 * 3600);
+}
+
+// Prüft wie set_rc300_switchtime: Nach jedem einzelnen Auftrag müssen die Uhrzeiten aufsteigen.
+void expectOrderAccepted(const uint16_t (&from)[6], const uint16_t (&to)[6]) {
+    Schedule before;
+    before.format     = Schedule::Format::Day;
+    before.fixedSlots = true;
+    before.count      = 6;
+    Schedule after    = before;
+    for (int i = 0; i < 6; i++) {
+        before.points[i].minutes = from[i];
+        after.points[i].minutes  = to[i];
+    }
+    uint8_t       order[6];
+    const uint8_t count = writeOrder(before, after, order);
+    for (uint8_t n = 0; n < count; n++) {
+        before.points[order[n]] = after.points[order[n]];
+        uint16_t last           = 0;
+        for (const SwitchPoint & point : before.points) {
+            if (point.minutes != Schedule::kEmpty) {
+                TEST_ASSERT_TRUE(last == 0 || point.minutes > last);
+                last = point.minutes;
+            }
+        }
+    }
+    for (int i = 0; i < 6; i++) {
+        TEST_ASSERT_EQUAL(to[i], before.points[i].minutes);
+    }
+}
+
+void test_fixed_slots_are_written_in_an_accepted_order() {
+    constexpr uint16_t e = Schedule::kEmpty;
+    expectOrderAccepted({330, 480, 930, 1320, e, e}, {500, 600, 1330, 1400, e, e});
+    expectOrderAccepted({500, 600, 1330, 1400, e, e}, {330, 480, 930, 1320, e, e});
+    expectOrderAccepted({100, 200, 300, 400, 500, 600}, {150, 350, 360, 370, 700, 800});
+    expectOrderAccepted({100, 200, 300, e, 500, 600}, {e, 50, 60, 70, 80, e});
+    expectOrderAccepted({100, 200, 300, 400, 500, 600}, {100, 200, 300, 400, 500, 600});
+}
+
+void test_fixed_slots_stay_between_their_neighbours() {
+    const Schedule plan = fromWeek(week(true), 0);
+    uint16_t       low;
+    uint16_t       high;
+    TEST_ASSERT_EQUAL(6, plan.count);
+    TEST_ASSERT_EQUAL_STRING("eco", plan.points[5].mode);
+    TEST_ASSERT_TRUE(fixedRange(plan, 1, low, high));
+    TEST_ASSERT_EQUAL(345, low);
+    TEST_ASSERT_EQUAL(915, high);
+    TEST_ASSERT_TRUE(fixedRange(plan, 5, low, high));
+    TEST_ASSERT_EQUAL(1335, low);
+    TEST_ASSERT_EQUAL(1425, high);
+    char text[32];
+    TEST_ASSERT_TRUE(formatPoint(plan, 5, text, sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("mo 5 not_set", text);
+}
+
 // --- Fachmann-PIN ---
 
 void test_pin_unlock_expires_without_use() {
@@ -275,6 +426,12 @@ int main() {
     RUN_TEST(test_points_are_sorted_and_duplicates_found);
     RUN_TEST(test_dates_cross_month_and_year);
     RUN_TEST(test_date_range_round_trip);
+    RUN_TEST(test_program_line_names_the_running_section);
+    RUN_TEST(test_program_line_says_how_long_a_change_lasts);
+    RUN_TEST(test_week_program_is_read_from_the_gateway);
+    RUN_TEST(test_week_program_with_temperatures);
+    RUN_TEST(test_fixed_slots_are_written_in_an_accepted_order);
+    RUN_TEST(test_fixed_slots_stay_between_their_neighbours);
     RUN_TEST(test_pin_unlock_expires_without_use);
     RUN_TEST(test_pin_locks_out_after_five_failures);
     RUN_TEST(test_pin_survives_clock_overflow);

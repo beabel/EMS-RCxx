@@ -19,7 +19,7 @@
 
 1. Geschrieben wird nur mit POST auf `/api/custom/test_*`.
 2. Vor jedem Schreiben fragt der Client den Speicherort der Entität ab. Nur `ram` und `nvs` sind erlaubt. Eine Custom Entity mit Speicherort `ems` schreibt auf den Heizungsbus, auch wenn sie `test_*` heißt, und wird blockiert.
-3. Auch GET ist auf eine feste Liste begrenzt, weil EMS-ESP über GET Befehle ausführt, zum Beispiel `/api/system/restart` oder `/api?device=...&data=...`.
+3. Auch GET ist auf eine feste Liste begrenzt, weil EMS-ESP über GET Befehle ausführt, zum Beispiel `/api/system/restart` oder `/api?device=...&data=...`. Als einzige Befehle sind `switchprogram` und `circswitchprogram` erlaubt, sie liefern nur das Wochenprogramm.
 4. Blockierte Anfragen liefern `ApiStatus::BlockedBySafetyGuard`. Es geht nichts ins Netz.
 
 Zur Laufzeit lässt sich der Schutz nicht abschalten. Nur mit einem `SimulatedTransport`, also ohne echtes Gateway, ist die Regel frei wählbar. Das braucht der Test des Fernthermostats. Ein Transport, der ins Netzwerk sendet, darf nie von `SimulatedTransport` erben und darf Weiterleitungen nicht folgen.

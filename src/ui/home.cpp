@@ -46,6 +46,8 @@ class HomePage : public Page {
     static constexpr uint32_t kHoldMs      = 45000; // so lange kann es dauern, bis das Gateway den neuen Wert meldet
 
     void change(int direction);
+    void showProgram(bool normal);
+    void drawProgram(uint32_t time, bool resting, bool temporary);
     void openStatus();
 
     float    wanted_  = NAN; ///< am Display gewählt, vom Gateway noch nicht bestätigt
@@ -65,6 +67,11 @@ class HomePage : public Page {
     lv_obj_t * status_;
     lv_obj_t * statusIcon_;
     lv_obj_t * statusText_;
+    app::WeekProgram week_;
+    bool             hasWeek_ = false;
+    uint32_t         drawn_   = 0; ///< Prüfsumme der gezeichneten Leiste
+    lv_obj_t *       program_;
+    lv_obj_t *       until_;
     lv_obj_t * mode_;
     lv_obj_t * outdoor_;
 };
@@ -89,7 +96,7 @@ void HomePage::build(lv_obj_t * root) {
     const int32_t   width = hal::BOARD.width;
     const int32_t   high  = hal::BOARD.height;
     const int32_t   line  = lv_font_get_line_height(m.text);
-    const int32_t   tiles = high * 22 / 100;
+    const int32_t   tiles = high * 18 / 100;
 
     clock_ = label(root, "", color::kMuted);
     lv_obj_align(clock_, LV_ALIGN_TOP_LEFT, m.pad, m.pad);
@@ -100,8 +107,9 @@ void HomePage::build(lv_obj_t * root) {
 
     // Raumtemperatur links, Wunschtemperatur mit großen Tasten rechts
     const int32_t top    = line + 2 * m.pad;
-    const int32_t status = m.button;
-    const int32_t middle = high - top - status - tiles - 3 * m.pad;
+    const int32_t status = line + 2 * m.pad;
+    const int32_t plan   = line + 5 * m.pad;
+    const int32_t middle = high - top - plan - status - tiles - 4 * m.pad;
 
     lv_obj_t * left = box(root);
     lv_obj_set_pos(left, m.pad, top);
@@ -109,9 +117,9 @@ void HomePage::build(lv_obj_t * root) {
     roomCaption_ = label(left, "", color::kMuted);
     lv_obj_align(roomCaption_, LV_ALIGN_TOP_LEFT, 2, 0);
     room_ = label(left, "", color::kText, &ui_font_48);
-    lv_obj_align(room_, LV_ALIGN_LEFT_MID, 0, line / 4);
+    lv_obj_align(room_, LV_ALIGN_LEFT_MID, 0, line / 2);
     humidity_ = label(left, "", color::kMuted);
-    lv_obj_align(humidity_, LV_ALIGN_BOTTOM_LEFT, 2, 0);
+    lv_obj_align(humidity_, LV_ALIGN_TOP_RIGHT, -m.pad, 0);
 
     lv_obj_t * right = box(root);
     lv_obj_set_pos(right, width / 2, top);
@@ -129,8 +137,23 @@ void HomePage::build(lv_obj_t * root) {
     lv_obj_align(minus_, LV_ALIGN_BOTTOM_LEFT, 0, 0);
     lv_obj_align(plus_, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
 
+    // Betriebsart, was gerade gilt und bis wann, darunter der heutige Tag
+    lv_obj_t * program = card(root);
+    lv_obj_set_pos(program, m.pad, top + middle + m.pad);
+    lv_obj_set_size(program, width - 2 * m.pad, plan);
+    lv_obj_set_style_pad_ver(program, m.pad / 2, 0);
+    lv_obj_add_event_cb(program, [](lv_event_t * e) { static_cast<HomePage *>(lv_event_get_user_data(e))->openStatus(); }, LV_EVENT_CLICKED, this);
+    mode_ = label(program, "", color::kHeat);
+    lv_obj_align(mode_, LV_ALIGN_TOP_LEFT, 0, 0);
+    until_ = label(program, "");
+    lv_obj_align(until_, LV_ALIGN_TOP_RIGHT, 0, 0);
+    program_ = box(program);
+    lv_obj_set_size(program_, LV_PCT(100), 3 * m.pad);
+    lv_obj_align(program_, LV_ALIGN_BOTTOM_MID, 0, 0);
+    drawn_ = 0;
+
     status_ = card(root);
-    lv_obj_set_pos(status_, m.pad, top + middle + m.pad);
+    lv_obj_set_pos(status_, m.pad, top + middle + plan + 2 * m.pad);
     lv_obj_set_size(status_, width - 2 * m.pad, status);
     lv_obj_set_style_pad_ver(status_, 0, 0);
     lv_obj_set_flex_flow(status_, LV_FLEX_FLOW_ROW);
@@ -141,7 +164,6 @@ void HomePage::build(lv_obj_t * root) {
     lv_label_set_long_mode(statusText_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_flex_grow(statusText_, 1);
     lv_obj_set_height(statusText_, line);
-    mode_    = label(status_, "", color::kHeat);
     outdoor_ = label(status_, "", color::kMuted);
 
     const struct {
@@ -156,7 +178,7 @@ void HomePage::build(lv_obj_t * root) {
         lv_obj_t * tile = card(row);
         lv_obj_set_flex_grow(tile, 1);
         lv_obj_set_height(tile, LV_PCT(100));
-        lv_obj_set_style_pad_all(tile, m.pad - 2, 0);
+        lv_obj_set_style_pad_all(tile, m.pad / 4, 0);
         lv_obj_align(label(tile, item.icon, item.color, &ui_font_20), LV_ALIGN_TOP_MID, 0, 0);
         lv_obj_align(label(tile, item.text), LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_add_event_cb(
@@ -262,7 +284,7 @@ void HomePage::tick() {
     const float humidity = std::isnan(values_.humidity) ? sensor.humidity : values_.humidity;
     text[0] = '\0';
     if (!std::isnan(humidity)) {
-        snprintf(text, sizeof(text), "%.0f %% Feuchte", static_cast<double>(humidity));
+        snprintf(text, sizeof(text), "%s %.0f %%", icon::kWater, static_cast<double>(humidity));
     }
     setText(humidity_, text);
     formatDegrees(std::isnan(wanted_) ? values_.roomTarget : wanted_, text, sizeof(text));
@@ -300,9 +322,7 @@ void HomePage::tick() {
     setText(statusIcon_, symbol);
     lv_obj_set_style_text_color(statusIcon_, lv_color_hex(symbolColor), 0);
     setText(statusText_, message);
-    snprintf(text, sizeof(text), "%s", normal ? values_.mode : "");
-    capitalize(text);
-    setText(mode_, text);
+    showProgram(link == app::Link::Online && settings.circuit != 0);
     text[0] = '\0';
     if (normal && !std::isnan(values_.outdoor)) {
         char degrees[12];
@@ -310,6 +330,100 @@ void HomePage::tick() {
         snprintf(text, sizeof(text), "Außen %s", degrees);
     }
     setText(outdoor_, text);
+}
+
+void HomePage::showProgram(bool normal) {
+    app::HeatingService & heating = services().heating;
+    const uint32_t        time    = heating.localTime();
+    hasWeek_                      = normal && heating.program(app::Program::Circuit, week_);
+    char text[64];
+    char mode[sizeof(values_.mode)];
+    snprintf(mode, sizeof(mode), "%s", normal && values_.mode[0] ? values_.mode : "–");
+    capitalize(mode);
+    snprintf(text, sizeof(text), "Betriebsart: %s", mode);
+    setText(mode_, text);
+    text[0] = '\0';
+    if (normal) {
+        programLine(values_, hasWeek_ ? &week_ : nullptr, time, wanted_, text, sizeof(text));
+    }
+    setText(until_, text);
+    // Ohne Leiste stehen beide Texte untereinander, ein einzelner in der Mitte
+    const bool line = hasWeek_ && time;
+    lv_obj_align(mode_, line || text[0] ? LV_ALIGN_TOP_LEFT : LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_align(until_, line ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    const bool temporary = values_.untilNextPoint && (values_.overridden || !std::isnan(wanted_));
+    lv_obj_set_style_text_color(until_, lv_color_hex(temporary ? color::kHeat : color::kText), 0);
+    drawProgram(time, values_.vacation || strcmp(values_.mode, "auto") != 0, temporary);
+}
+
+void HomePage::drawProgram(uint32_t time, bool resting, bool temporary) {
+    // Nur neu aufbauen, wenn sich etwas Sichtbares geändert hat
+    uint32_t   sum = 2166136261u;
+    const auto mix = [&sum](uint32_t value) { sum = (sum ^ value) * 16777619u; };
+    mix(hasWeek_);
+    mix(time / 60);
+    mix(resting);
+    mix(temporary);
+    for (const auto & day : week_.days) {
+        for (const auto & slot : day) {
+            mix(slot.minutes * 256u + slot.value);
+        }
+    }
+    if (sum == drawn_) {
+        return;
+    }
+    drawn_ = sum;
+    lv_obj_clean(program_);
+    if (!hasWeek_ || time == 0) {
+        return;
+    }
+
+    const Metrics & m     = metrics();
+    const int32_t   width = hal::BOARD.width - 2 * m.pad - 2 * lv_obj_get_style_pad_left(lv_obj_get_parent(program_), LV_PART_MAIN);
+    const uint8_t   today = weekday(time);
+    const int32_t   now   = static_cast<int32_t>(time / 60 % 1440);
+    const auto      part  = [&](int32_t from, int32_t to, uint32_t color) {
+        lv_obj_t * piece = box(program_);
+        lv_obj_set_pos(piece, from * width / 1440, m.pad / 2);
+        lv_obj_set_size(piece, (to - from) * width / 1440, 2 * m.pad);
+        lv_obj_set_style_bg_opa(piece, resting ? LV_OPA_30 : LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(piece, lv_color_hex(color), 0);
+        return piece;
+    };
+    int32_t                from  = 0;
+    int32_t                until = 1440; // Ende des laufenden Abschnitts
+    app::WeekProgram::Slot slot;
+    bool                   active = week_.current(today, 0, slot);
+    while (from < 1440) {
+        app::WeekProgram::Slot following;
+        uint8_t                ahead = 0;
+        const bool             more  = week_.next(today, static_cast<uint16_t>(from), ahead, following) && ahead == 0 && following.minutes < 1440;
+        const int32_t          to    = more ? following.minutes : 1440;
+        if (active) {
+            char mode[12];
+            programMode(week_, slot, mode, sizeof(mode));
+            part(from, to, modeColor(mode));
+        }
+        if (now >= from && now < to) {
+            until = to;
+        }
+        if (!more) {
+            break;
+        }
+        from   = to;
+        slot   = following;
+        active = true;
+    }
+    if (temporary && !resting) { // so lange gilt die geänderte Temperatur
+        lv_obj_t * piece = part(now, until, color::kGood);
+        lv_obj_set_style_border_width(piece, 1, 0);
+        lv_obj_set_style_border_color(piece, lv_color_hex(color::kText), 0);
+    }
+    lv_obj_t * marker = box(program_);
+    lv_obj_set_size(marker, m.pad / 2 + 1, 3 * m.pad);
+    lv_obj_set_pos(marker, now * width / 1440 - m.pad / 4, 0);
+    lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(marker, lv_color_hex(color::kText), 0);
 }
 
 } // namespace

@@ -154,6 +154,8 @@ void ui800(Plant & p) {
         p.add("thermostat", hc + "currtemp", reading(tag + "aktuelle Raumtemperatur", i == 1 ? "21.3" : "", "°C"));
         p.add("thermostat", hc + "airhumidity", reading(tag + "relative Luftfeuchte", "46", "%"));
         p.add("thermostat", hc + "mode", choice(tag + "Betriebsart", "auto", {"aus", "Manuell", "auto"}));
+        p.add("thermostat", hc + "tempautotemp", number(tag + "temporäre Solltemperatur Automatikmodus", "-1", "°C", -1, 30));
+        p.add("thermostat", hc + "switchtime", entity(tag + "Programmschaltzeit", "string", "tu 05:30 comfort, 08:00 eco, 15:30 comfort, 22:00 eco", true));
         p.add("thermostat", hc + "cooltemp", number(tag + "Kühltemperatur", "25", "°C", -1, 30));
         p.add("thermostat", hc + "hpoperatingmode", choice(tag + "WP Betriebsmodus", "auto", {"aus", "auto", "Heizen", "Kühlen"}));
         p.add("thermostat", hc + "dewoffset", number(tag + "Taupunktdifferenz", "5", "K", 2, 10));
@@ -217,10 +219,62 @@ void Plant::set(const char * type, const std::string & name, const char * value)
     }
 }
 
+// Heizkreis, Warmwasser und Zirkulation eines RC300 mit erfundenen Zeiten
+std::map<int, std::string> & Plant::week(const std::string & key) {
+    std::map<int, std::string> & week  = weeks_[key];
+    const bool                   circ  = key.find("circ") != std::string::npos;
+    const bool                   water = !circ && key.find("dhw") != std::string::npos;
+    for (int d = 0; week.size() < 7 * 2 && d < 7; d++) {
+        week[d * 6]     = std::string(d < 5 ? "05:30" : "07:00") + (circ ? " on" : " comfort");
+        week[d * 6 + 1] = std::string(d < 5 ? "08:00" : "22:30") + (circ || water ? " off" : " eco");
+        if (d < 5) {
+            week[d * 6 + 2] = std::string("15:30") + (circ ? " on" : " comfort");
+            week[d * 6 + 3] = std::string("22:00") + (circ || water ? " off" : " eco");
+        }
+    }
+    return week;
+}
+
+// Wie switch_program_toJson
+void Plant::answerProgram(const std::string & path) {
+    const size_t cut  = path.find("switchprogram");
+    std::string  name = path.substr(11, cut - 11) + "switchtime"; // "thermostat/hc2/" -> "hc2.switchtime"
+    name[name.find('/')] = '.';
+    bool supported = false;
+    for (auto & device : deviceEntities) {
+        supported |= device.first == "thermostat" && device.second.find("\"" + name + "\"") != std::string::npos;
+    }
+    if (!supported) {
+        return;
+    }
+    JsonDocument out;
+    out["rc300"]      = !timesOnly;
+    out["times_only"] = timesOnly;
+    out["absolute"]   = false;
+    out["complete"]   = true;
+    for (int day = 0; day < 7; day++) {
+        JsonObject entry = out["days"].add<JsonObject>();
+        entry["day"]     = kDays[day];
+        JsonArray points = entry["points"].to<JsonArray>();
+        for (int slot = 0; slot < 6; slot++) {
+            const std::string & point = week(name)[day * 6 + slot];
+            if (point.empty() || point == "not_set") {
+                continue;
+            }
+            JsonObject json = points.add<JsonObject>();
+            json["no"]      = slot;
+            json["time"]    = point.substr(0, 5);
+            json["minutes"] = std::stoi(point.substr(0, 2)) * 60 + std::stoi(point.substr(3, 2));
+            json["mode"]    = point.substr(6);
+        }
+    }
+    serializeJson(out, entityLists[path] = "");
+}
+
 // Wie set_rc300_switchtime und set_switchtime: Tag oder Nummer allein zeigt nur an, sonst wird ein Platz geschrieben.
 bool Plant::changeSchedule(const std::string & key, const std::string & command, std::string & shown) {
-    std::map<int, std::string> & week = weeks_[key];
     if (command.size() >= 2 && isdigit(command[0])) {
+        std::map<int, std::string> & week = weeks_[key];
         const int no = std::stoi(command.substr(0, 2));
         if (command.size() > 3) {
             week[no] = command.substr(3);
@@ -234,12 +288,7 @@ bool Plant::changeSchedule(const std::string & key, const std::string & command,
         if (command.compare(0, 2, kDays[day]) != 0) {
             continue;
         }
-        if (week.empty()) {
-            for (int d = 0; d < 7; d++) {
-                week[d * 6]     = d < 5 ? "05:30 comfort" : "07:00 comfort";
-                week[d * 6 + 1] = "22:00 eco";
-            }
-        }
+        std::map<int, std::string> & week = this->week(key);
         if (command.size() > 5) {
             week[day * 6 + command[3] - '0'] = command.substr(5);
         }
@@ -262,10 +311,24 @@ int Plant::change(const std::string & type, const std::string & name, const char
         return 400;
     }
     set(type.c_str(), name, text.c_str());
+    // Im Automatikbetrieb legt der Regler die neue Temperatur nur bis zum nächsten Schaltpunkt ab.
+    if (name.size() == 11 && name.substr(3) == ".seltemp") {
+        for (const auto & device : deviceEntities) {
+            JsonDocument all;
+            deserializeJson(all, device.second);
+            if (device.first == type && !strcmp(all[name.substr(0, 4) + "mode"]["value"] | "", "auto")) {
+                set(type.c_str(), name.substr(0, 4) + "tempautotemp", value);
+                break;
+            }
+        }
+    }
     return 200;
 }
 
 int Plant::open(const core::HttpRequest & request) {
+    if (!strncmp(request.path, "/api/thermostat/", 16) && strstr(request.path, "switchprogram")) {
+        answerProgram(request.path + 5);
+    }
     if (request.method == core::HttpMethod::Post && offline == 0 && !strncmp(request.path, "/api/", 5) && strncmp(request.path, "/api/custom/", 12)) {
         std::string  path = request.path + 5;
         const size_t cut  = path.find('/');
@@ -307,6 +370,13 @@ void loadPlant(Plant & plant, int number) {
         plant.settings = R"("readonlyMode":false,"fahrenheit":true)";
         plant.devices  = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158})";
         rc310(plant, 1, true);
+        break;
+    case 5:
+        plant.title     = "CW100, nur Uhrzeiten änderbar";
+        plant.timesOnly = true;
+        plant.devices   = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"CW100","deviceID":"0x10","productID":157})";
+        boiler(plant, true);
+        rc310(plant, 1, false);
         break;
     default:
         plant.title   = "RC310 mit drei Heizkreisen";

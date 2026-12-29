@@ -1,6 +1,9 @@
 #include "ui/logic/schedule.h"
 
+#include "ui/logic/entity_rules.h"
+
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -115,7 +118,7 @@ bool formatPoint(const Schedule & schedule, uint8_t slot, char * out, size_t siz
         length = schedule.count ? snprintf(out, size, "%02u %s %02d:%02d %s", schedule.number, kDays[schedule.day], hour, min, point.mode)
                                 : snprintf(out, size, "%02u not_set", schedule.number);
     } else {
-        length = slot < schedule.count ? snprintf(out, size, "%s %u %02d:%02d %s", kDays[schedule.day], slot, hour, min, point.mode)
+        length = slot < schedule.count && point.minutes != Schedule::kEmpty ? snprintf(out, size, "%s %u %02d:%02d %s", kDays[schedule.day], slot, hour, min, point.mode)
                                        : snprintf(out, size, "%s %u not_set", kDays[schedule.day], slot);
     }
     return length > 0 && static_cast<size_t>(length) < size;
@@ -129,14 +132,181 @@ void formatSelect(const Schedule & schedule, char * out, size_t size) {
     }
 }
 
+Schedule fromWeek(const app::WeekProgram & week, uint8_t day) {
+    Schedule out;
+    out.format     = Schedule::Format::Day;
+    out.day        = day;
+    out.fixedSlots = week.timesOnly;
+    for (uint8_t i = 0; i < Schedule::kMaxPoints; i++) {
+        const app::WeekProgram::Slot & slot = week.days[day][i];
+        if (slot.minutes == Schedule::kEmpty && !week.timesOnly) {
+            continue;
+        }
+        SwitchPoint & point = out.points[out.count++];
+        point.minutes       = slot.minutes;
+        if (week.timesOnly) { // auch leere Plätze haben ihre feste Stufe
+            snprintf(point.mode, sizeof(point.mode), "%s", i % 2 ? "eco" : "comfort");
+        } else {
+            programMode(week, slot, point.mode, sizeof(point.mode));
+        }
+    }
+    sortPoints(out);
+    return out;
+}
+
+void toWeek(const Schedule & schedule, app::WeekProgram & week) {
+    for (uint8_t i = 0; i < Schedule::kMaxPoints; i++) {
+        app::WeekProgram::Slot & slot = week.days[schedule.day][i];
+        slot                          = {};
+        if (i >= schedule.count || schedule.points[i].minutes == Schedule::kEmpty) {
+            continue;
+        }
+        slot.minutes = schedule.points[i].minutes;
+        if (week.absolute) {
+            slot.value = static_cast<uint8_t>(strtof(schedule.points[i].mode, nullptr) * 2 + 0.5f);
+            continue;
+        }
+        for (uint8_t level = app::WeekProgram::Off; level < app::WeekProgram::Other; level++) {
+            char name[sizeof(SwitchPoint::mode)];
+            programMode(week, {0, level}, name, sizeof(name));
+            slot.value = !strcmp(name, schedule.points[i].mode) ? level : slot.value;
+        }
+    }
+}
+
+uint8_t writeOrder(const Schedule & from, const Schedule & to, uint8_t (&order)[Schedule::kMaxPoints]) {
+    constexpr uint8_t n     = Schedule::kMaxPoints;
+    uint8_t           count = 0;
+    if (!to.fixedSlots) {
+        for (; count < n; count++) {
+            order[count] = count;
+        }
+        return count;
+    }
+    const auto before = [&from](uint8_t i) { return from.points[i].minutes; };
+    const auto after  = [&to](uint8_t i) { return to.points[i].minutes; };
+    for (uint8_t i = 0; i < n; i++) { // leeren geht immer
+        if (after(i) == Schedule::kEmpty && before(i) != Schedule::kEmpty) {
+            order[count++] = i;
+        }
+    }
+    for (uint8_t i = n; i-- > 0;) { // spätere Zeiten von hinten, dann ist der Nachbar schon aus dem Weg
+        if (after(i) != Schedule::kEmpty && before(i) != Schedule::kEmpty && after(i) > before(i)) {
+            order[count++] = i;
+        }
+    }
+    for (uint8_t i = 0; i < n; i++) {
+        if (after(i) != Schedule::kEmpty && before(i) != Schedule::kEmpty && after(i) < before(i)) {
+            order[count++] = i;
+        }
+    }
+    for (uint8_t i = 0; i < n; i++) {
+        if (after(i) != Schedule::kEmpty && before(i) == Schedule::kEmpty) {
+            order[count++] = i;
+        }
+    }
+    return count;
+}
+
+bool fixedRange(const Schedule & schedule, uint8_t slot, uint16_t & low, uint16_t & high) {
+    const uint16_t step = schedule.minuteStep();
+    low                 = 0;
+    high                = static_cast<uint16_t>(24 * 60 - step);
+    for (uint8_t i = 0; i < schedule.count; i++) {
+        const uint16_t minutes = schedule.points[i].minutes;
+        if (minutes == Schedule::kEmpty || i == slot) {
+            continue;
+        }
+        if (i < slot) {
+            low = static_cast<uint16_t>(minutes + step);
+        } else {
+            high = minutes < step ? 0 : static_cast<uint16_t>(minutes - step);
+            return low <= high && minutes >= step;
+        }
+    }
+    return low <= high;
+}
+
+const char * modeName(const char * mode) {
+    constexpr const char * names[][2] = {{"comfort", "Komfort"}, {"eco", "Absenken"}, {"eco+", "Eco+"}, {"off", "Aus"}, {"on", "An"}};
+    for (const auto & name : names) {
+        if (!strcmp(mode, name[0])) {
+            return name[1];
+        }
+    }
+    return mode;
+}
+
+uint8_t weekday(uint32_t localTime) {
+    return static_cast<uint8_t>((localTime / 86400 + 3) % 7); // der 1.1.1970 war ein Donnerstag
+}
+
+void programLine(const app::HomeValues & values, const app::WeekProgram * week, uint32_t localTime, float changed, char * out, size_t size) {
+    constexpr const char * shortDays[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
+    out[0]                             = '\0';
+    if (values.mode[0] == '\0') {
+        return;
+    }
+    if (values.vacation) {
+        snprintf(out, size, "Urlaub, Programm ruht");
+        return;
+    }
+    const bool  pending     = !std::isnan(changed);
+    const float temperature = pending ? changed : values.roomTarget;
+    char        what[24]    = "";
+    if ((pending || values.overridden) && !std::isnan(temperature)) {
+        formatNumber(temperature, temperature > 40 ? 1 : 0.5f, "", what, sizeof(what)); // über 40 sind es °F
+        strcat(what, "°");
+    }
+
+    if (strcmp(values.mode, "auto") != 0) { // die Übersetzungen von EMS-ESP lassen dieses Wort überall gleich
+        const bool off = !strcmp(values.mode, "off") || !strcmp(values.mode, "aus");
+        if (pending && !off) {
+            snprintf(out, size, "%s gilt dauerhaft", what);
+        } else if (week) {
+            snprintf(out, size, "Programm ruht");
+        }
+        return;
+    }
+
+    char                   until[32] = "bis zum nächsten Schaltpunkt";
+    app::WeekProgram::Slot slot;
+    const uint8_t          day     = weekday(localTime);
+    const auto             minutes = static_cast<uint16_t>(localTime / 60 % 1440);
+    uint8_t                ahead   = 0;
+    const bool             known   = week && localTime && week->next(day, minutes, ahead, slot);
+    if (known) {
+        const char * when = ahead == 0 ? "" : shortDays[(day + ahead) % 7];
+        snprintf(until, sizeof(until), "bis %s%s%02u:%02u", when, ahead ? " " : "", slot.minutes / 60, slot.minutes % 60);
+    }
+    if (what[0]) {
+        if (values.untilNextPoint) {
+            snprintf(out, size, "%s %s", what, until);
+        }
+        return; // bei den übrigen Reglern ist die Wirkung im Automatikbetrieb nicht einheitlich
+    }
+    if (known && week->current(day, minutes, slot)) {
+        char mode[12];
+        programMode(*week, slot, mode, sizeof(mode));
+        if (week->absolute) {
+            formatNumber(slot.value / 2.0f, 0.5f, "", what, sizeof(what));
+            strcat(what, "°");
+        }
+        snprintf(out, size, "%s %s", week->absolute ? what : modeName(mode), until);
+    }
+}
+
 void sortPoints(Schedule & schedule) {
+    if (schedule.fixedSlots) {
+        return;
+    }
     std::sort(schedule.points, schedule.points + schedule.count, [](const SwitchPoint & a, const SwitchPoint & b) { return a.minutes < b.minutes; });
 }
 
 bool hasDuplicateTimes(const Schedule & schedule) {
     for (uint8_t i = 0; i < schedule.count; i++) {
         for (uint8_t j = i + 1; j < schedule.count; j++) {
-            if (schedule.points[i].minutes == schedule.points[j].minutes) {
+            if (schedule.points[i].minutes != Schedule::kEmpty && schedule.points[i].minutes == schedule.points[j].minutes) {
                 return true;
             }
         }
