@@ -160,7 +160,7 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     if (status != ApiStatus::Ok && status != ApiStatus::TransportError) { // sicher abgelehnt, nichts zurückzunehmen
         store_.clear();
         session_ = RemoteSession{};
-        return RemoteResult::GatewayError;
+        return status == ApiStatus::BlockedBySafetyGuard ? RemoteResult::BlockedBySafetyGuard : RemoteResult::GatewayError;
     }
     // Nach einem Netzwerkfehler kann der Befehl trotzdem angekommen sein, deshalb auch dann zurücknehmen.
     if (status != ApiStatus::Ok || sendReading(now) != ApiStatus::Ok) {
@@ -199,12 +199,21 @@ void RemoteThermostatController::tick(uint32_t now) {
         return;
     }
     lastTryAt_ = now;
-    waitMs_    = sendReading(now) == ApiStatus::Ok ? kSendIntervalMs : kRetryIntervalMs;
+    // Seit dem letzten Senden nichts Neues gemessen: nicht so tun, als wäre der alte Wert aktuell
+    if (sensors_.temperatureAge(now) >= kSendIntervalMs) {
+        waitMs_ = kRetryIntervalMs;
+        return;
+    }
+    waitMs_ = sendReading(now) == ApiStatus::Ok ? kSendIntervalMs : kRetryIntervalMs;
 }
 
 ApiStatus RemoteThermostatController::sendReading(uint32_t now) {
-    char  url[48];
-    float temperature = sensors_.temperature();
+    char                url[48];
+    const SensorReading reading     = sensors_.current(now);
+    float               temperature = reading.temperature;
+    if (std::isnan(temperature)) { // zwischen Prüfung und Senden abgelaufen oder Sensor umgestellt
+        return ApiStatus::InvalidArgument;
+    }
     if (session_.fahrenheit) {
         temperature = temperature * 1.8f + 32.0f;
     }
@@ -216,7 +225,7 @@ ApiStatus RemoteThermostatController::sendReading(uint32_t now) {
     // Die Feuchte gehört hinter die Temperatur: EMS-ESP legt das Raumgerät erst mit remotetemp an.
     // Fällt nur der Feuchteteil aus, meldet -1 "kein Wert".
     path(url, "remotehum");
-    return client_.writeNumber(url, sensors_.hasHumidity(now) ? std::round(sensors_.humidity()) : -1.0f);
+    return client_.writeNumber(url, std::isnan(reading.humidity) ? -1.0f : std::round(reading.humidity));
 }
 
 void RemoteThermostatController::tryStop(uint32_t now) {

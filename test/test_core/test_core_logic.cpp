@@ -713,6 +713,12 @@ void test_sensor_loss_stops_cleanly() {
     for (uint32_t now = 1000; now <= 300000; now += 1000) {
         rig.tick(now);
     }
+    // Der alte Wert wird nicht noch einmal gesendet
+    assertWrites(rig,
+                 {"thermostat/hc1/control=RC200",
+                  "thermostat/hc1/remotetemp=21.5",
+                  "thermostat/hc1/remotetemp=-1",
+                  "thermostat/hc1/control=RC310"});
     TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
     TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
     TEST_ASSERT_EQUAL_STRING("RC310", rig.gateway.values["thermostat/hc1/control"].c_str());
@@ -794,13 +800,13 @@ void test_remote_is_blocked_in_safe_mode() {
     sensor.reading.temperature = 21;
     sensors.update(0);
     RemoteThermostatController remote(client, sensors, store);
-    TEST_ASSERT_TRUE(remote.start(1, "RC200", 0) == RemoteResult::GatewayError);
+    TEST_ASSERT_TRUE(remote.start(1, "RC200", 0) == RemoteResult::BlockedBySafetyGuard);
 
     RemoteSession session;
     session.hc = 1;
     strcpy(session.previousControl, "RC310");
     remote.resume(session, 0);
-    remote.tick(60000);
+    remote.tick(30000);
     remote.stop(70000);
     TEST_ASSERT_EQUAL(0, gateway.postCount());
     TEST_ASSERT_EQUAL(0, gateway.busWrites.size());

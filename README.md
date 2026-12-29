@@ -12,7 +12,7 @@ Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [
 | `esp32-8048S050C` | 5", 800×480, kapazitiver Touch | System-Bedieneinheit |
 | `es3r50t` | 5", 800×480, resistiver Touch | System-Bedieneinheit |
 
-Pins und Stecker stehen in [docs/HARDWARE_AND_PINS.md](docs/HARDWARE_AND_PINS.md).
+Pins und Stecker stehen in [docs/HARDWARE_AND_PINS.md](docs/HARDWARE_AND_PINS.md), der Raumsensor in [docs/ROOM_SENSOR.md](docs/ROOM_SENSOR.md).
 
 ## Bauen
 
@@ -31,6 +31,8 @@ npm run dev                           # Weboberfläche im Browser
 ```
 
 Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
+
+WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md).
 
 ## Zugangsdaten
 

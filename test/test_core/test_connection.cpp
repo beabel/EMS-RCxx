@@ -1,0 +1,497 @@
+// WLAN-Ablauf und Gateway-Abfrage gegen simuliertes Funkmodul und Gateway
+#include <unity.h>
+
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <string>
+#include <vector>
+
+#include "MockEmsEspRestServer.h"
+#include "app/heating_service_impl.h"
+
+using namespace app;
+using core::ApiStatus;
+
+namespace {
+
+struct MockRadio : WifiRadio {
+    bool        up       = false;
+    bool        apOpen   = false;
+    bool        inUse    = false;
+    bool        busy     = false;
+    int         attempts = 0;
+    int         scans    = 0;
+    std::string ssid;
+
+    bool connected() override {
+        return up;
+    }
+    void connect(const char * name, const char *) override {
+        attempts++;
+        ssid = name;
+    }
+    void disconnect() override {
+        up = false;
+    }
+    void openAccessPoint() override {
+        apOpen = true;
+    }
+    void closeAccessPoint() override {
+        apOpen = false;
+    }
+    bool accessPointInUse() override {
+        return inUse;
+    }
+    bool scan() override {
+        scans++;
+        return true;
+    }
+    bool radioScanning() override {
+        return busy;
+    }
+};
+
+void runWifi(WifiFlow & flow, uint32_t from, uint32_t to) {
+    for (uint32_t t = from; t <= to; t += 500) {
+        flow.tick(t);
+    }
+}
+
+void test_wifi_without_credentials_opens_access_point() {
+    MockRadio radio;
+    WifiFlow  flow(radio);
+    flow.configure("", "", true, 0);
+    runWifi(flow, 0, 600000);
+    TEST_ASSERT_TRUE(radio.apOpen);
+    TEST_ASSERT_TRUE(flow.phase() == WifiPhase::NotConfigured);
+    TEST_ASSERT_EQUAL(0, radio.attempts);
+    flow.requestScan(); // die Suche muss auch vor der Einrichtung gehen
+    flow.tick(600500);
+    TEST_ASSERT_EQUAL(1, radio.scans);
+}
+
+void test_wifi_setup_keeps_access_point_until_page_showed_address() {
+    MockRadio radio;
+    WifiFlow  flow(radio);
+    flow.configure("", "", true, 0);
+    flow.configure("Heim", "geheim123", false, 1000);
+    TEST_ASSERT_EQUAL_STRING("Heim", radio.ssid.c_str());
+    radio.up = true;
+    runWifi(flow, 1500, 1500 + WifiFlow::kCloseAfterMs - 500);
+    TEST_ASSERT_TRUE(flow.phase() == WifiPhase::Connected);
+    TEST_ASSERT_TRUE(radio.apOpen);
+    runWifi(flow, 1500 + WifiFlow::kCloseAfterMs, 1500 + WifiFlow::kCloseAfterMs);
+    TEST_ASSERT_FALSE(radio.apOpen);
+}
+
+void test_wifi_typo_does_not_lock_out() {
+    MockRadio radio;
+    WifiFlow  flow(radio);
+    flow.configure("Heim", "falsch", false, 0);
+    runWifi(flow, 0, 30 * 60000);
+    TEST_ASSERT_TRUE(flow.phase() == WifiPhase::Failed);
+    TEST_ASSERT_TRUE(radio.apOpen);
+    TEST_ASSERT_GREATER_THAN(10, radio.attempts);
+    TEST_ASSERT_LESS_THAN(40, radio.attempts);
+}
+
+void test_wifi_loss_reconnects_and_opens_access_point_late() {
+    MockRadio radio;
+    WifiFlow  flow(radio);
+    flow.configure("Heim", "geheim123", true, 0);
+    radio.up = true;
+    runWifi(flow, 0, 10000);
+    TEST_ASSERT_FALSE(radio.apOpen);
+
+    radio.up = false;
+    runWifi(flow, 10500, 10500 + WifiFlow::kOpenAfterMs - 500);
+    TEST_ASSERT_GREATER_THAN(3, radio.attempts);
+    TEST_ASSERT_FALSE(radio.apOpen);
+    runWifi(flow, 10500 + WifiFlow::kOpenAfterMs, 10500 + WifiFlow::kOpenAfterMs);
+    TEST_ASSERT_TRUE(radio.apOpen);
+
+    radio.up = true;
+    runWifi(flow, 400000, 400000 + WifiFlow::kCloseAfterMs);
+    TEST_ASSERT_TRUE(flow.phase() == WifiPhase::Connected);
+    TEST_ASSERT_FALSE(radio.apOpen);
+}
+
+void test_wifi_scan_waits_for_running_attempt() {
+    MockRadio radio;
+    WifiFlow  flow(radio);
+    flow.configure("Heim", "geheim123", false, 0);
+    flow.requestScan();
+    flow.tick(1000);
+    TEST_ASSERT_EQUAL(0, radio.scans);
+    runWifi(flow, 1500, WifiFlow::kAttemptMs + 500);
+    TEST_ASSERT_EQUAL(1, radio.scans);
+    radio.busy             = true;
+    const int attempts     = radio.attempts;
+    runWifi(flow, 21000, 60000);
+    TEST_ASSERT_EQUAL(attempts, radio.attempts); // und umgekehrt
+}
+
+// --- Gateway ---
+
+struct MemorySettings : SettingsStore {
+    Settings value;
+    Settings load() override {
+        return value;
+    }
+    bool save(const Settings & next) override {
+        value = next;
+        return true;
+    }
+};
+
+std::string entity(const char * name, const char * rest) {
+    return std::string("\"") + name + "\":{\"fullname\":\"" + name + "\",\"readable\":true," + rest + "}";
+}
+
+/// RC310 mit zwei Heizkreisen, Kessel und Warmwasser
+struct Plant {
+    MockEmsEspRestServer gateway;
+    MemorySettings       store;
+    HeatingServiceImpl   service;
+    uint32_t             now = 0;
+
+    explicit Plant(core::WritePolicy policy = core::WritePolicy::Production, bool single = false, uint8_t circuit = 1)
+        : service(gateway, store, policy, single) {
+        snprintf(store.value.gatewayHost, sizeof(store.value.gatewayHost), "ems-esp.local");
+        snprintf(store.value.gatewayKey, sizeof(store.value.gatewayKey), "test-key");
+        store.value.circuit = circuit;
+
+        std::string thermostat = "{" + entity("absent", R"("type":"boolean","writeable":true)") + "," + entity("errorcode", R"x("type":"string","value":"A11(3073)","writeable":false)x");
+        for (const std::string hc : {"hc1", "hc2"}) {
+            thermostat += "," + entity((hc + ".seltemp").c_str(), R"("type":"number","value":21.5,"min":5,"max":30,"uom":"°C","writeable":true)");
+            thermostat += "," + entity((hc + ".currtemp").c_str(), R"("type":"number","value":20.3,"uom":"°C","writeable":false)");
+            thermostat += "," + entity((hc + ".mode").c_str(), R"("type":"enum","enum":["Manuell","auto"],"value":"auto","writeable":true)");
+            thermostat += "," + entity((hc + ".vacationmode").c_str(), R"("type":"boolean","value":false,"writeable":false)");
+        }
+        gateway.deviceEntities = {
+            {"thermostat", thermostat + "}"},
+            {"boiler", "{" + entity("heatingactive", R"("type":"boolean","value":"an","writeable":false)") + ","
+                           + entity("outdoortemp", R"("type":"number","value":4.8,"writeable":false)") + ","
+                           + entity("dhw.curtemp", R"("type":"number","value":55.1,"writeable":false)") + ","
+                           + entity("dhw.onetime", R"("type":"boolean","value":false,"writeable":true)") + "}"}};
+        gateway.values.erase("thermostat/hc1/seltemp"); // sonst verdeckt der einzelne Wert Grenzen und Schreibrecht
+        gateway.values["thermostat/hc2/control"]    = "RC310";
+    }
+    void run(uint32_t ms, WifiPhase wifi = WifiPhase::Connected) {
+        for (const uint32_t end = now + ms; now < end; now += 100) {
+            service.tick(now, wifi);
+        }
+    }
+    int find(const char * device, const char * name) {
+        Item item;
+        for (size_t i = 0; service.item(i, item); i++) {
+            if (!strcmp(item.device, device) && !strcmp(item.name, name)) {
+                return static_cast<int>(i);
+            }
+        }
+        return -1;
+    }
+};
+
+void test_gateway_home_values() {
+    Plant plant;
+    TEST_ASSERT_TRUE(plant.service.link() == Link::NotConfigured);
+    plant.run(1000, WifiPhase::Connecting);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::WifiConnecting);
+    TEST_ASSERT_EQUAL(0, plant.gateway.received.size());
+    plant.run(3000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+
+    const HomeValues home = plant.service.home();
+    TEST_ASSERT_EQUAL_FLOAT(20.3f, home.room);
+    TEST_ASSERT_EQUAL_FLOAT(21.5f, home.roomTarget);
+    TEST_ASSERT_EQUAL_FLOAT(5, home.roomTargetMin);
+    TEST_ASSERT_EQUAL_FLOAT(30, home.roomTargetMax);
+    TEST_ASSERT_TRUE(home.roomTargetWritable);
+    TEST_ASSERT_EQUAL_FLOAT(4.8f, home.outdoor);
+    TEST_ASSERT_EQUAL_FLOAT(55.1f, home.hotWater);
+    TEST_ASSERT_TRUE(std::isnan(home.humidity));
+    TEST_ASSERT_EQUAL_STRING("auto", home.mode);
+    TEST_ASSERT_EQUAL_STRING("A11(3073)", home.fault);
+    TEST_ASSERT_TRUE(home.heating);
+
+    core::SystemInfo system;
+    TEST_ASSERT_TRUE(plant.service.system(system));
+    TEST_ASSERT_TRUE(system.hasHeatingCircuit(2));
+    plant.gateway.received.clear();
+    plant.run(60000);
+    TEST_ASSERT_LESS_THAN(20, plant.gateway.received.size());
+    TEST_ASSERT_EQUAL(0, plant.gateway.postCount());
+}
+
+void test_gateway_without_boiler_or_thermostat() {
+    for (const bool thermostat : {true, false}) {
+        Plant plant;
+        plant.gateway.deviceEntities.erase(plant.gateway.deviceEntities.begin() + (thermostat ? 1 : 0));
+        plant.gateway.devices = thermostat ? R"({"type":"thermostat","name":"RC35","deviceID":"0x10","productID":86})"
+                                           : R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123})";
+        plant.service.openList(List::Info);
+        plant.run(20000);
+        TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+        TEST_ASSERT_EQUAL(thermostat, !std::isnan(plant.service.home().roomTarget));
+        TEST_ASSERT_EQUAL(thermostat, std::isnan(plant.service.home().outdoor));
+        TEST_ASSERT_TRUE(plant.service.listState() == ListState::Ready);
+    }
+}
+
+void test_gateway_errors_and_recovery() {
+    Plant plant;
+    plant.gateway.apiKey = "anderer";
+    plant.run(1000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Unauthorized);
+
+    // neuer Schlüssel gilt sofort, eingefügte Zeilenumbrüche stören nicht
+    snprintf(plant.store.value.gatewayKey, sizeof(plant.store.value.gatewayKey), " anderer\r\n");
+    plant.service.settingsChanged();
+    plant.run(1000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+
+    plant.gateway.offline = 1; // ein einzelner Aussetzer
+    plant.run(30000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+
+    plant.gateway.offline = -1;
+    plant.run(30000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::GatewayUnreachable);
+    TEST_ASSERT_TRUE(std::isnan(plant.service.home().room)); // kein alter Wert als aktueller
+
+    plant.gateway.offline = 0;
+    plant.run(HeatingServiceImpl::kMaxRetryMs + 1000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+    TEST_ASSERT_EQUAL_FLOAT(20.3f, plant.service.home().room);
+
+    plant.gateway.oldFormat = true;
+    plant.run(HeatingServiceImpl::kDiscoverMs + 1000);
+    TEST_ASSERT_TRUE(plant.service.link() == Link::UnsupportedFirmware);
+}
+
+void test_gateway_host_never_carries_a_path() {
+    struct {
+        const char * entered;
+        const char * used;
+    } const cases[] = {{"http://192.168.1.5/", "192.168.1.5"},     {"192.168.1.5:8080", "192.168.1.5:8080"}, {" ems-esp.local ", "ems-esp.local"},
+                       {"1.2.3.4/api/system/restart?x=", ""},       {"user@1.2.3.4", ""},                     {"1.2.3.4#", ""},
+                       {"https://1.2.3.4", ""},                     {"", ""}};
+    for (const auto & c : cases) {
+        Plant plant;
+        snprintf(plant.store.value.gatewayHost, sizeof(plant.store.value.gatewayHost), "%s", c.entered);
+        plant.run(500);
+        TEST_ASSERT_EQUAL_STRING(c.used, plant.service.gatewayHost());
+        TEST_ASSERT_TRUE(plant.service.link() == (c.used[0] ? Link::Online : Link::NotConfigured));
+    }
+}
+
+void test_list_circuit_hot_water_and_holiday() {
+    Plant plant(core::WritePolicy::Production, true, 2);
+    plant.service.openList(List::Circuit);
+    TEST_ASSERT_TRUE(plant.service.listState() == ListState::Loading);
+    plant.run(5000);
+    TEST_ASSERT_TRUE(plant.service.listState() == ListState::Ready);
+    TEST_ASSERT_EQUAL(4, plant.service.listSize());
+    const int mode = plant.find("thermostat", "hc2.mode");
+    TEST_ASSERT_GREATER_OR_EQUAL(0, mode);
+    Item item;
+    plant.service.item(static_cast<size_t>(mode), item);
+    TEST_ASSERT_TRUE(item.writable && item.type == core::EntityType::Enum);
+    TEST_ASSERT_EQUAL_STRING("auto", item.value);
+    TEST_ASSERT_EQUAL(2, item.optionCount);
+    char text[16];
+    TEST_ASSERT_TRUE(plant.service.option(static_cast<size_t>(mode), 0, text, sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("Manuell", text);
+    TEST_ASSERT_FALSE(plant.service.option(static_cast<size_t>(mode), 2, text, sizeof(text)));
+    char small[4];
+    TEST_ASSERT_FALSE(plant.service.option(static_cast<size_t>(mode), 0, small, sizeof(small)));
+
+    const uint32_t revision = plant.service.listRevision();
+    plant.run(HeatingServiceImpl::kListMs * 2);
+    TEST_ASSERT_EQUAL(revision, plant.service.listRevision()); // unverändert: Oberfläche muss nichts neu zeichnen
+
+    plant.service.openList(List::Holiday);
+    TEST_ASSERT_EQUAL(0, plant.service.listSize());
+    plant.run(5000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "absent"));
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "hc2.vacationmode"));
+    TEST_ASSERT_EQUAL(2, plant.service.listSize()); // nicht hc1
+
+    plant.service.openList(List::HotWater);
+    plant.run(5000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("boiler", "dhw.onetime"));
+
+    plant.service.openList(List::Info);
+    plant.run(5000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("boiler", "dhw.curtemp"));
+    TEST_ASSERT_EQUAL(-1, plant.find("boiler", "dhw.onetime"));
+
+    plant.service.openList(List::None);
+    TEST_ASSERT_TRUE(plant.service.listState() == ListState::Empty);
+    TEST_ASSERT_EQUAL(0, plant.service.listSize());
+}
+
+void test_write_reaches_gateway_once_and_is_read_back() {
+    Plant plant;
+    plant.gateway.values["thermostat/hc1/mode"] = "auto";
+    plant.run(3000);
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc1.mode", "Manuell"));
+    TEST_ASSERT_FALSE(plant.service.write("thermostat", "hc1.mode", "auto")); // einer nach dem anderen
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Pending);
+    plant.gateway.received.clear();
+    plant.run(HeatingServiceImpl::kAfterWriteMs + 500);
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Done);
+    TEST_ASSERT_EQUAL(1, plant.gateway.busWrites.size());
+    TEST_ASSERT_EQUAL_STRING("thermostat/hc1/mode=Manuell", plant.gateway.busWrites[0].c_str());
+    TEST_ASSERT_GREATER_THAN(1, plant.gateway.received.size());
+}
+
+void test_write_is_blocked_in_safe_mode() {
+    Plant plant(core::WritePolicy::TestEntitiesOnly);
+    plant.run(3000);
+    plant.gateway.received.clear();
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc1.seltemp", 22.0f));
+    plant.run(500);
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Failed);
+    TEST_ASSERT_TRUE(plant.service.writeResult() == ApiStatus::BlockedBySafetyGuard);
+    TEST_ASSERT_EQUAL(0, plant.gateway.postCount());
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+
+    TEST_ASSERT_TRUE(plant.service.write("custom", "test_ram", 5.0f));
+    plant.run(500);
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Done);
+    TEST_ASSERT_EQUAL(0, plant.gateway.busWrites.size());
+}
+
+void test_write_is_never_caught_up_later() {
+    Plant plant;
+    plant.gateway.values["thermostat/hc1/mode"] = "auto";
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc1.mode", "Manuell")); // noch nicht verbunden
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Failed);
+    plant.run(3000);
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc1.mode", "Manuell"));
+    plant.run(500, WifiPhase::Connecting); // WLAN fällt vor dem Senden aus
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Failed);
+    TEST_ASSERT_TRUE(plant.service.writeResult() == ApiStatus::TransportError);
+    plant.run(20000);
+    TEST_ASSERT_EQUAL(0, plant.gateway.postCount());
+}
+
+struct CountingJob : GatewayJob {
+    int  runs     = 0;
+    int  releases = 0;
+    bool finished = true;
+    void run(core::EmsEspRestClient &, uint32_t) override {
+        runs++;
+    }
+    bool release(core::EmsEspRestClient &, uint32_t) override {
+        releases++;
+        return finished;
+    }
+};
+
+void test_circuit_change_waits_for_jobs() {
+    Plant       plant(core::WritePolicy::Production, true, 1);
+    CountingJob job;
+    TEST_ASSERT_TRUE(plant.service.addJob(job));
+    plant.gateway.values["thermostat/hc1/mode"] = "auto";
+    plant.gateway.values["thermostat/hc2/mode"] = "auto";
+    plant.run(10000);
+    TEST_ASSERT_INT_WITHIN(2, 10, job.runs);
+    TEST_ASSERT_EQUAL(0, job.releases);
+
+    job.finished              = false;
+    plant.store.value.circuit = 2;
+    plant.service.settingsChanged();
+    plant.run(200);
+    const int runs = job.runs;
+    plant.run(120000);
+    TEST_ASSERT_INT_WITHIN(5, 120, job.releases);
+    TEST_ASSERT_EQUAL(runs, job.runs);
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc2.mode", "Manuell"));
+    plant.run(500);
+    TEST_ASSERT_TRUE(plant.service.writeResult() == ApiStatus::OutsideCircuit);
+
+    job.finished = true;
+    plant.run(3000);
+    TEST_ASSERT_GREATER_THAN(runs, job.runs);
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc2.mode", "Manuell"));
+    plant.run(500);
+    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Done);
+    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc1.mode", "Manuell"));
+    plant.run(500);
+    TEST_ASSERT_TRUE(plant.service.writeResult() == ApiStatus::OutsideCircuit);
+}
+
+void test_gateway_change_does_not_wait_forever() {
+    Plant       plant;
+    CountingJob job;
+    job.finished = false;
+    plant.service.addJob(job);
+    plant.run(2000);
+    snprintf(plant.store.value.gatewayHost, sizeof(plant.store.value.gatewayHost), "10.0.0.9");
+    plant.service.settingsChanged();
+    plant.run(HeatingServiceImpl::kReleaseMs - 2000);
+    TEST_ASSERT_EQUAL_STRING("ems-esp.local", plant.service.gatewayHost());
+    plant.run(4000);
+    TEST_ASSERT_EQUAL_STRING("10.0.0.9", plant.service.gatewayHost());
+    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+}
+
+void test_small_display_does_not_guess_the_circuit() {
+    Plant several(core::WritePolicy::Production, true, 0);
+    several.gateway.values["thermostat/hc1/mode"] = "auto";
+    several.run(3000);
+    TEST_ASSERT_TRUE(std::isnan(several.service.home().roomTarget));
+    several.service.write("thermostat", "hc1.mode", "Manuell");
+    several.run(500);
+    TEST_ASSERT_TRUE(several.service.writeResult() == ApiStatus::OutsideCircuit);
+
+    Plant one(core::WritePolicy::Production, true, 0);
+    one.gateway.deviceEntities = {{"thermostat", "{" + entity("hc3.seltemp", R"("type":"number","value":19,"writeable":true)") + "}"}};
+    one.run(3000);
+    TEST_ASSERT_EQUAL_FLOAT(19, one.service.home().roomTarget);
+}
+
+void test_local_time_follows_timezone() {
+    Plant              plant;
+    const char *       before = getenv("TZ");
+    const std::string  saved  = before ? before : "";
+    setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
+    tzset();
+    const time_t   utc = time(nullptr);
+    struct tm      local;
+    localtime_r(&utc, &local);
+    const uint32_t got = plant.service.localTime();
+    if (utc >= 1767225600) {
+        TEST_ASSERT_UINT32_WITHIN(2, static_cast<uint32_t>(utc + local.tm_gmtoff), got);
+    } else {
+        TEST_ASSERT_EQUAL(0, got);
+    }
+    before ? setenv("TZ", saved.c_str(), 1) : unsetenv("TZ");
+    tzset();
+}
+
+} // namespace
+
+void run_connection_tests() {
+    RUN_TEST(test_wifi_without_credentials_opens_access_point);
+    RUN_TEST(test_wifi_setup_keeps_access_point_until_page_showed_address);
+    RUN_TEST(test_wifi_typo_does_not_lock_out);
+    RUN_TEST(test_wifi_loss_reconnects_and_opens_access_point_late);
+    RUN_TEST(test_wifi_scan_waits_for_running_attempt);
+    RUN_TEST(test_gateway_home_values);
+    RUN_TEST(test_gateway_without_boiler_or_thermostat);
+    RUN_TEST(test_gateway_errors_and_recovery);
+    RUN_TEST(test_gateway_host_never_carries_a_path);
+    RUN_TEST(test_list_circuit_hot_water_and_holiday);
+    RUN_TEST(test_write_reaches_gateway_once_and_is_read_back);
+    RUN_TEST(test_write_is_blocked_in_safe_mode);
+    RUN_TEST(test_write_is_never_caught_up_later);
+    RUN_TEST(test_circuit_change_waits_for_jobs);
+    RUN_TEST(test_gateway_change_does_not_wait_forever);
+    RUN_TEST(test_small_display_does_not_guess_the_circuit);
+    RUN_TEST(test_local_time_follows_timezone);
+}

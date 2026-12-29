@@ -1,0 +1,163 @@
+#include "hal/wifi.h"
+
+#include <cstdio>
+#include <cstring>
+
+#include <Arduino.h>
+#include <WiFi.h>
+
+namespace hal {
+namespace {
+
+using Lock = std::lock_guard<std::mutex>;
+
+constexpr char kTimeServer[] = "pool.ntp.org";
+
+} // namespace
+
+void Wifi::begin() {
+    WiFi.persistent(false); // sonst legt das Funkmodul das Passwort ein zweites Mal ab
+    WiFi.setHostname("ems-rcxx");
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(false); // das übernimmt WifiFlow
+
+    uint8_t mac[6] = {};
+    WiFi.macAddress(mac);
+    snprintf(apSsid_, sizeof(apSsid_), "EMS-RCxx-%02X%02X", mac[4], mac[5]);
+}
+
+void Wifi::readSettings(uint32_t now) {
+    if (started_ && static_cast<int32_t>(now - checkAt_) < 0) {
+        return;
+    }
+    checkAt_                      = now + kCheckMs;
+    const app::Settings next      = store_.load();
+    const bool          wifi      = strcmp(next.wifiSsid, settings_.wifiSsid) || strcmp(next.wifiPassword, settings_.wifiPassword);
+    const bool          zone      = strcmp(next.timezone, settings_.timezone);
+    const bool          known     = !started_;
+    settings_                     = next;
+    if (zone) {
+        clockSet_ = false;
+    }
+    if (wifi || !started_) {
+        started_ = true;
+        flow_.configure(settings_.wifiSsid, settings_.wifiPassword, known, now);
+    }
+}
+
+app::WifiPhase Wifi::tick(uint32_t now) {
+    readSettings(now);
+    if (scanRequested_ && !scanning_ && !flow_.scanPending()) {
+        flow_.requestScan();
+    }
+    flow_.tick(now);
+    collectScan();
+
+    if (!clockSet_ && flow_.phase() == app::WifiPhase::Connected) {
+        clockSet_ = true;
+        configTzTime(settings_.timezone, kTimeServer);
+    }
+    publish();
+    return flow_.phase();
+}
+
+void Wifi::publish() {
+    app::NetworkState next;
+    next.connected   = flow_.phase() == app::WifiPhase::Connected;
+    next.accessPoint = flow_.accessPoint();
+    strcpy(next.apSsid, apSsid_);
+    if (next.connected || next.accessPoint) {
+        const IPAddress ip = next.connected ? WiFi.localIP() : WiFi.softAPIP();
+        snprintf(next.ip, sizeof(next.ip), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+    }
+    next.rssi = next.connected ? WiFi.RSSI() : 0;
+    Lock lock(mutex_);
+    state_ = next;
+}
+
+void Wifi::collectScan() {
+    if (!scanning_ || radioScanning()) {
+        return;
+    }
+    scanning_         = false;
+    const int16_t all = WiFi.scanComplete(); // nach Signalstärke sortiert, negativ bei Fehler
+    {
+        Lock lock(mutex_);
+        foundCount_ = 0;
+        for (int16_t i = 0; i < all && foundCount_ < kMaxFound; i++) {
+            app::FoundNetwork network{};
+            snprintf(network.ssid, sizeof(network.ssid), "%s", WiFi.SSID(i).c_str());
+            network.rssi    = static_cast<int8_t>(WiFi.RSSI(i));
+            network.secured = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+
+            bool skip = network.ssid[0] == '\0'; // verstecktes Netz
+            for (size_t k = 0; k < foundCount_ && !skip; k++) {
+                skip = !strcmp(found_[k].ssid, network.ssid); // mehrere Sender mit demselben Namen
+            }
+            if (!skip) {
+                found_[foundCount_++] = network;
+            }
+        }
+    }
+    WiFi.scanDelete();
+    scanRequested_ = false;
+}
+
+// --- aus jedem Task ---
+
+app::NetworkState Wifi::state() {
+    Lock lock(mutex_);
+    return state_;
+}
+
+bool Wifi::startScan() {
+    return !scanRequested_.exchange(true);
+}
+
+bool Wifi::scanning() {
+    return scanRequested_;
+}
+
+size_t Wifi::networks(app::FoundNetwork * out, size_t max) {
+    Lock         lock(mutex_);
+    const size_t count = foundCount_ < max ? foundCount_ : max;
+    memcpy(out, found_, count * sizeof(*out));
+    return count;
+}
+
+// --- Funkmodul, nur im Netzwerk-Task ---
+
+bool Wifi::connected() {
+    return WiFi.status() == WL_CONNECTED;
+}
+
+void Wifi::connect(const char * ssid, const char * password) {
+    WiFi.begin(ssid, password[0] ? password : nullptr);
+}
+
+void Wifi::disconnect() {
+    WiFi.disconnect(false, false, 500); // abwarten, sonst gilt kurz noch die alte Verbindung
+}
+
+void Wifi::openAccessPoint() {
+    WiFi.softAP(apSsid_, settings_.setupCode); // immer mit WPA2, sonst gingen WLAN-Passwort und API-Key offen durch die Luft
+}
+
+void Wifi::closeAccessPoint() {
+    WiFi.softAPdisconnect(true);
+}
+
+bool Wifi::accessPointInUse() {
+    return WiFi.softAPgetStationNum() > 0;
+}
+
+bool Wifi::scan() {
+    scanning_ = true; // auch bei einem Fehler, collectScan() räumt dann auf
+    return WiFi.scanNetworks(true) != WIFI_SCAN_FAILED;
+}
+
+bool Wifi::radioScanning() {
+    return WiFi.scanComplete() == WIFI_SCAN_RUNNING;
+}
+
+} // namespace hal

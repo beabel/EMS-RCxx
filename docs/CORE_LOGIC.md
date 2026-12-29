@@ -9,6 +9,7 @@
 | `EmsEspRestClient` | liest und schreibt über die REST-API, immer durch den Schreibschutz |
 | `SystemDiscovery` | erkennt Geräte, Hauptthermostat und Heizkreise |
 | `EntityCatalog` | liest alle Einstellungen mit Typ, Grenzen, Auswahl und Schreibrecht aus |
+| `RoomSensorDriver` | findet den Raumsensor und liest ihn aus |
 | `SensorManager` | prüft und korrigiert die Werte des Raumsensors |
 | `RemoteThermostatController` | startet, betreibt und beendet die Fernthermostat-Simulation |
 
@@ -66,7 +67,7 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
 - Der Start wird verweigert bei Nur-Lese-Modus, fehlendem Hauptthermostat, echtem Raumgerät im selben Heizkreis oder wenn schon eine andere Quelle `remotetemp` liefert.
 - Der Ausgangswert von `control` wird vor dem ersten Schreiben dauerhaft gesichert.
 - Gesendet wird alle 60 Sekunden. EMS-ESP verwirft gleiche Werte, die innerhalb von 55 Sekunden kommen.
-- Liefert der Sensor 4 Minuten lang nichts, wird sauber beendet.
+- Ohne neue Messung wird nichts gesendet. Liefert der Sensor 4 Minuten lang nichts, wird sauber beendet und danach nicht von selbst neu gestartet.
 - Beenden heißt: `remotetemp = -1`, danach `control` zurück auf den Ausgangswert. Das wird wiederholt, bis beides gelungen ist.
 
 Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk aus. Fällt das Display ganz aus, regelt die Heizung sonst mit dem letzten Wert weiter. Vor dem echten Einsatz einschalten.
@@ -85,4 +86,4 @@ Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk
 - Das Fernthermostat ist nur für die Heizkreise 1 bis 4 möglich, das ist die Grenze von EMS-ESP. Erkannt werden bis zu 8 Heizkreise.
 - Bei Junkers/Bosch simuliert EMS-ESP immer ein FB10. FB100 wird deshalb nicht angeboten.
 - Der Rego 2000/3000 steht nicht in der Vorgabe, bekommt aber dieselbe Auswahl wie der RC310, weil das Gateway dieselbe Liste meldet.
-- Noch nicht enthalten: HTTP-Client für den ESP32, Sensortreiber, dauerhafter Speicher, Menü-Ebenen und Fachmann-PIN.
+- Noch nicht enthalten: HTTP-Client für den ESP32, Menü-Ebenen und Fachmann-PIN.

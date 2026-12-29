@@ -1,0 +1,158 @@
+/**
+ * @file heating_service_impl.h
+ * Fragt das Gateway ab und führt Aufträge aus. tick() läuft im Netzwerk-Task, die übrigen Methoden dürfen aus
+ * jedem Task kommen und warten nie auf das Netz. Ohne Arduino-Header, damit alles am PC testbar ist.
+ */
+#pragma once
+
+#include <atomic>
+#include <mutex>
+
+#include "app/heating_service.h"
+#include "app/item_list.h"
+#include "app/settings.h"
+#include "app/wifi_flow.h"
+
+namespace app {
+
+class HeatingServiceImpl final : public HeatingService {
+  public:
+    static constexpr uint32_t kHomeMs       = 10 * 1000;
+    static constexpr uint32_t kListMs       = 30 * 1000;
+    static constexpr uint32_t kDiscoverMs   = 5 * 60 * 1000;
+    static constexpr uint32_t kJobMs        = 1000;
+    static constexpr uint32_t kAfterWriteMs = 2000; ///< so lange braucht der Regler, bis er den neuen Wert meldet
+    static constexpr uint32_t kFirstRetryMs = 5 * 1000;
+    static constexpr uint32_t kMaxRetryMs   = 30 * 1000;
+    static constexpr uint32_t kReleaseMs    = 60 * 1000; ///< so lange wartet ein Gatewaywechsel auf die Jobs
+    static constexpr size_t   kMaxJobs      = 4;
+    static constexpr size_t   kMaxListBytes = core::kBuildSingleCircuit ? 24 * 1024 : 96 * 1024;
+
+    HeatingServiceImpl(core::HttpTransport & transport, SettingsStore & store)
+        : store_(store)
+        , client_(transport, key_) {
+    }
+    /// Nur für Simulationen, siehe EmsEspRestClient
+    HeatingServiceImpl(core::SimulatedTransport & transport, SettingsStore & store, core::WritePolicy policy, bool singleCircuit = false)
+        : store_(store)
+        , client_(transport, key_, policy, singleCircuit)
+        , singleCircuit_(singleCircuit) {
+    }
+
+    /// Nur vor dem ersten tick() aufrufen.
+    bool addJob(GatewayJob & job);
+
+    /// Adresse des aktiven Gateways für den Transport. Der Zeiger bleibt gültig, der Inhalt ändert sich nur in tick().
+    const char * gatewayHost() const {
+        return host_;
+    }
+
+    void tick(uint32_t now, WifiPhase wifi);
+
+    Link       link() override;
+    HomeValues home() override;
+    bool       system(core::SystemInfo & out) override;
+
+    void      openList(List list) override;
+    ListState listState() override;
+    uint32_t  listRevision() override;
+    size_t    listSize() override;
+    bool      item(size_t index, Item & out) override;
+    bool      option(size_t index, uint8_t option, char * out, size_t size) override;
+
+    bool            write(const char * device, const char * name, const char * text) override;
+    bool            write(const char * device, const char * name, float value) override;
+    WriteState      writeState() override;
+    core::ApiStatus writeResult() override;
+
+    uint32_t                localTime() override;
+    core::CircuitAssignment assignment(uint8_t hc) override;
+
+    void settingsChanged() override {
+        reload_ = true;
+    }
+
+  private:
+    struct Order {
+        char  device[16];
+        char  name[40];
+        char  text[80];
+        float value;
+        bool  isText;
+    };
+    struct Source {
+        const char * device;
+        const char * circuit; ///< nullptr = ganzes Gerät
+    };
+
+    bool applySettings(uint32_t now, WifiPhase wifi);
+    void connect(uint32_t now);
+    bool check(core::ApiStatus status, uint32_t now);
+    void lose(Link reason, uint32_t now);
+    void setLink(Link link);
+    void readRange(uint32_t now);
+    void pollHome(uint32_t now);
+    void execute(uint32_t now);
+    bool order(const char * device, const char * name, const char * text, float value);
+    void stepList(uint32_t now);
+    bool listSource(List list, uint8_t step, Source & out) const;
+    void readNextAssignment(uint32_t now);
+    void runJobs(uint32_t now);
+
+    static void onListEntity(const core::EntityInfo & entity, void * context);
+
+    // Nur im Netzwerk-Task
+    SettingsStore &        store_;
+    char                   host_[sizeof(Settings::gatewayHost)] = {};
+    char                   key_[sizeof(Settings::gatewayKey)]   = {};
+    core::EmsEspRestClient client_;
+    const bool             singleCircuit_ = core::kBuildSingleCircuit;
+    GatewayJob *           jobs_[kMaxJobs] = {};
+    size_t                 jobCount_       = 0;
+    Settings               next_;
+    bool                   started_        = false;
+    bool                   changing_       = false; ///< next_ wartet darauf, dass die Jobs fertig werden
+    uint32_t               changingSince_  = 0;
+    uint8_t                wantedCircuit_  = 0; ///< laut Einstellungen
+    uint8_t                circuit_        = 0; ///< tatsächlich benutzt
+    char                   circuitName_[4] = {};
+    WifiPhase              wifi_           = WifiPhase::NotConfigured;
+    uint8_t                failures_       = 0;
+    uint32_t               retryMs_        = kFirstRetryMs;
+    uint32_t               retryAt_        = 0;
+    uint32_t               homeAt_         = 0;
+    uint32_t               listAt_         = 0;
+    uint32_t               discoverAt_     = 0;
+    uint32_t               jobAt_          = 0;
+    bool                   rangePending_   = false;
+    uint8_t                assignmentNext_ = 0; ///< nächster zu prüfender Heizkreis, 0 = fertig
+    core::SystemInfo       found_{};
+    float                  targetMin_      = NAN;
+    float                  targetMax_      = NAN;
+    bool                   targetWritable_ = false;
+    ItemList               building_;
+    bool                   buildFull_      = false;
+    uint8_t                buildStep_      = 0; ///< 0 = es wird gerade nichts aufgebaut
+    uint32_t               buildRequest_   = 0;
+    List                   buildList_      = List::None;
+
+    std::atomic<bool> reload_{true};
+
+    // Ab hier nur unter Sperre
+    std::mutex              mutex_;
+    Link                    link_ = Link::NotConfigured;
+    HomeValues              home_;
+    core::SystemInfo        system_{};
+    bool                    systemKnown_ = false;
+    core::CircuitAssignment assignments_[core::kMaxHeatingCircuits] = {};
+    List                    list_        = List::None;
+    ListState               listState_   = ListState::Empty;
+    uint32_t                listRequest_ = 0; ///< zählt openList()
+    uint32_t                revision_    = 0;
+    ItemList                items_;
+    Order                   order_{};
+    WriteState              writeState_  = WriteState::Idle;
+    core::ApiStatus         writeResult_ = core::ApiStatus::Ok;
+};
+
+} // namespace app

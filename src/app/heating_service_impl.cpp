@@ -1,0 +1,717 @@
+#include "app/heating_service_impl.h"
+
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+
+namespace app {
+namespace {
+
+using core::ApiStatus;
+using Lock = std::lock_guard<std::mutex>;
+
+/// Ist der Zeitpunkt erreicht? Der Überlauf des Millisekundenzählers nach 49 Tagen stört nicht.
+bool due(uint32_t now, uint32_t at) {
+    return static_cast<int32_t>(now - at) >= 0;
+}
+
+/// Übernimmt nur Rechnername oder IP-Adresse mit Port. Ein Pfad in der Adresse käme am Schreibschutz vorbei.
+void copyHost(const char * text, char * out, size_t size) {
+    out[0] = '\0';
+    while (*text == ' ') {
+        text++;
+    }
+    if (!strncmp(text, "http://", 7)) {
+        text += 7;
+    }
+    size_t length = strlen(text);
+    while (length && (text[length - 1] == '/' || text[length - 1] == ' ')) {
+        length--;
+    }
+    for (size_t i = 0; i < length; i++) {
+        if (!isalnum(static_cast<unsigned char>(text[i])) && !strchr(".-_:", text[i])) {
+            return;
+        }
+    }
+    if (length < size) {
+        memcpy(out, text, length);
+        out[length] = '\0';
+    }
+}
+
+/// Lässt Leerzeichen und Zeilenumbrüche weg, die beim Einfügen des Schlüssels leicht mitkommen.
+void copyKey(const char * text, char * out, size_t size) {
+    size_t length = 0;
+    for (; *text && length + 1 < size; text++) {
+        if (*text > ' ' && *text < 0x7F) {
+            out[length++] = *text;
+        }
+    }
+    out[length] = '\0';
+}
+
+/// Je nach Einstellung meldet das Gateway Wahrheitswerte als true, 1 oder als "on" in seiner Sprache.
+bool isOn(JsonVariantConst value) {
+    if (value.is<bool>()) {
+        return value.as<bool>();
+    }
+    if (value.is<float>()) {
+        return value.as<float>() != 0;
+    }
+    const char * text = value | "";
+    for (const char * on : {"1", "true", "on", "ON", "an", "AN", "aan", "AAN", "på", "PÅ", "włączono", "wł.", "açık", "AÇIK", "zap", "ZAP", "be", "BE", "开",
+                            "вкл.", "ВКЛ."}) {
+        if (!strcmp(text, on)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void copyFault(JsonVariantConst value, char (&out)[sizeof(HomeValues::fault)]) {
+    const char * text = value | "";
+    for (const char * p = text; *p; p++) {
+        if (isalnum(static_cast<unsigned char>(*p))) { // "" und "-" heißen: keine Störung
+            snprintf(out, sizeof(out), "%s", text);
+            return;
+        }
+    }
+}
+
+/// Antworten, mit denen das Gateway sagt: Das gibt es hier nicht.
+bool isMissing(ApiStatus status) {
+    return status == ApiStatus::NotFound || status == ApiStatus::Rejected;
+}
+
+/// Heizkreis im Namen, z. B. 2 bei "hc2.seltemp", sonst 0
+uint8_t circuitOf(const char * name) {
+    return name[0] == 'h' && name[1] == 'c' && name[2] >= '1' && name[2] <= '9' && name[3] == '.' ? static_cast<uint8_t>(name[2] - '0') : 0;
+}
+
+bool isHoliday(const char * name) {
+    for (const char * word : {"holiday", "vacation", "vacreduce", "absent"}) {
+        if (strstr(name, word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+struct ListTarget {
+    ItemList &                     items;
+    const core::EmsEspRestClient & client;
+    const char *                   device;
+    List                           list;
+    size_t                         maxBytes;
+    bool                           full;
+};
+
+} // namespace
+
+// --- Aufrufe aus anderen Tasks ---
+
+Link HeatingServiceImpl::link() {
+    Lock lock(mutex_);
+    return link_;
+}
+
+HomeValues HeatingServiceImpl::home() {
+    Lock lock(mutex_);
+    return home_;
+}
+
+bool HeatingServiceImpl::system(core::SystemInfo & out) {
+    Lock lock(mutex_);
+    if (systemKnown_) {
+        out = system_;
+    }
+    return systemKnown_;
+}
+
+core::CircuitAssignment HeatingServiceImpl::assignment(uint8_t hc) {
+    Lock lock(mutex_);
+    return hc >= 1 && hc <= core::kMaxHeatingCircuits ? assignments_[hc - 1] : core::CircuitAssignment::Unknown;
+}
+
+uint32_t HeatingServiceImpl::localTime() {
+    const time_t utc = time(nullptr);
+    if (utc < 1767225600) { // vor 2026: Die Uhr wurde noch nicht gestellt
+        return 0;
+    }
+    struct tm local;
+    localtime_r(&utc, &local);
+    // Tage seit 1970 aus Jahr und Tag im Jahr
+    const uint32_t year = static_cast<uint32_t>(local.tm_year) + 1899; // letztes volles Jahr
+    const uint32_t days = (year - 1969) * 365 + year / 4 - year / 100 + year / 400 - 477 + static_cast<uint32_t>(local.tm_yday);
+    return days * 86400 + static_cast<uint32_t>(local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec);
+}
+
+void HeatingServiceImpl::openList(List list) {
+    ItemList old; // wird erst nach dem Entsperren freigegeben
+    Lock     lock(mutex_);
+    listRequest_++;
+    if (list != list_ || list == List::None) {
+        items_.swap(old);
+        revision_++;
+        list_      = list;
+        listState_ = list == List::None ? ListState::Empty : ListState::Loading;
+    }
+}
+
+ListState HeatingServiceImpl::listState() {
+    Lock lock(mutex_);
+    return listState_;
+}
+
+uint32_t HeatingServiceImpl::listRevision() {
+    Lock lock(mutex_);
+    return revision_;
+}
+
+size_t HeatingServiceImpl::listSize() {
+    Lock lock(mutex_);
+    return items_.size();
+}
+
+bool HeatingServiceImpl::item(size_t index, Item & out) {
+    Lock lock(mutex_);
+    return items_.get(index, out);
+}
+
+bool HeatingServiceImpl::option(size_t index, uint8_t option, char * out, size_t size) {
+    Lock lock(mutex_);
+    return items_.option(index, option, out, size);
+}
+
+bool HeatingServiceImpl::order(const char * device, const char * name, const char * text, float value) {
+    Lock lock(mutex_);
+    if (writeState_ == WriteState::Pending) {
+        return false;
+    }
+    if (link_ != Link::Online) { // nie später nachholen: Dann passt der Befehl vielleicht nicht mehr
+        writeState_  = WriteState::Failed;
+        writeResult_ = ApiStatus::TransportError;
+        return true;
+    }
+    order_        = Order{};
+    order_.isText = text != nullptr;
+    order_.value  = value;
+    if (strlen(device) >= sizeof(order_.device) || strlen(name) >= sizeof(order_.name) || (text && strlen(text) >= sizeof(order_.text))) {
+        writeState_  = WriteState::Failed;
+        writeResult_ = ApiStatus::InvalidArgument;
+        return true;
+    }
+    strcpy(order_.device, device);
+    strcpy(order_.name, name);
+    strcpy(order_.text, text ? text : "");
+    writeState_ = WriteState::Pending;
+    return true;
+}
+
+bool HeatingServiceImpl::write(const char * device, const char * name, const char * text) {
+    return order(device, name, text ? text : "", 0);
+}
+
+bool HeatingServiceImpl::write(const char * device, const char * name, float value) {
+    return order(device, name, nullptr, value);
+}
+
+WriteState HeatingServiceImpl::writeState() {
+    Lock lock(mutex_);
+    return writeState_;
+}
+
+ApiStatus HeatingServiceImpl::writeResult() {
+    Lock lock(mutex_);
+    return writeResult_;
+}
+
+// --- Netzwerk-Task ---
+
+bool HeatingServiceImpl::addJob(GatewayJob & job) {
+    if (jobCount_ == kMaxJobs) {
+        return false;
+    }
+    jobs_[jobCount_++] = &job;
+    return true;
+}
+
+void HeatingServiceImpl::setLink(Link link) {
+    Lock lock(mutex_);
+    link_ = link;
+    if (link != Link::Online) {
+        home_ = HomeValues{}; // lieber nichts zeigen als einen alten Wert, der wie ein aktueller aussieht
+        if (writeState_ == WriteState::Pending) {
+            writeState_  = WriteState::Failed;
+            writeResult_ = ApiStatus::TransportError;
+        }
+    }
+}
+
+void HeatingServiceImpl::lose(Link reason, uint32_t now) {
+    setLink(reason);
+    failures_  = 0;
+    buildStep_ = 0;
+    building_.clear();
+    retryAt_ = now + retryMs_;
+    retryMs_ = retryMs_ * 2 > kMaxRetryMs ? kMaxRetryMs : retryMs_ * 2;
+}
+
+/// Zählt Fehler beim Lesen. Ein einzelner Aussetzer trennt die Verbindung noch nicht.
+bool HeatingServiceImpl::check(ApiStatus status, uint32_t now) {
+    if (status == ApiStatus::Unauthorized) {
+        lose(Link::Unauthorized, now);
+        return false;
+    }
+    if (status == ApiStatus::TransportError || status == ApiStatus::ParseError) {
+        if (++failures_ >= 2) {
+            lose(Link::GatewayUnreachable, now);
+        }
+        return false;
+    }
+    failures_ = 0;
+    return true;
+}
+
+/// Übernimmt geänderte Einstellungen. false, solange die Jobs im alten Heizkreis noch aufräumen.
+bool HeatingServiceImpl::applySettings(uint32_t now, WifiPhase wifi) {
+    if (reload_.exchange(false)) {
+        next_ = store_.load();
+        if (!changing_) {
+            changingSince_ = now;
+            jobAt_         = now;
+        }
+        changing_ = true;
+    }
+    if (!changing_) {
+        return true;
+    }
+
+    char host[sizeof(host_)];
+    char key[sizeof(key_)];
+    copyHost(next_.gatewayHost, host, sizeof(host));
+    copyKey(next_.gatewayKey, key, sizeof(key));
+    const bool gatewayChanged = strcmp(host, host_) || strcmp(key, key_);
+    const bool circuitChanged = next_.circuit != wantedCircuit_;
+
+    if (started_ && host_[0] && (gatewayChanged || circuitChanged)) {
+        if (!due(now, jobAt_)) {
+            return false;
+        }
+        jobAt_        = now + kJobMs;
+        bool released = true;
+        for (size_t i = 0; i < jobCount_; i++) {
+            released = (wifi == WifiPhase::Connected && jobs_[i]->release(client_, now)) && released;
+        }
+        if (!released && !(gatewayChanged && now - changingSince_ >= kReleaseMs)) {
+            return false;
+        }
+    }
+
+    changing_ = false;
+    if (gatewayChanged || circuitChanged) {
+        strcpy(host_, host);
+        strcpy(key_, key);
+        wantedCircuit_ = next_.circuit;
+        buildStep_     = 0;
+        building_.clear();
+        targetMin_      = NAN;
+        targetMax_      = NAN;
+        targetWritable_ = false;
+
+        ItemList old;
+        Lock     lock(mutex_);
+        items_.swap(old);
+        revision_++;
+        listState_ = list_ == List::None ? ListState::Empty : ListState::Loading;
+        home_      = HomeValues{};
+        if (gatewayChanged) {
+            systemKnown_ = false;
+            for (auto & assignment : assignments_) {
+                assignment = core::CircuitAssignment::Unknown;
+            }
+        }
+    }
+    started_ = true;
+    retryMs_ = kFirstRetryMs;
+    retryAt_ = now;
+    homeAt_  = now;
+    listAt_  = now;
+    if (gatewayChanged) {
+        setLink(Link::WifiConnecting); // der bisherige Zustand gehört zum alten Gateway
+    }
+    if (wifi == WifiPhase::Connected && host_[0]) {
+        connect(now); // auch ohne Änderung: So lässt sich die Verbindung prüfen
+    }
+    return true;
+}
+
+void HeatingServiceImpl::tick(uint32_t now, WifiPhase wifi) {
+    if (wifi == WifiPhase::Connected && wifi_ != WifiPhase::Connected) {
+        retryMs_ = kFirstRetryMs;
+        retryAt_ = now;
+    }
+    wifi_              = wifi;
+    const bool settled = applySettings(now, wifi);
+
+    if (wifi != WifiPhase::Connected) {
+        setLink(wifi == WifiPhase::NotConfigured ? Link::NotConfigured : wifi == WifiPhase::Connecting ? Link::WifiConnecting : Link::WifiFailed);
+        return;
+    }
+    if (host_[0] == '\0') {
+        setLink(Link::NotConfigured);
+        return;
+    }
+    if (link() != Link::Online) {
+        if (due(now, retryAt_)) {
+            connect(now);
+        }
+        return;
+    }
+
+    // Je Durchlauf höchstens eine längere Arbeit. So kommt ein Auftrag auch während des Ladens einer Liste bald dran.
+    if (writeState() == WriteState::Pending) {
+        execute(now);
+        return;
+    }
+    if (settled) {
+        runJobs(now);
+    }
+    if (due(now, homeAt_)) {
+        pollHome(now);
+        return;
+    }
+    if (rangePending_) {
+        readRange(now);
+        return;
+    }
+    bool listDue;
+    {
+        Lock lock(mutex_);
+        listDue = list_ != List::None && (buildStep_ != 0 || buildRequest_ != listRequest_ || due(now, listAt_));
+    }
+    if (listDue) {
+        stepList(now);
+    } else if (due(now, discoverAt_)) {
+        connect(now);
+    } else if (assignmentNext_ != 0) {
+        readNextAssignment(now);
+    }
+}
+
+void HeatingServiceImpl::runJobs(uint32_t now) {
+    if (!due(now, jobAt_)) {
+        return;
+    }
+    jobAt_ = now + kJobMs;
+    for (size_t i = 0; i < jobCount_; i++) {
+        jobs_[i]->run(client_, now);
+    }
+}
+
+/// Liest die Anlage aus, beim Verbinden und danach regelmäßig, weil das Gateway Geräte auch später noch findet.
+void HeatingServiceImpl::connect(uint32_t now) {
+    const bool      wasOnline = link() == Link::Online;
+    const ApiStatus status    = discoverSystem(client_, found_);
+    if (status != ApiStatus::Ok) {
+        if (status == ApiStatus::UnsupportedFirmware) {
+            lose(Link::UnsupportedFirmware, now);
+        } else if (status == ApiStatus::Unauthorized) {
+            lose(Link::Unauthorized, now);
+        } else if (!wasOnline) {
+            lose(Link::GatewayUnreachable, now);
+        } else {
+            discoverAt_ = now + kHomeMs;
+            check(ApiStatus::TransportError, now);
+        }
+        return;
+    }
+    failures_ = 0;
+    retryMs_  = kFirstRetryMs;
+
+    circuit_ = wantedCircuit_;
+    if (circuit_ == 0) { // noch nichts gewählt: der einzige Heizkreis, auf großen Displays der erste
+        uint8_t first = 0;
+        uint8_t count = 0;
+        for (uint8_t hc = core::kMaxHeatingCircuits; hc >= 1; hc--) {
+            if (found_.hasHeatingCircuit(hc)) {
+                first = hc;
+                count++;
+            }
+        }
+        circuit_ = count == 1 || !singleCircuit_ ? first : 0;
+    }
+    client_.assignCircuit(circuit_);
+    snprintf(circuitName_, sizeof(circuitName_), "hc%u", static_cast<unsigned>(circuit_ % 10));
+
+    rangePending_   = circuit_ != 0;
+    assignmentNext_ = 1;
+    discoverAt_     = now + (found_.heatingCircuits ? kDiscoverMs : kMaxRetryMs);
+    if (!wasOnline) {
+        homeAt_ = now;
+        listAt_ = now;
+    }
+    {
+        Lock lock(mutex_);
+        system_      = found_;
+        systemKnown_ = true;
+    }
+    setLink(Link::Online);
+}
+
+void HeatingServiceImpl::readNextAssignment(uint32_t now) {
+    while (assignmentNext_ <= core::kMaxHeatingCircuits && !found_.hasHeatingCircuit(assignmentNext_)) {
+        assignmentNext_++;
+    }
+    if (assignmentNext_ > core::kMaxHeatingCircuits) {
+        assignmentNext_ = 0;
+        return;
+    }
+    core::CircuitAssignment result;
+    const ApiStatus         status = readAssignment(client_, found_, assignmentNext_, result);
+    if (check(status, now)) {
+        Lock lock(mutex_);
+        assignments_[assignmentNext_ - 1] = result;
+    }
+    assignmentNext_++; // bei einem Fehler holt es die nächste Erkennung nach
+}
+
+void HeatingServiceImpl::readRange(uint32_t now) {
+    rangePending_ = false;
+    char       path[56];
+    char       text[16];
+    const auto read = [&](const char * attribute) {
+        snprintf(path, sizeof(path), "/api/thermostat/%s/seltemp/%s", circuitName_, attribute);
+        const ApiStatus status = client_.readText(path, text, sizeof(text));
+        if (status == ApiStatus::Ok) {
+            failures_ = 0;
+        } else {
+            text[0] = '\0';
+        }
+        return isMissing(status) || check(status, now);
+    };
+    const auto number = [&text]() {
+        char *      end;
+        const float value = strtof(text, &end);
+        return end == text ? NAN : value;
+    };
+    float min = NAN;
+    float max = NAN;
+    if (!read("min")) {
+        return;
+    }
+    min = number();
+    if (!read("max")) {
+        return;
+    }
+    max = number();
+    if (!read("writeable")) {
+        return;
+    }
+    targetMin_      = min;
+    targetMax_      = max;
+    targetWritable_ = !strcmp(text, "true") || !strcmp(text, "1");
+
+    Lock lock(mutex_);
+    home_.roomTargetMin      = targetMin_;
+    home_.roomTargetMax      = targetMax_;
+    home_.roomTargetWritable = targetWritable_;
+}
+
+void HeatingServiceImpl::pollHome(uint32_t now) {
+    homeAt_ = now + kHomeMs;
+    HomeValues values;
+    values.roomTargetMin      = targetMin_;
+    values.roomTargetMax      = targetMax_;
+    values.roomTargetWritable = targetWritable_;
+
+    JsonDocument filter;
+    JsonDocument doc;
+    if (circuit_ != 0) {
+        for (const char * name : {"currtemp", "seltemp", "mode", "airhumidity"}) {
+            filter[static_cast<const char *>(circuitName_)][name] = true;
+        }
+    }
+    filter["errorcode"]         = true;
+    filter["dampedoutdoortemp"] = true;
+
+    ApiStatus status = client_.readJson("/api/thermostat/values", filter, doc);
+    if (status != ApiStatus::Ok && !isMissing(status)) {
+        check(status, now);
+        return;
+    }
+    if (status == ApiStatus::Ok) {
+        JsonObjectConst circuit = doc[static_cast<const char *>(circuitName_)];
+        values.room             = circuit["currtemp"] | NAN;
+        values.roomTarget       = circuit["seltemp"] | NAN;
+        values.humidity         = circuit["airhumidity"] | NAN;
+        values.outdoor          = doc["dampedoutdoortemp"] | NAN;
+        copyFault(doc["errorcode"], values.fault);
+
+        JsonVariantConst mode = circuit["mode"];
+        if (mode.is<const char *>()) {
+            snprintf(values.mode, sizeof(values.mode), "%s", mode.as<const char *>());
+        } else if (mode.is<int>()) { // Gateway ist auf Zahlen statt Texte eingestellt
+            char         path[48];
+            JsonDocument all;
+            JsonDocument options;
+            all.set(true);
+            snprintf(path, sizeof(path), "/api/thermostat/%s/mode/enum", circuitName_);
+            if (client_.readJson(path, all, options) == ApiStatus::Ok) {
+                snprintf(values.mode, sizeof(values.mode), "%s", options[mode.as<int>()] | "");
+            }
+        }
+    }
+
+    filter.clear();
+    for (const char * name : {"heatingactive", "outdoortemp", "errorcode"}) {
+        filter[name] = true;
+    }
+    filter["dhw"]["curtemp"]  = true;
+    filter["dhw"]["curtemp2"] = true;
+
+    status = client_.readJson("/api/boiler/values", filter, doc);
+    if (status != ApiStatus::Ok && !isMissing(status)) {
+        check(status, now);
+        return;
+    }
+    failures_ = 0;
+    if (status == ApiStatus::Ok) {
+        values.heating  = isOn(doc["heatingactive"]);
+        values.outdoor  = doc["outdoortemp"] | values.outdoor; // der Messwert selbst statt des gedämpften
+        values.hotWater = doc["dhw"]["curtemp"] | (doc["dhw"]["curtemp2"] | NAN);
+        if (values.fault[0] == '\0') {
+            copyFault(doc["errorcode"], values.fault);
+        }
+    }
+    Lock lock(mutex_);
+    home_ = values;
+}
+
+void HeatingServiceImpl::execute(uint32_t now) {
+    Order order;
+    {
+        Lock lock(mutex_);
+        order = order_;
+    }
+    char      path[72];
+    ApiStatus status = ApiStatus::InvalidArgument;
+    if (changing_) { // Heizkreis oder Gateway wechseln gerade
+        status = ApiStatus::OutsideCircuit;
+    } else if (core::entityPath(order.device, order.name, path, sizeof(path))) {
+        status = order.isText ? client_.writeText(path, order.text) : client_.writeNumber(path, order.value);
+    }
+    {
+        Lock lock(mutex_);
+        writeState_  = status == ApiStatus::Ok ? WriteState::Done : WriteState::Failed;
+        writeResult_ = status;
+    }
+    if (status == ApiStatus::Ok || status == ApiStatus::TransportError) { // auch bei verlorener Antwort kann er gewirkt haben
+        homeAt_ = now + kAfterWriteMs;
+        listAt_ = now + kAfterWriteMs;
+    }
+    if (status == ApiStatus::TransportError) {
+        check(status, now);
+    }
+}
+
+/// Aus welchen Abfragen eine Liste besteht. false nach der letzten.
+bool HeatingServiceImpl::listSource(List list, uint8_t step, Source & out) const {
+    constexpr Source kHotWater[] = {{"boiler", "dhw"}, {"thermostat", "dhw"}, {"water", nullptr}};
+    constexpr Source kInfo[]     = {{"boiler", nullptr},     {"thermostat", nullptr}, {"heatpump", nullptr},    {"heatsource", nullptr}, {"solar", nullptr},
+                                    {"mixer", nullptr},      {"water", nullptr},      {"ventilation", nullptr}, {"pool", nullptr}};
+    const auto       pick        = [&](const Source * sources, size_t count) {
+        for (size_t i = 0; i < count; i++) {
+            if (found_.hasDevice(sources[i].device) && step-- == 0) {
+                out = sources[i];
+                return true;
+            }
+        }
+        return false;
+    };
+    switch (list) {
+    case List::Circuit:
+        out = {"thermostat", circuitName_};
+        return step == 0 && circuit_ != 0;
+    case List::HotWater:
+        return pick(kHotWater, sizeof(kHotWater) / sizeof(kHotWater[0]));
+    case List::Holiday:
+        out = {"thermostat", nullptr};
+        return step == 0 && found_.hasDevice("thermostat");
+    case List::Info:
+        return pick(kInfo, sizeof(kInfo) / sizeof(kInfo[0]));
+    case List::None:
+        break;
+    }
+    return false;
+}
+
+void HeatingServiceImpl::onListEntity(const core::EntityInfo & entity, void * context) {
+    auto &        target = *static_cast<ListTarget *>(context);
+    const uint8_t hc     = circuitOf(entity.name);
+    if (hc != 0 && !target.client.managesCircuit(hc)) {
+        return;
+    }
+    if (target.list == List::Holiday && !isHoliday(entity.name)) {
+        return;
+    }
+    if (target.list == List::Info && (entity.writable || entity.value[0] == '\0')) {
+        return;
+    }
+    target.full = target.full || !target.items.add(target.device, entity, target.maxBytes);
+}
+
+/// Liest eine Abfrage der offenen Liste. Der alte Stand bleibt sichtbar, bis der neue vollständig ist.
+void HeatingServiceImpl::stepList(uint32_t now) {
+    {
+        Lock lock(mutex_);
+        if (buildStep_ == 0 || buildRequest_ != listRequest_) {
+            buildRequest_ = listRequest_;
+            buildList_    = list_;
+            buildStep_    = 1;
+            buildFull_    = false;
+            building_.clear();
+        }
+    }
+    Source source;
+    if (!buildFull_ && listSource(buildList_, static_cast<uint8_t>(buildStep_ - 1), source)) {
+        ListTarget      target{building_, client_, source.device, buildList_, kMaxListBytes, false};
+        const ApiStatus status = source.circuit ? readCircuitEntities(client_, source.device, source.circuit, onListEntity, &target)
+                                                : readEntities(client_, source.device, onListEntity, &target);
+        buildFull_ = target.full;
+        if (!isMissing(status) && !check(status, now)) {
+            buildStep_ = 0; // von vorn, sobald die Verbindung wieder steht
+            building_.clear();
+            listAt_ = now + kFirstRetryMs;
+            Lock lock(mutex_);
+            if (listRequest_ == buildRequest_ && listState_ == ListState::Loading) {
+                listState_ = ListState::Failed;
+            }
+            return;
+        }
+        buildStep_++;
+        return;
+    }
+
+    buildStep_ = 0;
+    listAt_    = now + kListMs;
+    {
+        Lock lock(mutex_);
+        if (listRequest_ == buildRequest_) {
+            if (buildFull_) { // eine unvollständige Liste nicht als vollständig zeigen
+                listState_ = items_.size() ? ListState::Ready : ListState::Failed;
+            } else {
+                if (!building_.equals(items_)) {
+                    items_.swap(building_);
+                    revision_++;
+                }
+                listState_ = ListState::Ready;
+            }
+        }
+    }
+    building_.clear();
+}
+
+} // namespace app

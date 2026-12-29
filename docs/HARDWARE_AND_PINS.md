@@ -10,6 +10,9 @@ Nichts davon ist bisher an echter Hardware geprüft. Miss den Stecker nach, bevo
 | ESP32-8048S050C | GPIO 17 | 17 / 18 | P4 |
 | ES3R50T | GPIO 17 | 17 / 18 | Extended Pins |
 
+- Die Tabelle ist die übliche Belegung. Das Display sucht an beiden Pins und auch mit vertauschten Leitungen, ein Pinfehler schadet also nicht. **Plus und Masse musst du nachmessen**, vertauscht können sie Sensor und Board zerstören.
+- DHT und DS18B20 brauchen einen Widerstand von 4,7 kΩ bis 10 kΩ zwischen Datenleitung und 3,3 V. Auf fertigen Modulen mit drei Anschlüssen ist er meist schon drauf. Den DS18B20 mit allen drei Leitungen anschließen und nur einen verwenden.
+- Den Sensor nicht im Gehäuse hinter dem Display montieren, dessen Abwärme verfälscht die Messung.
 - GPIO 35 am ESP32-2432S028 ist nur ein Eingang und taugt nicht für diese Sensoren.
 - An den 5"-Boards liegen dieselben Pins am Audioverstärker. Sensor und Ton schließen sich aus.
 

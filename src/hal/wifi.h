@@ -1,0 +1,67 @@
+/**
+ * @file wifi.h
+ * WLAN, eigener Zugangspunkt für die Einrichtung, Netzwerksuche und Uhrzeit.
+ * tick() läuft im Netzwerk-Task, alles aus app::NetworkService ist aus jedem Task erlaubt.
+ */
+#pragma once
+
+#include <atomic>
+#include <mutex>
+
+#include "app/network.h"
+#include "app/settings.h"
+#include "app/wifi_flow.h"
+
+namespace hal {
+
+class Wifi final : public app::NetworkService, private app::WifiRadio {
+  public:
+    explicit Wifi(app::SettingsStore & store)
+        : store_(store)
+        , flow_(*this) {
+    }
+
+    void           begin();
+    app::WifiPhase tick(uint32_t now);
+
+    app::NetworkState state() override;
+    bool              startScan() override;
+    bool              scanning() override;
+    size_t            networks(app::FoundNetwork * out, size_t max) override;
+
+  private:
+    static constexpr uint32_t kCheckMs    = 1000;
+    static constexpr size_t   kMaxFound   = 16;
+
+    // app::WifiRadio
+    bool connected() override;
+    void connect(const char * ssid, const char * password) override;
+    void disconnect() override;
+    void openAccessPoint() override;
+    void closeAccessPoint() override;
+    bool accessPointInUse() override;
+    bool scan() override;
+    bool radioScanning() override;
+
+    void readSettings(uint32_t now);
+    void collectScan();
+    void publish();
+
+    app::SettingsStore & store_;
+    app::WifiFlow        flow_;
+    app::Settings        settings_;
+    char                 apSsid_[33] = {};
+    bool                 started_    = false;
+    bool                 clockSet_   = false;
+    bool                 scanning_   = false; ///< Suche läuft im Funkmodul
+    uint32_t             checkAt_    = 0;
+
+    std::atomic<bool> scanRequested_{false}; ///< von startScan() bis zum Ergebnis
+
+    std::mutex        mutex_;
+    app::NetworkState state_;
+    app::FoundNetwork found_[kMaxFound];
+    size_t            foundCount_ = 0;
+};
+
+} // namespace hal

@@ -31,6 +31,7 @@ enum class RemoteResult {
     UnsupportedFirmware,
     ConfirmationRequired, ///< möglich, im Kreis misst aber schon jemand, siehe RemoteOptions::assignment
     GatewayError,
+    BlockedBySafetyGuard, ///< TEST_SAFE_MODE ist an, das Gateway wurde nicht verändert
 };
 
 struct RemoteOptions {
@@ -65,7 +66,7 @@ class RemoteSessionStore {
 /// Startet, betreibt und beendet die Fernthermostat-Simulation von EMS-ESP für einen Heizkreis.
 ///
 /// Start:  control sichern, control setzen, sofort remotetemp (und remotehum) senden
-/// Betrieb: Werte jede Minute erneut senden
+/// Betrieb: jede Minute den neuesten Messwert senden, ohne neue Messung nichts
 /// Stopp:  remotetemp = -1, danach control zurücksetzen. Bei Fehlern wird wiederholt, bis beides gelungen ist.
 class RemoteThermostatController {
   public:
