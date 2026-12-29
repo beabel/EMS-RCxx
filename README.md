@@ -35,6 +35,8 @@ Der Simulator liegt danach unter `.pio/build/simulator_800x480/program`.
 
 Adresse und API-Key des Gateways stehen nur in der lokalen Datei `test/live_gateway_safe_test/.env`. Vorlage ist die `.env.example` im selben Ordner. Git ignoriert die `.env`, eigene PlatformIO-Einstellungen in `pio_local.ini` und Sicherungen des Displays.
 
+Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway aus, ohne etwas zu ändern. Es braucht Python ab 3.9. Der Bericht `letzter_lauf.log` enthält Daten der eigenen Anlage und wird ebenfalls ignoriert.
+
 ## Verzeichnisse
 
 | Ordner | Inhalt |
