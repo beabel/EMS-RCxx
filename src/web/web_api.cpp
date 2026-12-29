@@ -4,9 +4,7 @@
 #include <cmath>
 #include <cstring>
 
-#ifndef APP_VERSION
-#define APP_VERSION "0.1.0"
-#endif
+#include "version.h"
 
 namespace web {
 
@@ -309,6 +307,12 @@ void WebApi::handle(const Request & request, Response & response) {
         response.status = readNetworks(out);
     } else if (is(true, "/api/networks")) {
         response.status = network_.startScan() || network_.scanning() ? 200 : fail(out, 503, "scan");
+    } else if (is(false, "/api/update")) {
+        response.status = readUpdate(out);
+    } else if (is(true, "/api/update/check")) {
+        response.status = updater_.requestCheck() ? 200 : fail(out, 409, "firmwareBusy");
+    } else if (is(true, "/api/update/install")) {
+        response.status = installUpdate(in, out);
     } else if (is(true, "/api/restart")) {
         platform_.restart();
         response.status = 200;
@@ -499,6 +503,60 @@ int WebApi::readNetworks(JsonDocument & out) {
         entry["secured"] = found[i].secured;
     }
     return 200;
+}
+
+// --- Firmware ---
+
+const char * firmwareErrorName(app::FirmwareError error) {
+    switch (error) {
+    case app::FirmwareError::None:
+        return "";
+    case app::FirmwareError::Busy:
+        return "firmwareBusy";
+    case app::FirmwareError::Size:
+        return "firmwareSize";
+    case app::FirmwareError::File:
+        return "firmwareFile";
+    case app::FirmwareError::Board:
+        return "firmwareBoard";
+    case app::FirmwareError::Md5:
+        return "firmwareMd5";
+    case app::FirmwareError::Write:
+        return "firmwareWrite";
+    }
+    return "";
+}
+
+int WebApi::readUpdate(JsonDocument & out) {
+    static constexpr const char * kPhases[] = {"idle", "checking", "downloading", "restarting"}; // wie UpdatePhase
+    static constexpr const char * kErrors[] = {"", "updateOffline", "updateNone", "updateMemory", ""}; // wie UpdateError
+
+    const app::UpdateState state = updater_.state();
+    out["installed"]             = APP_VERSION;
+    out["repository"]            = updater_.repository();
+    out["phase"]                 = kPhases[static_cast<uint8_t>(state.phase)];
+    out["checked"]               = state.checked;
+    out["percent"]               = state.percent;
+    out["error"]                 = state.error == app::UpdateError::Firmware ? firmwareErrorName(state.firmware) : kErrors[static_cast<uint8_t>(state.error)];
+
+    static constexpr const char * kChannels[app::kChannels] = {"stable", "dev"};
+    for (size_t i = 0; i < app::kChannels; i++) {
+        if (state.releases[i].version[0]) {
+            JsonObject release = out[kChannels[i]].to<JsonObject>();
+            release["version"] = copy(state.releases[i].version);
+            release["date"]    = copy(state.releases[i].date);
+        }
+    }
+    return 200;
+}
+
+int WebApi::installUpdate(JsonDocument & in, JsonDocument & out) {
+    const char * channel = in["channel"] | "";
+    const bool   dev     = strcmp(channel, "dev") == 0;
+    if (!dev && strcmp(channel, "stable") != 0) {
+        return fail(out, 400, "unknown");
+    }
+    return updater_.requestInstall(dev ? app::Channel::Dev : app::Channel::Stable) ? 200 : fail(out, 409, "firmwareBusy");
 }
 
 // --- Einstellungen ---

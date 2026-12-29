@@ -5,10 +5,12 @@
 #include <vector>
 
 #include "app/heat_curve_job.h"
-#include "web/firmware_check.h"
+#include "app/firmware_receiver.h"
+#include "app/updater.h"
 #include "web/web_api.h"
 
 #include "MockEmsEspRestServer.h"
+#include "MockRelease.h"
 
 namespace {
 
@@ -140,6 +142,24 @@ struct FakePlatform : web::Platform {
     }
 };
 
+const std::string kReleases = "https://github.com/a/b/releases/";
+
+/// Arbeitet Aufträge erst ab, wenn der Test work() aufruft
+struct FakeUpdater : app::Updater {
+    using app::Updater::Updater;
+    bool launches = true;
+    int  pending  = 0;
+
+    bool launch() override {
+        pending += launches;
+        return launches;
+    }
+    bool work() {
+        pending--;
+        return run();
+    }
+};
+
 web::RoomReading noRoom() {
     return {};
 }
@@ -151,7 +171,10 @@ struct Fixture {
     FakeNetwork   network;
     FakeCurve     curve;
     FakePlatform  platform;
-    web::WebApi   api{store, heating, network, curve, noRoom, platform, hal::ESP32_2432S028};
+    MockDownloader     downloader;
+    MockFirmwareTarget target;
+    FakeUpdater        updater{downloader, target, "a/b"};
+    web::WebApi   api{store, heating, network, curve, updater, noRoom, platform, hal::ESP32_2432S028};
     web::Response last;
     std::string   cookie;
     std::string   origin = "http://display";
@@ -188,10 +211,10 @@ struct Fixture {
 
 void test_everything_needs_login() {
     Fixture f;
-    for (const char * path : {"/api/status", "/api/settings", "/api/networks", "/api/unbekannt"}) {
+    for (const char * path : {"/api/status", "/api/settings", "/api/networks", "/api/update", "/api/unbekannt"}) {
         TEST_ASSERT_EQUAL(401, f.get(path));
     }
-    for (const char * path : {"/api/settings", "/api/networks", "/api/password", "/api/restart", "/api/logout"}) {
+    for (const char * path : {"/api/settings", "/api/networks", "/api/password", "/api/restart", "/api/logout", "/api/update/check", "/api/update/install"}) {
         TEST_ASSERT_EQUAL(401, f.post(path));
     }
     TEST_ASSERT_EQUAL(0, f.platform.restarts);
@@ -388,7 +411,7 @@ void test_status_without_values() {
     TEST_ASSERT_EQUAL(std::string::npos, f.last.body.find("\"home\""));
 }
 
-void feedText(web::FirmwareCheck & check, const std::string & text, size_t step) {
+void feedText(app::FirmwareCheck & check, const std::string & text, size_t step) {
     for (size_t i = 0; i < text.size(); i += step) {
         const std::string part = text.substr(i, step);
         check.feed(reinterpret_cast<const uint8_t *>(part.data()), part.size());
@@ -396,20 +419,178 @@ void feedText(web::FirmwareCheck & check, const std::string & text, size_t step)
 }
 
 void test_firmware_must_match_board() {
-    const std::string own = web::firmwareMarker();
+    const std::string own = app::firmwareMarker();
     for (size_t step : {1u, 7u, 1000u}) {
-        web::FirmwareCheck good(own.c_str());
+        app::FirmwareCheck good(own.c_str());
         feedText(good, "\xE9..<<EMS-RCxx:<EMS" + own + "...", step);
         TEST_ASSERT_TRUE(good.accepted());
 
-        web::FirmwareCheck foreign(own.c_str());
+        app::FirmwareCheck foreign(own.c_str());
         feedText(foreign, "\xE9..<EMS-RCxx:ES3R50T>...", step);
         TEST_ASSERT_TRUE(foreign.looksLikeImage());
         TEST_ASSERT_FALSE(foreign.accepted());
 
-        web::FirmwareCheck noImage(own.c_str());
+        app::FirmwareCheck noImage(own.c_str());
         feedText(noImage, "PK" + own, step);
         TEST_ASSERT_FALSE(noImage.accepted());
+    }
+}
+
+// --- Firmware annehmen ---
+
+std::string image(size_t size = 5000) {
+    std::string data = "\xE9" + std::string(size, 'x') + app::firmwareMarker() + "ende";
+    return data;
+}
+
+app::FirmwareError receive(MockFirmwareTarget & target, const std::string & data, const std::string & md5, size_t announced) {
+    app::FirmwareReceiver receiver(target, app::firmwareMarker());
+    app::FirmwareError    error = receiver.begin(announced, md5.c_str());
+    for (size_t i = 0; i < data.size() && error == app::FirmwareError::None; i += 999) {
+        const std::string part = data.substr(i, 999);
+        error                  = receiver.write(reinterpret_cast<const uint8_t *>(part.data()), part.size());
+    }
+    return error == app::FirmwareError::None ? receiver.finish() : error;
+}
+
+void expectReceive(app::FirmwareError expected, const std::string & data, const std::string & md5, size_t announced) {
+    MockFirmwareTarget target;
+    TEST_ASSERT_EQUAL(static_cast<int>(expected), static_cast<int>(receive(target, data, md5, announced)));
+    TEST_ASSERT_EQUAL(expected == app::FirmwareError::None, target.active);
+    TEST_ASSERT_EQUAL(target.begins, target.aborts + target.active); // nichts bleibt offen
+}
+
+void test_receiver_accepts_only_complete_and_correct_firmware() {
+    using Error           = app::FirmwareError;
+    const std::string bin = image();
+    const std::string md5 = md5Text(bin);
+    TEST_ASSERT_EQUAL_STRING("900150983cd24fb0d6963f7d28e17f72", md5Text("abc").c_str()); // Beispiel aus RFC 1321
+
+    std::string upper = md5;
+    for (char & c : upper) {
+        c = static_cast<char>(toupper(c));
+    }
+    expectReceive(Error::None, bin, md5, bin.size());
+    expectReceive(Error::None, bin, upper, bin.size());
+    expectReceive(Error::None, bin, "", bin.size()); // eigene Firmware ohne MD5
+    expectReceive(Error::Md5, bin, md5Text("anders"), bin.size());
+    expectReceive(Error::Md5, bin, "123", bin.size());
+    expectReceive(Error::Md5, bin, md5 + "0", bin.size());
+    expectReceive(Error::Size, bin, md5, bin.size() + 1); // abgebrochen
+    expectReceive(Error::Size, bin, md5, bin.size() - 1);
+    expectReceive(Error::Size, "", md5, 0);
+    expectReceive(Error::Size, bin, md5, 2000 * 1000);
+    expectReceive(Error::File, "PK" + bin, "", bin.size() + 2);
+    const std::string foreign = "\xE9<EMS-RCxx:ES3R50T>";
+    expectReceive(Error::Board, foreign, md5Text(foreign), foreign.size());
+
+    MockFirmwareTarget broken;
+    broken.imageOk = false; // Prüfsumme im Abbild falsch
+    TEST_ASSERT_EQUAL(static_cast<int>(Error::File), static_cast<int>(receive(broken, bin, md5, bin.size())));
+    TEST_ASSERT_FALSE(broken.active);
+    MockFirmwareTarget full;
+    full.failAfter = 2000;
+    TEST_ASSERT_EQUAL(static_cast<int>(Error::Write), static_cast<int>(receive(full, bin, md5, bin.size())));
+    TEST_ASSERT_EQUAL(1, full.aborts);
+}
+
+// --- Update von GitHub ---
+
+void test_only_github_addresses() {
+    for (const char * url : {"https://github.com/a/b", "https://release-assets.githubusercontent.com/x?sig=1", "https://objects.githubusercontent.com/"}) {
+        TEST_ASSERT_TRUE_MESSAGE(app::isUpdateUrl(url), url);
+    }
+    for (const char * url : {"http://github.com/a", "https://github.com.evil.de/", "https://evilgithub.com/", "https://github.com@evil.de/", "https://evil.de/github.com",
+                             "https://evil.de#.githubusercontent.com", "https://githubusercontent.com.evil/", "https://github.com:8443/", "https://evil.de\\.githubusercontent.com/", "/a", ""}) {
+        TEST_ASSERT_FALSE_MESSAGE(app::isUpdateUrl(url), url);
+    }
+}
+
+void test_update_by_click() {
+    Fixture f;
+    f.downloader.addRelease(kReleases, "v0.2.0", "0.2.0", app::firmwareBoard(), image());
+    f.login();
+    TEST_ASSERT_EQUAL(409, f.post("/api/update/install", R"({"channel":"stable"})")); // noch nicht nachgesehen
+    TEST_ASSERT_EQUAL(200, f.post("/api/update/check"));
+    TEST_ASSERT_EQUAL(409, f.post("/api/update/check")); // läuft schon
+    TEST_ASSERT_FALSE(f.updater.reserve());
+    f.get("/api/update");
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("phase":"checking")"));
+    TEST_ASSERT_FALSE(f.updater.work());
+
+    f.get("/api/update");
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("error":"")")); // fehlende Vorabversion ist kein Fehler
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("stable":{"version":"0.2.0","date":"2026-12-29"})"));
+    TEST_ASSERT_EQUAL(std::string::npos, f.last.body.find(R"("dev":)"));
+
+    TEST_ASSERT_EQUAL(409, f.post("/api/update/install", R"({"channel":"dev"})"));
+    TEST_ASSERT_EQUAL(400, f.post("/api/update/install", R"({"channel":"x"})"));
+    TEST_ASSERT_EQUAL(200, f.post("/api/update/install", R"({"channel":"stable"})"));
+    TEST_ASSERT_TRUE(f.updater.work());
+    TEST_ASSERT_TRUE(f.target.active);
+    TEST_ASSERT_TRUE(f.target.written == image());
+    TEST_ASSERT_EQUAL(100, f.updater.state().percent);
+    TEST_ASSERT_FALSE(f.updater.reserve()); // bis zum Neustart nichts Neues
+    TEST_ASSERT_EQUAL(0, f.downloader.openCount);
+    for (const std::string & url : f.downloader.opened) {
+        TEST_ASSERT_TRUE(app::isUpdateUrl(url.c_str()));
+    }
+}
+
+void test_dev_channel_uses_fixed_tag() {
+    Fixture f;
+    f.downloader.addRelease(kReleases, "dev", "0.3.0-dev.2", app::firmwareBoard(), image());
+    f.updater.requestCheck();
+    f.updater.work();
+    TEST_ASSERT_TRUE(f.updater.requestInstall(app::Channel::Dev));
+    TEST_ASSERT_TRUE(f.updater.work());
+    TEST_ASSERT_EQUAL_STRING((kReleases + "download/dev/EMS-RCxx-0.3.0-dev.2-" + app::firmwareBoard() + ".bin").c_str(), f.downloader.opened.back().c_str());
+}
+
+void test_failed_update_keeps_old_firmware() {
+    const auto attempt = [](void (*damage)(Fixture &), app::UpdateError error, app::FirmwareError firmware) {
+        Fixture f;
+        f.downloader.addRelease(kReleases, "v0.2.0", "0.2.0", app::firmwareBoard(), image());
+        f.updater.requestCheck();
+        f.updater.work();
+        damage(f);
+        f.updater.requestInstall(app::Channel::Stable);
+        if (f.updater.pending) {
+            TEST_ASSERT_FALSE(f.updater.work());
+        }
+        const app::UpdateState state = f.updater.state();
+        TEST_ASSERT_EQUAL(static_cast<int>(error), static_cast<int>(state.error));
+        TEST_ASSERT_EQUAL(static_cast<int>(firmware), static_cast<int>(state.firmware));
+        TEST_ASSERT_FALSE(f.target.active);
+        TEST_ASSERT_EQUAL(f.target.begins, f.target.aborts);
+        TEST_ASSERT_EQUAL(0, f.downloader.openCount);
+        TEST_ASSERT_TRUE(f.updater.reserve()); // neuer Versuch möglich
+    };
+    static const std::string bin = kReleases + "download/v0.2.0/EMS-RCxx-0.2.0-" + app::firmwareBoard() + ".bin";
+    using app::FirmwareError;
+    using app::UpdateError;
+    attempt([](Fixture & f) { f.downloader.offline = true; }, UpdateError::Offline, FirmwareError::None);
+    attempt([](Fixture & f) { f.downloader.cutAfter = 3000; }, UpdateError::Offline, FirmwareError::None);
+    attempt([](Fixture & f) { f.downloader.files.erase(bin); }, UpdateError::NoRelease, FirmwareError::None);
+    attempt([](Fixture & f) { f.downloader.files[bin][100] = 'y'; }, UpdateError::Firmware, FirmwareError::Md5);
+    attempt([](Fixture & f) { f.downloader.files[bin] += "mehr"; }, UpdateError::Firmware, FirmwareError::Size);
+    attempt([](Fixture & f) { f.updater.launches = false; }, UpdateError::Memory, FirmwareError::None);
+}
+
+void test_unusable_release_is_not_offered() {
+    const std::string board = app::firmwareBoard();
+    const std::string md5(32, 'a');
+    const auto        entry = [&](const std::string & file, const std::string & size, const std::string & sum) {
+        return R"({"version":"0.2.0","date":"2026-12-29","files":{")" + board + R"(":{"file":")" + file + R"(","size":)" + size + R"(,"md5":")" + sum + "\"}}}";
+    };
+    for (const std::string & text : {std::string("<html>"), std::string("{}"), std::string(R"({"version":"0.2.0","date":"2026-12-29","files":{"ANDERES":{}}})"),
+                                     entry("../x.bin", "5", md5), entry("x.bin", "0", md5), entry("x.bin", "-1", md5), entry("x.bin", "5", "abc"), entry(std::string(80, 'x'), "5", md5)}) {
+        Fixture f;
+        f.downloader.files[kReleases + "latest/download/firmware.json"] = text;
+        f.updater.requestCheck();
+        f.updater.work();
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("", f.updater.state().releases[0].version, text.c_str());
+        TEST_ASSERT_EQUAL(static_cast<int>(app::UpdateError::NoRelease), static_cast<int>(f.updater.state().error));
     }
 }
 
@@ -482,5 +663,11 @@ void run_web_tests() {
     RUN_TEST(test_valid_settings_are_reported_once);
     RUN_TEST(test_status_without_values);
     RUN_TEST(test_firmware_must_match_board);
+    RUN_TEST(test_receiver_accepts_only_complete_and_correct_firmware);
+    RUN_TEST(test_only_github_addresses);
+    RUN_TEST(test_update_by_click);
+    RUN_TEST(test_dev_channel_uses_fixed_tag);
+    RUN_TEST(test_failed_update_keeps_old_firmware);
+    RUN_TEST(test_unusable_release_is_not_offered);
     RUN_TEST(test_curve_job_reads_only_and_paces_itself);
 }

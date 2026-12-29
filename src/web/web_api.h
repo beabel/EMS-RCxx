@@ -15,6 +15,7 @@
 #include "app/heating_service.h"
 #include "app/network.h"
 #include "app/settings.h"
+#include "app/updater.h"
 #include "hal/board.h"
 
 namespace web {
@@ -58,6 +59,9 @@ struct Response {
     std::string cookie; ///< Kopfzeile Set-Cookie, leer = keine
 };
 
+/// Kennung für die Weboberfläche, "" bei None
+const char * firmwareErrorName(app::FirmwareError error);
+
 class WebApi {
   public:
     static constexpr size_t   kMaxBody       = 1024;
@@ -69,11 +73,12 @@ class WebApi {
     static constexpr uint32_t kLoginLockMs   = 60 * 1000;
 
     WebApi(app::SettingsStore & settings, app::HeatingService & heating, app::NetworkService & network, app::CurveService & curve,
-           RoomSource room, Platform & platform, const hal::BoardCapabilities & board)
+           app::Updater & updater, RoomSource room, Platform & platform, const hal::BoardCapabilities & board)
         : settings_(settings)
         , heating_(heating)
         , network_(network)
         , curve_(curve)
+        , updater_(updater)
         , room_(room)
         , platform_(platform)
         , board_(board) {
@@ -109,11 +114,14 @@ class WebApi {
     int readSettings(JsonDocument & out);
     int writeSettings(JsonDocument & in, JsonDocument & out);
     int readNetworks(JsonDocument & out);
+    int readUpdate(JsonDocument & out);
+    int installUpdate(JsonDocument & in, JsonDocument & out);
 
     app::SettingsStore &           settings_;
     app::HeatingService &          heating_;
     app::NetworkService &          network_;
     app::CurveService &            curve_;
+    app::Updater &                 updater_;
     const RoomSource               room_;
     Platform &                     platform_;
     const hal::BoardCapabilities & board_;

@@ -16,7 +16,7 @@
 #include <new>
 
 #include "hal/board.h"
-#include "web/firmware_check.h"
+#include "app/firmware_receiver.h"
 #include "web_page.h" // erzeugt scripts/build_web.py
 
 // Eine neue Firmware gilt erst als gut, wenn loop() sie bestätigt. Stürzt sie vorher ab, startet wieder die alte.
@@ -66,6 +66,8 @@ class Esp32Platform : public Platform {
 Esp32Platform         platform;
 WebApi *              api     = nullptr;
 app::NetworkService * network = nullptr;
+app::Updater *        updater = nullptr;
+app::FirmwareTarget * target  = nullptr;
 DNSServer             dns;
 bool                  dnsRunning = false;
 
@@ -99,6 +101,8 @@ const char * statusLine(int status) {
         return "403 Forbidden";
     case 404:
         return "404 Not Found";
+    case 409:
+        return "409 Conflict";
     case 413:
         return "413 Content Too Large";
     case 429:
@@ -151,56 +155,64 @@ esp_err_t handleApi(httpd_req_t * req) {
     return sendJson(req, response.status, response.body.c_str());
 }
 
-/// Nimmt die Firmware als reinen Inhalt an und schreibt sie in den freien Bereich.
-/// Die laufende Firmware bleibt unberührt, bis Prüfsumme und Board-Kennung stimmen.
+/// Empfängt die Firmware und schreibt sie in den freien Bereich.
+/// @return false, wenn die Verbindung abgerissen ist. Sonst steht das Ergebnis in "error".
+bool receiveFirmware(httpd_req_t * req, app::FirmwareError & error) {
+    char md5[34]; // ein Zeichen mehr, damit zu lange Angaben auffallen
+    if (httpd_req_get_hdr_value_len(req, "X-MD5") > 32) {
+        error = app::FirmwareError::Md5;
+        return true;
+    }
+    Headers::read(req, "X-MD5", md5, sizeof(md5));
+
+    std::unique_ptr<uint8_t[]> buffer(new (std::nothrow) uint8_t[kUploadChunk]);
+    if (!buffer) {
+        error = app::FirmwareError::Write;
+        return true;
+    }
+    app::FirmwareReceiver receiver(*target, app::firmwareMarker());
+    error             = receiver.begin(req->content_len, md5);
+    size_t  remaining = req->content_len;
+    uint8_t timeouts  = 0;
+    while (remaining && error == app::FirmwareError::None) {
+        const int received = httpd_req_recv(req, reinterpret_cast<char *>(buffer.get()), std::min(remaining, kUploadChunk));
+        if (received == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < kUploadTimeouts) {
+            continue;
+        }
+        if (received <= 0) {
+            return false; // receiver verwirft das Angefangene
+        }
+        timeouts = 0;
+        error    = receiver.write(buffer.get(), received);
+        remaining -= received;
+    }
+    if (error == app::FirmwareError::None) {
+        error = receiver.finish();
+    }
+    return true;
+}
+
+/// Von Hand hochgeladene Firmware als reiner Inhalt, die MD5-Summe kommt auf Wunsch in der Kopfzeile X-MD5.
 esp_err_t handleFirmware(httpd_req_t * req) {
     const Headers headers(req);
     const int     allowed = api->authorizeUpload({true, req->uri, headers.host, headers.origin, headers.cookie, ""});
     if (allowed != 200) {
         return refuse(req, allowed, R"({"error":"login"})");
     }
-    const esp_partition_t * target = esp_ota_get_next_update_partition(nullptr);
-    if (!target || req->content_len == 0 || req->content_len > target->size) {
-        return refuse(req, 400, R"({"error":"firmwareSize"})");
-    }
-    std::unique_ptr<uint8_t[]> buffer(new (std::nothrow) uint8_t[kUploadChunk]);
-    esp_ota_handle_t           ota = 0;
-    if (!buffer || esp_ota_begin(target, OTA_WITH_SEQUENTIAL_WRITES, &ota) != ESP_OK) {
-        return refuse(req, 500, R"({"error":"firmwareWrite"})");
-    }
-
-    FirmwareCheck check(firmwareMarker());
-    size_t        remaining = req->content_len;
-    uint8_t       timeouts  = 0;
-    const char *  error     = nullptr;
-    while (remaining && !error) {
-        const int received = httpd_req_recv(req, reinterpret_cast<char *>(buffer.get()), std::min(remaining, kUploadChunk));
-        if (received == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < kUploadTimeouts) {
-            continue;
+    app::FirmwareError error = app::FirmwareError::Busy;
+    if (updater->reserve()) {
+        const bool connected = receiveFirmware(req, error);
+        if (!connected || error != app::FirmwareError::None) {
+            updater->release();
         }
-        if (received <= 0) {
-            esp_ota_abort(ota);
-            return ESP_FAIL; // Verbindung weg
+        if (!connected) {
+            return ESP_FAIL;
         }
-        timeouts = 0;
-        check.feed(buffer.get(), received);
-        if (!check.looksLikeImage()) {
-            error = R"({"error":"firmwareFile"})";
-        } else if (esp_ota_write(ota, buffer.get(), received) != ESP_OK) {
-            error = R"({"error":"firmwareWrite"})";
-        }
-        remaining -= received;
     }
-    if (!error && !check.accepted()) {
-        error = R"({"error":"firmwareBoard"})";
-    }
-    if (error) {
-        esp_ota_abort(ota);
-        return refuse(req, 400, error);
-    }
-    // esp_ota_end prüft die Prüfsumme des Abbilds
-    if (esp_ota_end(ota) != ESP_OK || esp_ota_set_boot_partition(target) != ESP_OK) {
-        return refuse(req, 400, R"({"error":"firmwareFile"})");
+    if (error != app::FirmwareError::None) {
+        char body[48];
+        snprintf(body, sizeof(body), R"({"error":"%s"})", firmwareErrorName(error));
+        return refuse(req, 400, body);
     }
     platform.restart();
     return sendJson(req, 200, "{}");
@@ -227,9 +239,12 @@ esp_err_t handlePage(httpd_req_t * req) {
 
 } // namespace
 
-bool begin(app::SettingsStore & settings, app::HeatingService & heating, app::NetworkService & net, app::CurveService & curve, RoomSource room) {
+bool begin(app::SettingsStore & settings, app::HeatingService & heating, app::NetworkService & net, app::CurveService & curve, app::Updater & up,
+           app::FirmwareTarget & firmware, RoomSource room) {
     network = &net;
-    api     = new (std::nothrow) WebApi(settings, heating, net, curve, room, platform, hal::BOARD);
+    updater = &up;
+    target  = &firmware;
+    api     = new (std::nothrow) WebApi(settings, heating, net, curve, up, room, platform, hal::BOARD);
     if (!api) {
         return false;
     }

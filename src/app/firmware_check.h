@@ -9,10 +9,13 @@
 
 #include "hal/board.h"
 
-namespace web {
+namespace app {
 
 /// Kennung, die jede Firmware enthält. Das Board steht darin, denn die beiden 5"-Boards haben denselben Chip.
 const char * firmwareMarker();
+
+/// Name des Boards, wie er auch in den Dateinamen der Releases steht
+const char * firmwareBoard();
 
 /// Bekommt die Datei stückweise und sucht darin die Kennung.
 class FirmwareCheck {
@@ -40,4 +43,4 @@ class FirmwareCheck {
     bool         found_       = false;
 };
 
-} // namespace web
+} // namespace app

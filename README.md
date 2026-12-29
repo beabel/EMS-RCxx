@@ -52,7 +52,7 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 | `src/ui/` | Oberfläche mit LVGL |
 | `src/web/` | Webserver, Einrichtung und Firmware-Update |
 | `interface/` | Weboberfläche mit React und TypeScript |
-| `scripts/` | baut die Weboberfläche vor der Firmware |
+| `scripts/` | baut die Weboberfläche vor der Firmware, stellt die Dateien für einen Release zusammen |
 | `lib_standalone/` | Simulator und Nachbildungen für den PC |
 | `test/` | Unit-Tests und Live-Test |
 

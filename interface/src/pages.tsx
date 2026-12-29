@@ -1,9 +1,10 @@
 /** Übersicht, Sensor, Heizkurve und Gerät */
 import { useState } from 'react';
 
-import { api, uploadFirmware, type Status } from './api';
+import { api } from './api';
 import { Card, Field, Form, Notice, Row, Select } from './components';
 import { LinkState, type PageProps } from './Connection';
+import { FirmwareCard } from './Firmware';
 import { number, t } from './i18n';
 
 export function StatusPage({ status }: PageProps) {
@@ -290,40 +291,8 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-function FirmwareForm({ status }: { status: Status }) {
-  const [file, setFile] = useState<File>();
-  const [percent, setPercent] = useState<number>();
-  return (
-    <Form
-      submit={t('firmwareStart')}
-      done={t('restarting')}
-      disabled={!file}
-      onSubmit={async () => {
-        setPercent(0);
-        try {
-          await uploadFirmware(file!, setPercent);
-        } finally {
-          setPercent(undefined);
-        }
-      }}
-    >
-      <div className="field">
-        <label htmlFor="firmware">{t('firmwareFile')}</label>
-        <input id="firmware" type="file" accept=".bin" onChange={(event) => setFile(event.currentTarget.files?.[0])} />
-        <small>{t('firmwareHint', status.board)}</small>
-      </div>
-      {percent !== undefined && (
-        <p role="status">
-          <progress max={100} value={percent} /> {t('firmwareRunning', percent)}
-        </p>
-      )}
-    </Form>
-  );
-}
-
 export function DevicePage(props: PageProps & { onPasswordChanged: () => void }) {
   const { status } = props;
-  const minutes = Math.floor(status.uptime / 60);
   return (
     <>
       <Card title={t('display')}>
@@ -332,15 +301,7 @@ export function DevicePage(props: PageProps & { onPasswordChanged: () => void })
       <Card title={t('webPassword')}>
         <PasswordForm onChanged={props.onPasswordChanged} />
       </Card>
-      <Card title={t('firmware')}>
-        <dl>
-          <Row label={t('installed')}>{status.version}</Row>
-          <Row label={t('board')}>{status.board}</Row>
-          <Row label={t('uptime')}>{t('hours', Math.floor(minutes / 60), minutes % 60)}</Row>
-          <Row label={t('freeHeap')}>{number(status.freeHeap / 1024, 'KB', 0)}</Row>
-        </dl>
-        <FirmwareForm status={status} />
-      </Card>
+      <FirmwareCard status={status} />
       <Card title={t('restart')}>
         <Form submit={t('restart')} done={t('restarting')} onSubmit={api.restart}>
           {null}

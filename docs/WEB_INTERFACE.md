@@ -8,7 +8,9 @@ Die Seite im Display dient der Einrichtung, dem Status und der Wartung. Heizungs
 | `scripts/build_web.py` | baut die Seite vor der Firmware und legt sie komprimiert in `.pio/web/web_page.h` ab, braucht npm |
 | `src/web/web_api.*` | Endpunkte und Anmeldung, ohne Arduino-Code |
 | `src/web/web_server.*` | HTTP-Server auf dem ESP32, Umleitung im Einrichtungsmodus, Firmware-Update |
-| `src/web/firmware_check.*` | prüft, ob eine Firmware zum Board passt |
+| `src/app/firmware_check.*`, `firmware_receiver.*` | prüfen, ob eine Firmware vollständig ist und zum Board passt |
+| `src/app/updater.*` | sucht und lädt Versionen von GitHub, ohne Arduino-Code |
+| `src/hal/firmware_update.*` | HTTPS und Schreiben in den Flash |
 | `src/app/heat_curve_job.*` | versorgt die lernende Heizkurve mit Werten, liest nur |
 | `lib_standalone/web/` | Server für den PC mit den echten Endpunkten und einer ausgedachten Anlage |
 
@@ -34,7 +36,25 @@ Danach http://localhost:8080 öffnen, der Einrichtungscode ist `TESTCODE`. Das W
 
 ## Firmware-Update
 
-Die Datei ist `.pio/build/<Umgebung>/firmware.bin`. Angenommen wird sie nur mit passender Board-Kennung und richtiger Prüfsumme. Läuft die neue Version nicht mindestens 30 Sekunden, startet beim nächsten Neustart wieder die alte.
+Unter „Gerät“ gibt es zwei Wege:
+
+- **Von GitHub:** Das Display liest `firmware.json` aus den Releases dieses Repositorys und bietet nur die Datei für das eigene Board an. Es sucht erst, wenn jemand die Seite öffnet, und installiert nur auf Klick. Das Repository muss öffentlich sein, ein Zugangstoken gibt es nicht.
+- **Eigene Datei:** `.bin` hochladen, auf Wunsch zusammen mit der `.md5`. Eigene Builds liegen unter `.pio/build/<Umgebung>/firmware.bin`.
+
+Umgeschaltet wird erst, wenn Größe, Board-Kennung, Prüfsumme der Firmware und MD5-Summe stimmen. Sonst bleibt die alte Version aktiv. Läuft die neue nicht mindestens 30 Sekunden, startet beim nächsten Neustart wieder die alte. Die Einstellungen bleiben erhalten.
+
+Die MD5-Summe erkennt beschädigte Dateien, aber keine gefälschten. Beim Weg über GitHub prüft das Display deshalb das HTTPS-Zertifikat und lädt nur von `github.com` und `*.githubusercontent.com`. Signiert ist die Firmware nicht: Wer Releases im Repository anlegen darf, bestimmt, was angeboten wird.
+
+### Release anlegen
+
+1. Version in `src/version.h` setzen, alle drei Boards bauen.
+2. `python scripts/build_release.py` legt die Dateien in `.pio/release/` ab.
+3. Release auf GitHub mit allen Dateien aus diesem Ordner anlegen:
+
+| Kanal | Version | Tag | Art |
+| --- | --- | --- | --- |
+| Stabil | `0.2.0` | `v0.2.0` | normaler Release, als neuester markiert |
+| Entwicklung | `0.3.0-dev.1` | immer `dev`, Dateien ersetzen | Vorabversion |
 
 ## Endpunkte
 
@@ -46,7 +66,10 @@ Die Datei ist `.pio/build/<Umgebung>/firmware.bin`. Angenommen wird sie nur mit 
 | `/api/status` | GET | Verbindung, Anlage, Messwerte, Heizkurve |
 | `/api/settings` | GET, POST | Einstellungen, beim Schreiben genügen die geänderten Felder |
 | `/api/networks` | GET, POST | Ergebnis der WLAN-Suche, Suche starten |
-| `/api/firmware` | POST | Firmware-Datei als reiner Inhalt |
+| `/api/update` | GET | installierte Version, gefundene Versionen, Fortschritt |
+| `/api/update/check` | POST | auf GitHub nach Versionen suchen |
+| `/api/update/install` | POST | `channel`: `stable` oder `dev` |
+| `/api/firmware` | POST | Firmware-Datei als reiner Inhalt, MD5-Summe wahlweise in der Kopfzeile `X-MD5` |
 | `/api/restart` | POST | Neustart |
 
 Fehler kommen als `{"error":"Kennung"}`.

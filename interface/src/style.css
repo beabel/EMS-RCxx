@@ -39,7 +39,7 @@ nav a[aria-current] { color: var(--text); border-color: var(--accent); font-weig
 }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
-.card, form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
+.card, .stack, form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .notice { border-radius: 10px; padding: 0.7rem 1rem; background: color-mix(in srgb, var(--accent) 12%, var(--card)); overflow-wrap: anywhere; }
 .notice.good { background: color-mix(in srgb, var(--good) 14%, var(--card)); color: inherit; }
 .notice.warn { background: color-mix(in srgb, var(--bad) 14%, var(--card)); }
@@ -49,6 +49,7 @@ nav a[aria-current] { color: var(--text); border-color: var(--accent); font-weig
 .values b { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .values .main b { font-size: 2.2rem; line-height: 1.2; }
 .lead { font-size: 1.1rem; font-weight: 600; }
+.lead small { display: block; }
 
 dl { margin: 0; }
 .row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.45rem 0; border-top: 1px solid var(--line); }
@@ -84,3 +85,9 @@ nav button.plain { border-color: transparent; padding-inline: 0; }
 .steps header .muted { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .count { flex: none; width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: 1px solid var(--muted); }
 .current .count { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.choice { display: flex; border: 1px solid var(--accent); border-radius: 6px; overflow: hidden; }
+.choice button { flex: 1; border: 0; border-radius: 0; background: none; color: var(--accent); }
+.choice button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.choice button:focus-visible { outline-offset: -4px; }
+.notice .actions { margin-top: 0.75rem; }
+.field input.drop { padding: 1.25rem 0.75rem; border-style: dashed; }

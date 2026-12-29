@@ -1,27 +1,31 @@
-#include "web/firmware_check.h"
+#include "app/firmware_check.h"
 
 #include <cstring>
 
-namespace web {
+namespace app {
 
 namespace {
 
 constexpr uint8_t kImageMagic = 0xE9;
 
 #if defined(BOARD_ESP32_2432S028)
-#define WEB_BOARD_ID "ESP32-2432S028"
+#define FIRMWARE_BOARD_ID "ESP32-2432S028"
 #elif defined(BOARD_ESP32_8048S050C)
-#define WEB_BOARD_ID "ESP32-8048S050C"
+#define FIRMWARE_BOARD_ID "ESP32-8048S050C"
 #elif defined(BOARD_ES3R50T)
-#define WEB_BOARD_ID "ES3R50T"
+#define FIRMWARE_BOARD_ID "ES3R50T"
 #else
-#define WEB_BOARD_ID "PC"
+#define FIRMWARE_BOARD_ID "PC"
 #endif
 
 } // namespace
 
 const char * firmwareMarker() {
-    return "<EMS-RCxx:" WEB_BOARD_ID ">";
+    return "<EMS-RCxx:" FIRMWARE_BOARD_ID ">";
+}
+
+const char * firmwareBoard() {
+    return FIRMWARE_BOARD_ID;
 }
 
 void FirmwareCheck::feed(const uint8_t * data, size_t size) {
@@ -40,4 +44,4 @@ void FirmwareCheck::feed(const uint8_t * data, size_t size) {
     }
 }
 
-} // namespace web
+} // namespace app

@@ -16,7 +16,11 @@
 #include <cstring>
 #include <random>
 #include <string>
+#include <thread>
 
+#include "MockRelease.h"
+#include "app/firmware_receiver.h"
+#include "version.h"
 #include "web/web_api.h"
 #include "web_page.h"
 
@@ -215,7 +219,42 @@ class PcPlatform : public web::Platform {
     }
 };
 PcPlatform platform;
-web::WebApi api(store, heating, network, curve, room, platform, hal::BOARD);
+
+/// Nachgestellte Releases: stabil 0.2.0, Vorabversion 0.3.0-dev.1. Installiert wird nichts, nur geprüft.
+class SlowDownloader : public MockDownloader {
+  public:
+    int open(const char * url) override {
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        return MockDownloader::open(url);
+    }
+};
+class SlowTarget : public MockFirmwareTarget {
+  public:
+    bool write(const uint8_t * data, size_t size) override {
+        std::this_thread::sleep_for(std::chrono::microseconds(1500));
+        return MockFirmwareTarget::write(data, size);
+    }
+};
+class PcUpdater : public app::Updater {
+  public:
+    using app::Updater::Updater;
+
+  protected:
+    bool launch() override {
+        std::thread([this] {
+            if (run()) {
+                puts("Neue Firmware geprüft, Neustart");
+                release();
+            }
+        }).detach();
+        return true;
+    }
+};
+SlowDownloader downloader;
+SlowTarget     target;
+PcUpdater      updater(downloader, target, UPDATE_REPOSITORY);
+
+web::WebApi api(store, heating, network, curve, updater, room, platform, hal::BOARD);
 
 std::string header(const std::string & head, const char * name) {
     const std::string key = std::string("\r\n") + name + ": ";
@@ -261,8 +300,21 @@ void serve(int client) {
         web::Response response;
         if (path == "/api/firmware") {
             response.status = api.authorizeUpload({post, path.c_str(), host.c_str(), origin.c_str(), cookie.c_str(), ""});
-            response.body   = response.status == 200 ? (body[0] == '\xE9' ? "{}" : R"({"error":"firmwareFile"})") : R"({"error":"login"})";
-            response.status = response.status == 200 && body[0] != '\xE9' ? 400 : response.status;
+            response.body   = response.status == 200 ? "{}" : R"({"error":"login"})";
+            if (response.status == 200) {
+                app::FirmwareReceiver receiver(target, app::firmwareMarker());
+                app::FirmwareError    error = receiver.begin(body.size(), header(head, "X-MD5").c_str());
+                if (error == app::FirmwareError::None) {
+                    error = receiver.write(reinterpret_cast<const uint8_t *>(body.data()), body.size());
+                }
+                if (error == app::FirmwareError::None) {
+                    error = receiver.finish();
+                }
+                if (error != app::FirmwareError::None) {
+                    response.status = 400;
+                    response.body   = std::string(R"({"error":")") + web::firmwareErrorName(error) + "\"}";
+                }
+            }
         } else if (body.size() > web::WebApi::kMaxBody) {
             response.status = 413;
             response.body   = R"({"error":"tooLarge"})";
@@ -299,6 +351,12 @@ int main(int argc, char ** argv) {
         } else {
             port = atoi(argv[i]);
         }
+    }
+    const std::string base  = std::string("https://github.com/") + UPDATE_REPOSITORY + "/releases/";
+    const std::string image = '\xE9' + std::string(900 * 1000, 'x') + app::firmwareMarker();
+    downloader.addRelease(base, "v0.2.0", "0.2.0", app::firmwareBoard(), image);
+    if (!network.setupMode) { // mit --neu fehlt die Vorabversion
+        downloader.addRelease(base, "dev", "0.3.0-dev.1", app::firmwareBoard(), image);
     }
     strcpy(store.value.setupCode, "TESTCODE");
     if (!network.setupMode) {

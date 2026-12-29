@@ -89,6 +89,22 @@ export interface Networks {
   networks: { ssid: string; rssi: number; secured: boolean }[];
 }
 
+export interface Release {
+  version: string;
+  date: string;
+}
+
+export interface UpdateState {
+  installed: string;
+  repository: string;
+  phase: 'idle' | 'checking' | 'downloading' | 'restarting';
+  checked: boolean;
+  percent: number;
+  error: string;
+  stable?: Release;
+  dev?: Release;
+}
+
 /** Fehlerkennung des Displays, "offline" = nicht erreichbar */
 export class ApiError extends Error {
   constructor(readonly code: string) {
@@ -123,14 +139,18 @@ export const api = {
   save: (change: SettingsChange) => call('/api/settings', change),
   networks: () => call<Networks>('/api/networks'),
   scan: () => call('/api/networks', {}),
+  update: () => call<UpdateState>('/api/update'),
+  checkUpdate: () => call('/api/update/check', {}),
+  installUpdate: (channel: 'stable' | 'dev') => call('/api/update/install', { channel }),
   restart: () => call('/api/restart', {})
 };
 
 /** Überträgt eine Firmware-Datei. XMLHttpRequest, weil fetch keinen Fortschritt beim Senden meldet. */
-export function uploadFirmware(file: File, onProgress: (percent: number) => void): Promise<void> {
+export function uploadFirmware(file: File, md5: string, onProgress: (percent: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open('POST', '/api/firmware');
+    if (md5) request.setRequestHeader('X-MD5', md5);
     request.upload.onprogress = (event) => onProgress(Math.round((event.loaded / event.total) * 100));
     request.onerror = () => reject(new ApiError('offline'));
     request.onload = () => {

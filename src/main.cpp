@@ -7,6 +7,7 @@
 #include "hal/board.h"
 #include "hal/curve_store.h"
 #include "hal/display.h"
+#include "hal/firmware_update.h"
 #include "hal/http_transport.h"
 #include "hal/network_task.h"
 #include "hal/remote_session_nvs.h"
@@ -14,6 +15,7 @@
 #include "hal/settings_store.h"
 #include "hal/wifi.h"
 #include "ui/app.h"
+#include "version.h"
 #include "web/web_server.h"
 
 namespace {
@@ -24,6 +26,9 @@ hal::Wifi               wifi(settings);
 app::HeatingServiceImpl heating(transport, settings);
 hal::RemoteSessionNvs   remoteStore;
 hal::NvsCurveStore      curveStore;
+hal::OtaTarget          firmwareTarget;
+hal::HttpsDownloader    downloader;
+hal::FirmwareUpdater    updater(downloader, firmwareTarget, UPDATE_REPOSITORY);
 
 app::RoomSensorService * roomSensor = nullptr; // steht, bevor Heizkurve und Webserver starten
 
@@ -60,7 +65,7 @@ void setup() {
     heating.addJob(heatCurve);
     ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness});
 
-    if (!web::begin(settings, heating, wifi, heatCurve, roomReading)) {
+    if (!web::begin(settings, heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {
         Serial.println("Weboberfläche startet nicht");
     }
     if (!hal::startNetworkTask(wifi, heating)) {
