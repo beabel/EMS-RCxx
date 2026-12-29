@@ -14,7 +14,6 @@
 
 #include "EmsEspRestClient.h"
 #include "EntityCatalog.h"
-#include "HeatCurveLearner.h"
 #include "SystemDiscovery.h"
 
 namespace app {
@@ -30,23 +29,19 @@ enum class Link : uint8_t {
 };
 
 /// Werte der Hauptansicht für den gewählten Heizkreis. NAN oder leer = Anlage meldet den Wert nicht.
+/// Temperaturen in der Einheit des Gateways, siehe SystemInfo::fahrenheit.
 struct HomeValues {
-    float room       = NAN; ///< °C
-    float roomTarget = NAN;
-    float targetMin  = NAN; ///< Grenzen für roomTarget, NAN = nicht änderbar
-    float targetMax  = NAN;
-    float outdoor    = NAN;
-    float hotWater   = NAN;
-    float humidity   = NAN; ///< %
-    char  mode[24]   = {}; ///< Betriebsart in der Sprache des Gateways
-    char  fault[80]  = {}; ///< Störung im Klartext, leer = keine
-    bool  heating    = false;
-};
-
-struct WifiNetwork {
-    char   ssid[33];
-    int8_t rssi; ///< dBm
-    bool   secured;
+    float room               = NAN;
+    float roomTarget         = NAN;
+    float roomTargetMin      = NAN;
+    float roomTargetMax      = NAN;
+    bool  roomTargetWritable = false;
+    float outdoor            = NAN;
+    float hotWater           = NAN;
+    float humidity           = NAN; ///< %
+    char  mode[24]           = {};  ///< Betriebsart in der Sprache des Gateways
+    char  fault[80]          = {};  ///< Störung im Klartext, leer = keine
+    bool  heating            = false;
 };
 
 /// Ein Eintrag der geöffneten Liste, Aufbau wie core::EntityInfo.
@@ -72,6 +67,7 @@ class HeatingService {
   public:
     virtual ~HeatingService() = default;
 
+    // Diese drei liefern Kopien und sind aus jedem Task erlaubt, alles andere nur aus loop().
     virtual Link       link()                         = 0;
     virtual HomeValues home()                         = 0;
     virtual bool       system(core::SystemInfo & out) = 0; ///< false, solange die Anlage nicht ausgelesen ist
@@ -90,14 +86,7 @@ class HeatingService {
     virtual WriteState      writeState()                                                     = 0;
     virtual core::ApiStatus writeResult()                                                    = 0; ///< Grund bei Failed
 
-    /// WLAN-Suche im Hintergrund, auch bei Link::NotConfigured.
-    virtual void      scanWifi()                             = 0;
-    virtual ListState wifiState()                            = 0;
-    virtual size_t    wifiCount()                            = 0;
-    virtual bool      wifi(size_t index, WifiNetwork & out) = 0;
-
-    virtual uint32_t                localTime()            = 0; ///< Ortszeit in Sekunden seit 1970, 0 = Uhr nicht gestellt
-    virtual core::CurveAdvice       curveAdvice()          = 0; ///< Vorschlag der lernenden Heizkurve
+    virtual uint32_t                localTime()            = 0; ///< Ortszeit in Sekunden seit 1970, 0 = Uhr nicht gestellt. Aus jedem Task
     virtual core::CircuitAssignment assignment(uint8_t hc) = 0; ///< Unknown, solange nicht gelesen
 
     /// Nach geänderten Einstellungen aufrufen: verbindet neu und liest die Anlage neu ein.
@@ -108,8 +97,14 @@ class HeatingService {
 /// etwa jede Sekunde und nur bei Link::Online. Nur dort darf der Client benutzt werden.
 class GatewayJob {
   public:
-    virtual ~GatewayJob()                                        = default;
+    virtual ~GatewayJob()                                           = default;
     virtual void run(core::EmsEspRestClient & client, uint32_t now) = 0;
+
+    /// Vor einem Wechsel von Heizkreis oder Gateway, etwa jede Sekunde, bis true kommt.
+    /// Das Fernthermostat beendet sich damit sauber im alten Heizkreis.
+    virtual bool release(core::EmsEspRestClient &, uint32_t) {
+        return true;
+    }
 };
 
 } // namespace app

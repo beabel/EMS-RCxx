@@ -15,7 +15,12 @@ struct Settings {
     char wifiSsid[33]     = {};
     char wifiPassword[65] = {}; ///< geheim: nie ins Log, nie über die Weboberfläche ausgeben
     char gatewayHost[64]  = {}; ///< IP-Adresse oder Hostname ohne http://
-    char gatewayKey[65]   = {}; ///< geheim, wie wifiPassword
+    char gatewayKey[193]  = {}; ///< geheim, wie wifiPassword. Bis EMS-ESP 3.9 ein JWT mit bis zu 160 Zeichen
+
+    char setupCode[9]    = {}; ///< geheim. Würfelt der SettingsStore beim ersten Start: Passwort des Zugangspunkts und
+                               ///< erstes Passwort der Weboberfläche. Nur das Display zeigt ihn.
+    char webPassword[97] = {}; ///< geheim. Salz und Prüfsumme als Hex, leer = setupCode gilt
+    char timezone[48]    = "CET-1CEST,M3.5.0,M10.5.0/3"; ///< POSIX-Zeitzone
 
     uint8_t circuit = 0; ///< Heizkreis dieses Displays, 0 = noch keiner gewählt
 
