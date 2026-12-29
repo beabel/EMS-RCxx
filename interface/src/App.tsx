@@ -1,9 +1,162 @@
-/** Startseite der Weboberfläche. Die Einrichtung folgt, sobald das Display Endpunkte dafür hat. */
-export function App() {
+import { useCallback, useEffect, useState } from 'react';
+
+import { api, ApiError, type Session, type Settings, type SettingsChange, type Status } from './api';
+import { Card, Field, Form, Notice } from './components';
+import { ConnectionPage, Setup } from './Connection';
+import { t, type TextKey } from './i18n';
+import { CurvePage, DevicePage, SensorPage, StatusPage } from './pages';
+
+const POLL_MS = 3000;
+
+const tabs = ['status', 'connection', 'sensor', 'curve', 'device'] as const;
+type Tab = (typeof tabs)[number];
+const tabText: Record<Tab, TextKey> = {
+  status: 'tabStatus',
+  connection: 'tabConnection',
+  sensor: 'tabSensor',
+  curve: 'tabCurve',
+  device: 'tabDevice'
+};
+
+function currentTab(): Tab {
+  const name = location.hash.slice(1) as Tab;
+  return tabs.includes(name) ? name : 'status';
+}
+
+function Login({ session, onDone }: { session: Session; onDone: () => void }) {
+  const [password, setPassword] = useState('');
   return (
-    <main>
+    <main className="narrow">
       <h1>EMS-RCxx</h1>
-      <p>Die Einrichtung ist noch nicht verfügbar.</p>
+      <Card title={t('loginTitle')}>
+        <Form
+          submit={t('login')}
+          done=""
+          onSubmit={async () => {
+            await api.login(session.ownPassword ? password : password.trim());
+            onDone();
+          }}
+        >
+          <Field
+            label={session.ownPassword ? t('password') : t('code')}
+            hint={session.ownPassword ? t('loginOwn') : t('loginCode')}
+            type={session.ownPassword ? 'password' : 'text'}
+            autoComplete={session.ownPassword ? 'current-password' : 'off'}
+            required
+            value={password}
+            onChange={setPassword}
+          />
+        </Form>
+      </Card>
     </main>
+  );
+}
+
+export function App() {
+  const [session, setSession] = useState<Session>();
+  const [status, setStatus] = useState<Status>();
+  const [settings, setSettings] = useState<Settings>();
+  const [offline, setOffline] = useState(false);
+  const [tab, setTab] = useState(currentTab);
+
+  const load = useCallback(async () => {
+    try {
+      const next = await api.session();
+      if (next.loggedIn) {
+        setSettings(await api.settings());
+        setStatus(await api.status());
+      }
+      setSession(next);
+      setOffline(false);
+    } catch {
+      setOffline(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => setTab(currentTab());
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
+  // Nächste Abfrage erst nach der Antwort, damit sich beim schwachen WLAN nichts staut
+  useEffect(() => {
+    void load();
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const poll = async () => {
+      if (!document.hidden) {
+        try {
+          setStatus(await api.status());
+          setOffline(false);
+        } catch (error) {
+          // Abgemeldet oder nach einem Neustart: neu laden. load() setzt auch "offline".
+          if (error instanceof ApiError) await load();
+        }
+      }
+      if (!stopped) timer = setTimeout(poll, POLL_MS);
+    };
+    timer = setTimeout(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [load]);
+
+  const save = async (change: SettingsChange) => {
+    await api.save(change);
+    await load();
+  };
+
+  if (!session) return <main className="narrow">{offline ? <Notice kind="warn">{t('offlineBanner')}</Notice> : <p>{t('loading')}</p>}</main>;
+  if (!session.loggedIn || !status || !settings) return <Login session={session} onDone={() => void load()} />;
+
+  const page = { status, settings, save };
+  const needsSetup = !settings.wifiSsid || !settings.gatewayHost || !settings.circuit;
+  const banners = (
+    <>
+      {offline && <Notice kind="warn">{t('offlineBanner')}</Notice>}
+      {status.network.accessPoint && status.network.connected && (
+        <Notice>
+          {t('movedBanner')} <a href={`http://${status.network.ip}/`}>http://{status.network.ip}/</a>
+        </Notice>
+      )}
+    </>
+  );
+
+  if (needsSetup) {
+    return (
+      <main>
+        {banners}
+        <Setup {...page} />
+      </main>
+    );
+  }
+  return (
+    <>
+      <nav>
+        <strong>EMS-RCxx</strong>
+        <div>
+          {tabs.map((name) => (
+            <a key={name} href={`#${name}`} aria-current={name === tab ? 'page' : undefined}>
+              {t(tabText[name])}
+            </a>
+          ))}
+        </div>
+        <button type="button" className="plain" onClick={() => void api.logout().finally(load)}>
+          {t('logout')}
+        </button>
+      </nav>
+      <main>
+        {banners}
+        {status.writeLock && <Notice>{t('lockBanner')}</Notice>}
+        {!session.ownPassword && tab !== 'device' && <Notice kind="warn">{t('codeBanner')}</Notice>}
+        {tab === 'status' && <StatusPage {...page} />}
+        {tab === 'connection' && <ConnectionPage {...page} />}
+        {tab === 'sensor' && <SensorPage {...page} />}
+        {tab === 'curve' && <CurvePage {...page} />}
+        {tab === 'device' && <DevicePage {...page} onPasswordChanged={() => void load()} />}
+      </main>
+    </>
   );
 }

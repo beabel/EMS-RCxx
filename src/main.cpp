@@ -1,9 +1,11 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
+#include "app/heat_curve_job.h"
 #include "app/heating_service_impl.h"
 #include "app/remote_job.h"
 #include "hal/board.h"
+#include "hal/curve_store.h"
 #include "hal/display.h"
 #include "hal/http_transport.h"
 #include "hal/network_task.h"
@@ -12,6 +14,7 @@
 #include "hal/settings_store.h"
 #include "hal/wifi.h"
 #include "ui/start_screen.h"
+#include "web/web_server.h"
 
 namespace {
 
@@ -20,6 +23,21 @@ hal::EspHttpTransport   transport;
 hal::Wifi               wifi(settings);
 app::HeatingServiceImpl heating(transport, settings);
 hal::RemoteSessionNvs   remoteStore;
+hal::NvsCurveStore      curveStore;
+
+app::RoomSensorService * roomSensor = nullptr; // steht, bevor Heizkurve und Webserver starten
+
+float roomTemperature() {
+    return roomSensor->state(millis()).temperature;
+}
+
+web::RoomReading roomReading() {
+    static constexpr const char * kHealth[] = {"off", "notFound", "ok", "failed", "implausible"}; // Reihenfolge von SensorHealth
+    const app::SensorState        state     = roomSensor->state(millis());
+    return {state.temperature, state.humidity, kHealth[static_cast<uint8_t>(state.health)], core::sensorModelName(state.model)};
+}
+
+app::HeatCurveJob heatCurve(heating, settings, curveStore, roomTemperature);
 
 } // namespace
 
@@ -37,16 +55,21 @@ void setup() {
     ui::showStartScreen(hal::BOARD);
 
     // Der Sensor braucht die geladenen Einstellungen, das Fernthermostat den Sensor.
-    app::RoomSensorService & roomSensor = hal::roomSensorBegin(settings);
-    static app::RemoteJob    remote(roomSensor.manager(), settings, remoteStore);
+    roomSensor = &hal::roomSensorBegin(settings);
+    static app::RemoteJob remote(roomSensor->manager(), settings, remoteStore);
     heating.addJob(remote);
+    heating.addJob(heatCurve);
 
+    if (!web::begin(settings, heating, wifi, heatCurve, roomReading)) {
+        Serial.println("Weboberfläche startet nicht");
+    }
     if (!hal::startNetworkTask(wifi, heating)) {
         Serial.println("Netzwerk-Task startet nicht");
     }
 }
 
 void loop() {
+    web::loop();
     const uint32_t wait = lv_timer_handler();
     delay(wait < 5 ? wait + 1 : 5);
 }

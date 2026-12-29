@@ -27,12 +27,12 @@ pio run -e simulator_320x240          # dasselbe für das 2,8"-Display
 
 cd interface
 npm ci
-npm run dev                           # Weboberfläche im Browser
+npm run dev                           # Weboberfläche im Browser, siehe docs/WEB_INTERFACE.md
 ```
 
 Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
 
-WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md).
+WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md).
 
 ## Zugangsdaten
 
@@ -50,6 +50,8 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 | `src/core/` | Kernlogik ohne Hardware, siehe [docs/CORE_LOGIC.md](docs/CORE_LOGIC.md) |
 | `src/hal/` | Display, Touch und Board-Eigenschaften |
 | `src/ui/` | Oberfläche mit LVGL |
+| `src/web/` | Webserver, Einrichtung und Firmware-Update |
 | `interface/` | Weboberfläche mit React und TypeScript |
+| `scripts/` | baut die Weboberfläche vor der Firmware |
 | `lib_standalone/` | Simulator und Nachbildungen für den PC |
 | `test/` | Unit-Tests und Live-Test |

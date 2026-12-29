@@ -1,0 +1,616 @@
+#include "web/web_api.h"
+
+#include <cctype>
+#include <cmath>
+#include <cstring>
+
+#ifndef APP_VERSION
+#define APP_VERSION "0.1.0"
+#endif
+
+namespace web {
+
+namespace {
+
+constexpr float   kMaxTemperatureOffset = 5;  // K
+constexpr float   kMaxHumidityOffset    = 20; // Prozentpunkte
+constexpr size_t  kSaltSize             = 16;
+constexpr size_t  kMaxNetworks          = 20;
+constexpr uint8_t kLastSensor           = static_cast<uint8_t>(app::SensorType::Auto);
+
+int fail(JsonDocument & out, int status, const char * code) {
+    out["error"] = code;
+    return status;
+}
+
+void toHex(const uint8_t * data, size_t size, char * out) {
+    static constexpr char kDigits[] = "0123456789abcdef";
+    for (size_t i = 0; i < size; i++) {
+        *out++ = kDigits[data[i] >> 4];
+        *out++ = kDigits[data[i] & 15];
+    }
+    *out = '\0';
+}
+
+/// Vergleich, dessen Dauer nicht verrät, wie viele Zeichen stimmen
+bool equalText(const char * a, const char * b) {
+    const size_t length = strlen(a);
+    if (length != strlen(b)) {
+        return false;
+    }
+    uint8_t difference = 0;
+    for (size_t i = 0; i < length; i++) {
+        difference |= static_cast<uint8_t>(a[i] ^ b[i]);
+    }
+    return difference == 0;
+}
+
+template <size_t N>
+void copyText(char (&target)[N], const char * text) {
+    strncpy(target, text, N - 1);
+    target[N - 1] = '\0';
+}
+
+bool allowedChars(const char * text, bool (*allowed)(char)) {
+    for (; *text; text++) {
+        if (!allowed(*text)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool isHostChar(char c) {
+    return isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == ':' || c == '_';
+}
+bool isDigit(char c) {
+    return c >= '0' && c <= '9';
+}
+/// Ohne Leer- und Steuerzeichen, damit sich über den Schlüssel keine Kopfzeilen einschleusen lassen
+bool isKeyChar(char c) {
+    return c > ' ' && c < 127;
+}
+bool isPrintable(char c) {
+    return static_cast<unsigned char>(c) >= ' ' && c != 127;
+}
+
+/// Liest ein Textfeld. Fehlt es, bleibt "text" nullptr. false, wenn es kein Text oder zu lang ist.
+bool readField(JsonDocument & in, const char * key, size_t max, const char *& text) {
+    JsonVariantConst value = in.as<JsonObjectConst>()[key];
+    text                   = value.as<const char *>();
+    return value.isUnbound() || (text && strlen(text) <= max);
+}
+
+/// Geheimes Feld: nullptr, wenn es fehlt, leer oder null ist. false, wenn es kein Text ist.
+bool readSecret(JsonDocument & in, const char * key, const char *& text) {
+    JsonVariantConst value = in.as<JsonObjectConst>()[key];
+    text                   = value.as<const char *>();
+    if (text && !text[0]) {
+        text = nullptr;
+        return true;
+    }
+    return text || value.isNull();
+}
+
+/// Übernimmt ein geheimes Feld. Leer = unverändert, null = löschen.
+template <size_t N>
+void applySecret(JsonDocument & in, const char * key, const char * text, char (&target)[N]) {
+    JsonVariantConst value = in.as<JsonObjectConst>()[key];
+    if (text) {
+        copyText(target, text);
+    } else if (!value.isUnbound() && value.isNull()) {
+        target[0] = '\0';
+    }
+}
+
+/// Liest eine ganze Zahl. Fehlt sie, bleibt der alte Wert. false außerhalb der Grenzen.
+template <typename T>
+bool readInteger(JsonDocument & in, const char * key, int min, int max, T & target) {
+    JsonVariantConst value = in.as<JsonObjectConst>()[key];
+    if (value.isUnbound()) {
+        return true;
+    }
+    if (!value.is<int>() || value.as<int>() < min || value.as<int>() > max) {
+        return false;
+    }
+    target = static_cast<T>(value.as<int>());
+    return true;
+}
+
+/// Wie readInteger() für Korrekturwerte von -limit bis +limit
+bool readOffset(JsonDocument & in, const char * key, float limit, float & target) {
+    JsonVariantConst value = in.as<JsonObjectConst>()[key];
+    if (value.isUnbound()) {
+        return true;
+    }
+    if (!value.is<float>() || !(std::fabs(value.as<float>()) <= limit)) {
+        return false;
+    }
+    target = value.as<float>();
+    return true;
+}
+
+/// ArduinoJson hält ein "const char[N]" für ein Literal und merkt sich nur die Adresse. Als Zeiger wird der Text kopiert.
+const char * copy(const char * text) {
+    return text;
+}
+
+/// NAN = Feld fehlt
+void setNumber(JsonObject target, const char * key, float value) {
+    if (!std::isnan(value)) {
+        target[key] = std::round(value * 100) / 100;
+    }
+}
+
+const char * linkName(app::Link link) {
+    switch (link) {
+    case app::Link::NotConfigured:
+        return "notConfigured";
+    case app::Link::WifiConnecting:
+        return "wifiConnecting";
+    case app::Link::WifiFailed:
+        return "wifiFailed";
+    case app::Link::GatewayUnreachable:
+        return "gatewayUnreachable";
+    case app::Link::Unauthorized:
+        return "unauthorized";
+    case app::Link::UnsupportedFirmware:
+        return "unsupportedFirmware";
+    case app::Link::Online:
+        return "online";
+    }
+    return "";
+}
+
+const char * adviceName(core::CurveAdvice::Status status) {
+    using Status = core::CurveAdvice::Status;
+    switch (status) {
+    case Status::Collecting:
+        return "collecting";
+    case Status::Fits:
+        return "fits";
+    case Status::Suggest:
+        return "suggest";
+    case Status::Unclear:
+        return "unclear";
+    case Status::LimitReached:
+        return "limitReached";
+    case Status::NotAdjustable:
+        return "notAdjustable";
+    case Status::Resting:
+        return "resting";
+    case Status::NeedsCold:
+        return "needsCold";
+    case Status::SwitchCurve:
+        return "switchCurve";
+    }
+    return "";
+}
+
+const char * reasonName(core::CurveAdvice::Reason reason) {
+    using Reason = core::CurveAdvice::Reason;
+    switch (reason) {
+    case Reason::None:
+        return "none";
+    case Reason::RoomControlled:
+        return "roomControlled";
+    case Reason::OtherControlMode:
+        return "otherControlMode";
+    case Reason::HeatingOff:
+        return "heatingOff";
+    case Reason::NoCurveValues:
+        return "noCurveValues";
+    }
+    return "";
+}
+
+void writeAdvice(JsonObject out, const core::CurveAdvice & advice) {
+    using Value      = core::CurveAdvice::Value;
+    out["status"]    = adviceName(advice.status);
+    out["reason"]    = reasonName(advice.reason);
+    out["value"]     = advice.value == Value::Offset ? "offset" : advice.value == Value::Design ? "design" : "none";
+    out["nights"]    = advice.nights;
+    out["minNights"] = core::HeatCurveLearner::kMinNights;
+    setNumber(out, "current", advice.current);
+    setNumber(out, "proposed", advice.proposed);
+    setNumber(out, "offset", advice.offset);
+}
+
+} // namespace
+
+bool WebApi::update() {
+    if (!settingsChanged_.exchange(false)) {
+        return false;
+    }
+    heating_.settingsChanged();
+    return true;
+}
+
+bool WebApi::sameOrigin(const Request & request) const {
+    // Jeder Browser schickt bei POST die Herkunft mit. Fremde Webseiten verraten sich dadurch.
+    const char * origin = request.origin;
+    if (strncmp(origin, "http://", 7) != 0 || !request.host[0]) {
+        return false;
+    }
+    return strcmp(origin + 7, request.host) == 0;
+}
+
+int WebApi::sessionIndex(const char * cookie) {
+    const char * found = strstr(cookie, "session=");
+    if (!found || (found != cookie && found[-1] != ' ' && found[-1] != ';')) {
+        return -1;
+    }
+    char token[33];
+    copyText(token, found + 8);
+    if (strlen(token) != 32) {
+        return -1;
+    }
+    const uint32_t now = platform_.now();
+    for (uint8_t i = 0; i < kSessions; i++) {
+        Session & session = sessions_[i];
+        if (session.token[0] && now - session.usedAt >= kSessionMs) {
+            session = Session{};
+        }
+        if (session.token[0] && equalText(session.token, token)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool WebApi::loggedIn(const char * cookie) {
+    const int index = sessionIndex(cookie);
+    if (index < 0) {
+        return false;
+    }
+    sessions_[index].usedAt = platform_.now();
+    return true;
+}
+
+int WebApi::authorizeUpload(const Request & request) {
+    if (!sameOrigin(request)) {
+        return 403;
+    }
+    return loggedIn(request.cookie) ? 200 : 401;
+}
+
+void WebApi::handle(const Request & request, Response & response) {
+    JsonDocument in;
+    JsonDocument out;
+    out.to<JsonObject>();
+
+    const auto is = [&](bool post, const char * path) { return request.post == post && strcmp(request.path, path) == 0; };
+
+    if (request.post && !sameOrigin(request)) {
+        response.status = fail(out, 403, "origin");
+    } else if (request.post && request.body[0] && deserializeJson(in, request.body)) {
+        response.status = fail(out, 400, "json");
+    } else if (is(false, "/api/session")) {
+        // Bewusst ohne Anmeldung, die Seite muss wissen, ob sie nach dem Passwort fragt.
+        const app::Settings settings = settings_.load();
+        out["loggedIn"]              = loggedIn(request.cookie);
+        out["ownPassword"]           = settings.webPassword[0] != '\0';
+        response.status              = 200;
+    } else if (is(true, "/api/login")) {
+        response.status = login(in, out, response.cookie);
+    } else if (!loggedIn(request.cookie)) {
+        response.status = fail(out, 401, "login");
+    } else if (is(true, "/api/logout")) {
+        response.status = logout(request, response.cookie);
+    } else if (is(true, "/api/password")) {
+        response.status = changePassword(request, in, out);
+    } else if (is(false, "/api/status")) {
+        response.status = status(out);
+    } else if (is(false, "/api/settings")) {
+        response.status = readSettings(out);
+    } else if (is(true, "/api/settings")) {
+        response.status = writeSettings(in, out);
+    } else if (is(false, "/api/networks")) {
+        response.status = readNetworks(out);
+    } else if (is(true, "/api/networks")) {
+        response.status = network_.startScan() || network_.scanning() ? 200 : fail(out, 503, "scan");
+    } else if (is(true, "/api/restart")) {
+        platform_.restart();
+        response.status = 200;
+    } else {
+        response.status = fail(out, 404, "notFound");
+    }
+    serializeJson(out, response.body);
+}
+
+// --- Anmeldung ---
+
+bool WebApi::passwordMatches(const app::Settings & settings, const char * password) {
+    if (!settings.webPassword[0]) {
+        return settings.setupCode[0] && equalText(settings.setupCode, password);
+    }
+    if (strlen(settings.webPassword) != 2 * (kSaltSize + Platform::kHashSize)) {
+        return false; // beschädigt, das Display kann den Zugang zurücksetzen
+    }
+    char salt[2 * kSaltSize + 1];
+    copyText(salt, settings.webPassword);
+    uint8_t hash[Platform::kHashSize];
+    char    hex[2 * Platform::kHashSize + 1];
+    if (!platform_.hash(password, salt, hash)) {
+        return false;
+    }
+    toHex(hash, sizeof(hash), hex);
+    return equalText(settings.webPassword + 2 * kSaltSize, hex);
+}
+
+void WebApi::startSession(std::string & cookie) {
+    const uint32_t now    = platform_.now();
+    Session *      oldest = &sessions_[0];
+    for (Session & session : sessions_) {
+        if (!session.token[0]) {
+            oldest = &session;
+            break;
+        }
+        if (now - session.usedAt > now - oldest->usedAt) {
+            oldest = &session;
+        }
+    }
+    uint8_t token[16];
+    platform_.random(token, sizeof(token));
+    toHex(token, sizeof(token), oldest->token);
+    oldest->usedAt = now;
+    cookie         = std::string("session=") + oldest->token + "; HttpOnly; SameSite=Strict; Path=/";
+}
+
+/// Prüft ein Passwort und bremst das Durchprobieren.
+/// @return 200, 401 bei falschem Passwort, 429 während der Sperre
+int WebApi::checkPassword(const app::Settings & settings, const char * password, JsonDocument & out) {
+    if (failedLogins_ >= kLoginAttempts) {
+        if (platform_.now() - lockedAt_ < kLoginLockMs) {
+            return fail(out, 429, "locked");
+        }
+        failedLogins_ = 0;
+    }
+    if (!password[0] || strlen(password) > kMaxPassword || !passwordMatches(settings, password)) {
+        if (++failedLogins_ >= kLoginAttempts) {
+            lockedAt_ = platform_.now();
+        }
+        return fail(out, 401, "password");
+    }
+    failedLogins_ = 0;
+    return 200;
+}
+
+int WebApi::login(JsonDocument & in, JsonDocument & out, std::string & cookie) {
+    const int result = checkPassword(settings_.load(), in["password"] | "", out);
+    if (result == 200) {
+        startSession(cookie);
+    }
+    return result;
+}
+
+int WebApi::logout(const Request & request, std::string & cookie) {
+    sessions_[sessionIndex(request.cookie)] = Session{}; // angemeldet, das hat handle() geprüft
+    cookie                                  = "session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/";
+    return 200;
+}
+
+int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocument & out) {
+    const char *  password = in["password"] | "";
+    app::Settings settings = settings_.load();
+    if (strlen(password) < kMinPassword || strlen(password) > kMaxPassword) {
+        return fail(out, 400, "passwordLength");
+    }
+    // Eine offen gelassene Sitzung genügt nicht, um jemanden auszusperren.
+    if (const int result = checkPassword(settings, in["current"] | "", out); result != 200) {
+        return result == 401 ? 400 : result; // 401 hieße für die Seite "abgemeldet"
+    }
+    uint8_t salt[kSaltSize];
+    uint8_t hash[Platform::kHashSize];
+    platform_.random(salt, sizeof(salt));
+    toHex(salt, sizeof(salt), settings.webPassword);
+    if (!platform_.hash(password, settings.webPassword, hash)) {
+        return fail(out, 500, "save");
+    }
+    toHex(hash, sizeof(hash), settings.webPassword + 2 * kSaltSize);
+    if (!settings_.save(settings)) {
+        return fail(out, 500, "save");
+    }
+    // Alle anderen Geräte abmelden
+    const int own = sessionIndex(request.cookie);
+    for (int i = 0; i < kSessions; i++) {
+        if (i != own) {
+            sessions_[i] = Session{};
+        }
+    }
+    return 200;
+}
+
+// --- Status ---
+
+int WebApi::status(JsonDocument & out) {
+    const app::Settings     settings = settings_.load();
+    const app::NetworkState net      = network_.state();
+    const RoomReading       room     = room_();
+    const app::Link         link     = heating_.link();
+
+    out["board"]     = board_.name;
+    out["version"]   = APP_VERSION;
+    out["uptime"]    = platform_.now() / 1000;
+    out["freeHeap"]  = platform_.freeHeap();
+    out["writeLock"] = core::kBuildWritePolicy == core::WritePolicy::TestEntitiesOnly;
+    out["localTime"] = heating_.localTime();
+    out["circuit"]   = settings.circuit;
+    out["link"]      = linkName(link);
+
+    JsonObject network     = out["network"].to<JsonObject>();
+    network["ssid"]        = copy(settings.wifiSsid);
+    network["connected"]   = net.connected;
+    network["accessPoint"] = net.accessPoint;
+    network["ip"]          = copy(net.ip);
+    network["rssi"]        = net.rssi;
+
+    JsonObject sensor = out["sensor"].to<JsonObject>();
+    sensor["health"]  = room.health;
+    sensor["model"]   = room.model;
+    setNumber(sensor, "temperature", room.temperature);
+    setNumber(sensor, "humidity", room.humidity);
+
+    core::SystemInfo info;
+    if (!heating_.system(info)) {
+        return 200;
+    }
+    JsonObject system    = out["system"].to<JsonObject>();
+    system["version"]    = copy(info.version);
+    system["writable"]   = info.writable;
+    system["fahrenheit"] = info.fahrenheit;
+    system["master"]     = copy(info.hasMasterThermostat() ? info.master.name : "");
+    JsonArray devices    = system["devices"].to<JsonArray>();
+    for (uint8_t i = 0; i < info.deviceCount; i++) {
+        JsonObject device = devices.add<JsonObject>();
+        device["type"]    = copy(info.devices[i].type);
+        device["name"]    = copy(info.devices[i].name);
+    }
+    JsonArray circuits = system["circuits"].to<JsonArray>();
+    for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+        if (info.hasHeatingCircuit(hc)) {
+            circuits.add(hc);
+        }
+    }
+    if (link == app::Link::Online && settings.circuit) {
+        const app::HomeValues values = heating_.home();
+        JsonObject            home   = out["home"].to<JsonObject>();
+        setNumber(home, "room", values.room);
+        setNumber(home, "target", values.roomTarget);
+        setNumber(home, "outdoor", values.outdoor);
+        setNumber(home, "hotWater", values.hotWater);
+        home["mode"]    = copy(values.mode);
+        home["fault"]   = copy(values.fault);
+        home["heating"] = values.heating;
+        writeAdvice(out["curve"].to<JsonObject>(), curve_.advice());
+    }
+    return 200;
+}
+
+int WebApi::readNetworks(JsonDocument & out) {
+    out["scanning"] = network_.scanning();
+    JsonArray         list = out["networks"].to<JsonArray>();
+    app::FoundNetwork found[kMaxNetworks];
+    const size_t      count = network_.networks(found, kMaxNetworks);
+    for (size_t i = 0; i < count; i++) {
+        JsonObject entry = list.add<JsonObject>();
+        entry["ssid"]    = copy(found[i].ssid);
+        entry["rssi"]    = found[i].rssi;
+        entry["secured"] = found[i].secured;
+    }
+    return 200;
+}
+
+// --- Einstellungen ---
+
+int WebApi::readSettings(JsonDocument & out) {
+    const app::Settings settings = settings_.load();
+
+    out["wifiSsid"]          = copy(settings.wifiSsid);
+    out["wifiPasswordSet"]   = settings.wifiPassword[0] != '\0';
+    out["gatewayHost"]       = copy(settings.gatewayHost);
+    out["gatewayKeySet"]     = settings.gatewayKey[0] != '\0';
+    out["timezone"]          = copy(settings.timezone);
+    out["circuit"]           = settings.circuit;
+    out["sensor"]            = static_cast<uint8_t>(settings.sensor);
+    out["sensorDataPin"]     = settings.sensorDataPin;
+    out["temperatureOffset"] = settings.temperatureOffset;
+    out["humidityOffset"]    = settings.humidityOffset;
+
+    out["menuLevel"]         = settings.menuLevel;
+    out["pinSet"]            = settings.pin[0] != '\0';
+    out["brightness"]        = settings.brightness;
+    out["screenOffMinutes"]  = settings.screenOffMinutes;
+
+    // Pins, die das Board für einen Sensor herausführt
+    JsonArray pins = out["sensorPins"].to<JsonArray>();
+    for (const int8_t pin : {board_.sensorDataPin, board_.sensorSclPin}) {
+        if (pin >= 0) {
+            pins.add(pin);
+        }
+    }
+    return 200;
+}
+
+/// Übernimmt nur Felder, die in der Anfrage stehen, und nur alle zusammen oder keins.
+/// Passwort, Schlüssel und PIN: leer = unverändert, null = löschen.
+int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
+    const app::Settings before = settings_.load();
+    app::Settings       next   = before;
+    const char *        text   = nullptr;
+
+    if (!readField(in, "wifiSsid", sizeof(next.wifiSsid) - 1, text) || (text && !allowedChars(text, isPrintable))) {
+        return fail(out, 400, "wifiSsid");
+    }
+    if (text && strcmp(text, before.wifiSsid) != 0) {
+        copyText(next.wifiSsid, text);
+        next.wifiPassword[0] = '\0'; // gehörte zum alten Netz
+    }
+    if (!readSecret(in, "wifiPassword", text) || (text && (strlen(text) < 8 || strlen(text) > 64 || !allowedChars(text, isPrintable)))) {
+        return fail(out, 400, "wifiPassword");
+    }
+    applySecret(in, "wifiPassword", text, next.wifiPassword);
+
+    if (!readField(in, "gatewayHost", sizeof(next.gatewayHost) - 1, text) || (text && !allowedChars(text, isHostChar))) {
+        return fail(out, 400, "gatewayHost");
+    }
+    const bool hostChanged = text && strcmp(text, before.gatewayHost) != 0;
+    if (hostChanged) {
+        copyText(next.gatewayHost, text);
+    }
+    if (!readSecret(in, "gatewayKey", text) || (text && (strlen(text) >= sizeof(next.gatewayKey) || !allowedChars(text, isKeyChar)))) {
+        return fail(out, 400, "gatewayKey");
+    }
+    if (hostChanged && before.gatewayKey[0] && !text) {
+        // Sonst ließe sich der gespeicherte Schlüssel an eine fremde Adresse schicken und dort mitlesen.
+        return fail(out, 400, "gatewayKeyNeeded");
+    }
+    applySecret(in, "gatewayKey", text, next.gatewayKey);
+
+    if (!readField(in, "timezone", sizeof(next.timezone) - 1, text) || (text && (!text[0] || !allowedChars(text, isKeyChar)))) {
+        return fail(out, 400, "timezone");
+    }
+    if (text) {
+        copyText(next.timezone, text);
+    }
+
+    core::SystemInfo info;
+    if (!readInteger(in, "circuit", 0, core::kMaxHeatingCircuits, next.circuit)
+        || (next.circuit != before.circuit && next.circuit && heating_.system(info) && !info.hasHeatingCircuit(next.circuit))) {
+        return fail(out, 400, "circuit");
+    }
+
+    int sensor = static_cast<int>(next.sensor);
+    int pin    = next.sensorDataPin;
+    if (!readInteger(in, "sensor", 0, kLastSensor, sensor)) {
+        return fail(out, 400, "sensor");
+    }
+    next.sensor = static_cast<app::SensorType>(sensor);
+    if (!readInteger(in, "sensorDataPin", -1, 127, pin) || (pin != -1 && pin != board_.sensorDataPin && pin != board_.sensorSclPin)) {
+        return fail(out, 400, "sensorDataPin");
+    }
+    next.sensorDataPin = static_cast<int8_t>(pin);
+    if (!readOffset(in, "temperatureOffset", kMaxTemperatureOffset, next.temperatureOffset)) {
+        return fail(out, 400, "temperatureOffset");
+    }
+    if (!readOffset(in, "humidityOffset", kMaxHumidityOffset, next.humidityOffset)) {
+        return fail(out, 400, "humidityOffset");
+    }
+
+    if (!readInteger(in, "menuLevel", 0, 2, next.menuLevel) || !readInteger(in, "brightness", 10, 100, next.brightness)
+        || !readInteger(in, "screenOffMinutes", 0, 60, next.screenOffMinutes)) {
+        return fail(out, 400, "display");
+    }
+    if (!readSecret(in, "pin", text) || (text && (strlen(text) != sizeof(next.pin) - 1 || !allowedChars(text, isDigit)))) {
+        return fail(out, 400, "pin");
+    }
+    applySecret(in, "pin", text, next.pin);
+
+    if (!settings_.save(next)) {
+        return fail(out, 500, "save");
+    }
+    settingsChanged_ = true;
+    return 200;
+}
+
+} // namespace web

@@ -1,0 +1,148 @@
+/** Zugriff auf die Endpunkte des Displays, siehe src/web/web_api.h */
+
+export type Link =
+  | 'notConfigured'
+  | 'wifiConnecting'
+  | 'wifiFailed'
+  | 'gatewayUnreachable'
+  | 'unauthorized'
+  | 'unsupportedFirmware'
+  | 'online';
+
+export interface Session {
+  loggedIn: boolean;
+  ownPassword: boolean;
+}
+
+export interface Curve {
+  status:
+    | 'collecting'
+    | 'fits'
+    | 'suggest'
+    | 'unclear'
+    | 'limitReached'
+    | 'notAdjustable'
+    | 'resting'
+    | 'needsCold'
+    | 'switchCurve';
+  reason: 'none' | 'roomControlled' | 'otherControlMode' | 'heatingOff' | 'noCurveValues';
+  value: 'none' | 'offset' | 'design';
+  nights: number;
+  minNights: number;
+  current?: number;
+  proposed?: number;
+  offset?: number;
+}
+
+export interface Status {
+  board: string;
+  version: string;
+  uptime: number;
+  freeHeap: number;
+  writeLock: boolean;
+  localTime: number;
+  circuit: number;
+  link: Link;
+  network: { ssid: string; connected: boolean; accessPoint: boolean; ip: string; rssi: number };
+  sensor: { health: 'off' | 'notFound' | 'ok' | 'failed' | 'implausible'; model: string; temperature?: number; humidity?: number };
+  system?: {
+    version: string;
+    writable: boolean;
+    fahrenheit: boolean;
+    master: string;
+    devices: { type: string; name: string }[];
+    circuits: number[];
+  };
+  home?: { room?: number; target?: number; outdoor?: number; hotWater?: number; mode: string; fault: string; heating: boolean };
+  curve?: Curve;
+}
+
+export interface Settings {
+  wifiSsid: string;
+  wifiPasswordSet: boolean;
+  gatewayHost: string;
+  gatewayKeySet: boolean;
+  timezone: string;
+  circuit: number;
+  sensor: number;
+  sensorDataPin: number;
+  sensorPins: number[];
+  temperatureOffset: number;
+  humidityOffset: number;
+  menuLevel: number;
+  pinSet: boolean;
+  brightness: number;
+  screenOffMinutes: number;
+}
+
+/** Geheime Felder: leer = unverändert, null = löschen */
+export type SettingsChange = Partial<
+  Omit<Settings, 'wifiPasswordSet' | 'gatewayKeySet' | 'pinSet' | 'sensorPins'> & {
+    wifiPassword: string | null;
+    gatewayKey: string | null;
+    pin: string | null;
+  }
+>;
+
+export interface Networks {
+  scanning: boolean;
+  networks: { ssid: string; rssi: number; secured: boolean }[];
+}
+
+/** Fehlerkennung des Displays, "offline" = nicht erreichbar */
+export class ApiError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+async function call<T>(path: string, body?: object): Promise<T> {
+  let response: Response;
+  let answer: { error?: string };
+  try {
+    response = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000)
+    });
+    answer = await response.json();
+  } catch {
+    throw new ApiError('offline');
+  }
+  if (!response.ok) throw new ApiError(answer.error ?? 'unknown');
+  return answer as T;
+}
+
+export const api = {
+  session: () => call<Session>('/api/session'),
+  login: (password: string) => call('/api/login', { password }),
+  logout: () => call('/api/logout', {}),
+  changePassword: (current: string, password: string) => call('/api/password', { current, password }),
+  status: () => call<Status>('/api/status'),
+  settings: () => call<Settings>('/api/settings'),
+  save: (change: SettingsChange) => call('/api/settings', change),
+  networks: () => call<Networks>('/api/networks'),
+  scan: () => call('/api/networks', {}),
+  restart: () => call('/api/restart', {})
+};
+
+/** Überträgt eine Firmware-Datei. XMLHttpRequest, weil fetch keinen Fortschritt beim Senden meldet. */
+export function uploadFirmware(file: File, onProgress: (percent: number) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', '/api/firmware');
+    request.upload.onprogress = (event) => onProgress(Math.round((event.loaded / event.total) * 100));
+    request.onerror = () => reject(new ApiError('offline'));
+    request.onload = () => {
+      if (request.status === 200) return resolve();
+      let code = 'unknown';
+      try {
+        code = JSON.parse(request.responseText).error;
+      } catch {
+        // keine lesbare Antwort, "unknown" genügt
+      }
+      reject(new ApiError(code));
+    };
+    request.send(file);
+  });
+}
