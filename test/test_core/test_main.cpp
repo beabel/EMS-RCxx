@@ -1,0 +1,16 @@
+#include <unity.h>
+
+void run_safety_guard_tests();
+void run_core_logic_tests();
+
+void setUp() {
+}
+void tearDown() {
+}
+
+int main() {
+    UNITY_BEGIN();
+    run_safety_guard_tests();
+    run_core_logic_tests();
+    return UNITY_END();
+}

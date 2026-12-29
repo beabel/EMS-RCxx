@@ -1,0 +1,74 @@
+# Kernlogik und Schreibschutz
+
+`src/core/` enthält die Logik ohne Arduino-, Display- oder Netzwerkcode. Sie läuft deshalb unverändert auf dem ESP32 und in den Tests am PC.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `HttpTransport.h` | Schnittstelle zum HTTP-Client |
+| `SafetyGuard` | entscheidet, welche Anfragen das Gerät verlassen dürfen |
+| `EmsEspRestClient` | liest und schreibt über die REST-API, immer durch den Schreibschutz |
+| `SystemDiscovery` | erkennt Geräte, Hauptthermostat und Heizkreise |
+| `EntityCatalog` | liest alle Einstellungen mit Typ, Grenzen, Auswahl und Schreibrecht aus |
+| `SensorManager` | prüft und korrigiert die Werte des Raumsensors |
+| `RemoteThermostatController` | startet, betreibt und beendet die Fernthermostat-Simulation |
+
+## Schreibschutz
+
+`TEST_SAFE_MODE` ist an, solange der Build nicht ausdrücklich `-DTEST_SAFE_MODE=0` setzt. Dann gilt:
+
+1. Geschrieben wird nur mit POST auf `/api/custom/test_*`.
+2. Vor jedem Schreiben fragt der Client den Speicherort der Entität ab. Nur `ram` und `nvs` sind erlaubt. Eine Custom Entity mit Speicherort `ems` schreibt auf den Heizungsbus, auch wenn sie `test_*` heißt, und wird blockiert.
+3. Auch GET ist auf eine feste Liste begrenzt, weil EMS-ESP über GET Befehle ausführt, zum Beispiel `/api/system/restart` oder `/api?device=...&data=...`.
+4. Blockierte Anfragen liefern `ApiStatus::BlockedBySafetyGuard`. Es geht nichts ins Netz.
+
+Zur Laufzeit lässt sich der Schutz nicht abschalten. Nur mit einem `SimulatedTransport`, also ohne echtes Gateway, ist die Regel frei wählbar. Das braucht der Test des Fernthermostats. Ein Transport, der ins Netzwerk sendet, darf nie von `SimulatedTransport` erben und darf Weiterleitungen nicht folgen.
+
+Systembefehle bleiben auch in der Produktiv-Firmware gesperrt.
+
+Lege die Testentitäten im Gateway mit Speicherort **RAM** an.
+
+## Was das Display verwalten kann
+
+Angezeigt und änderbar ist alles, was das Gateway als Entität meldet und als änderbar kennzeichnet, auf jedem Heizkreis und beim Warmwasser. Dazu gehören Urlaub, Feiertage und Zeitprogramme. `EntityCatalog` liest das zur Laufzeit aus, es gibt keine feste Liste je Regler. Meldet das Gateway für einen Regler keine änderbare Urlaubs-Entität, kann auch das Display keine anbieten.
+
+Ausnahme ist das kleine 2,8"-Display. Mit `-DDEVICE_ROLE_SINGLE_ZONE_RC2XX=1` ändert es nur den einen Heizkreis, der ihm mit `assignCircuit()` zugewiesen ist, dazu Warmwasser (`dhw`) und Urlaub. Andere Heizkreise und Kesseleinstellungen lehnt der Client mit `OutsideCircuit` ab. Lesen darf es alles.
+
+`thermostat/absent` und `thermostat/vacations` gehören zu keinem Heizkreis und können die ganze Anlage betreffen. `isSystemWideHoliday()` erkennt sie, die Oberfläche muss darauf hinweisen. Ihre Wirkung ist an einer echten Anlage noch ungeprüft.
+
+Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Messwert des Sensors zum Regler kommt.
+
+## Fernthermostat
+
+- Welche Raumgeräte angeboten werden, folgt aus der Auswahlliste, die das Gateway für `control` meldet, und aus dem Sensor. Feuchtefähige Geräte erscheinen nur, wenn der Sensor Feuchte liefert. Der erste Eintrag ist der Vorschlag.
+
+  | Hauptthermostat | mit Feuchte | nur Temperatur |
+  | --- | --- | --- |
+  | RC100, RC200, RC300, RC310 | RC100H, RC100, RC200 | RC100, RC200 |
+  | BC400 | RC100H, RC120RF, RC220, RC100 | RC100 |
+  | UI800 | CR10H, CR20RF, RT800, CR10 | CR10 |
+  | RC30, RC35 | RC20 | RC20 |
+  | FW120 und ähnliche | FB10 | FB10 |
+
+- Bei RC200 ist `restrictsMaster` gesetzt: Der RC300/RC310 schränkt dann seine eigenen Einstellungen für den Heizkreis ein. Die Oberfläche muss darauf hinweisen.
+- Der Start wird verweigert bei Nur-Lese-Modus, fehlendem Hauptthermostat, echtem Raumgerät im selben Heizkreis oder wenn schon eine andere Quelle `remotetemp` liefert.
+- Der Ausgangswert von `control` wird vor dem ersten Schreiben dauerhaft gesichert.
+- Gesendet wird alle 60 Sekunden. EMS-ESP verwirft gleiche Werte, die innerhalb von 55 Sekunden kommen.
+- Liefert der Sensor 4 Minuten lang nichts, wird sauber beendet.
+- Beenden heißt: `remotetemp = -1`, danach `control` zurück auf den Ausgangswert. Das wird wiederholt, bis beides gelungen ist.
+
+Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk aus. Fällt das Display ganz aus, regelt die Heizung sonst mit dem letzten Wert weiter. Vor dem echten Einsatz einschalten.
+
+## Tests
+
+`pio test -e native` führt `test/test_core/` gegen `lib_standalone/mocks/` aus. Das simulierte Gateway führt auch gefährliche Anfragen aus und protokolliert sie, damit ein Loch im Schreibschutz auffällt.
+
+## Annahmen und Grenzen
+
+- Regler, Heizkreise, Raumgeräte und die Auswahl für `control` werden immer am Gateway abgefragt. Keine bestimmte Anlage wird vorausgesetzt.
+- Pfade und Verhalten sind am Quellcode von EMS-ESP32 3.10.0-dev.41 geprüft, die benutzten Antwortfelder auch an 3.7.0, 3.7.2, 3.8.0 und 3.9.1. An einer echten Anlage lief es noch nicht.
+- Bis 3.6 ist die Antwort anders aufgebaut. Das wird als `UnsupportedFirmware` gemeldet.
+- Vor 3.10 ist `remotetemp` nicht lesbar. Ob schon eine Hausautomation Werte liefert, lässt sich dann nicht erkennen (`otherSourceUnknown`). Die Oberfläche muss danach fragen.
+- Das Fernthermostat ist nur für die Heizkreise 1 bis 4 möglich, das ist die Grenze von EMS-ESP. Erkannt werden bis zu 8 Heizkreise.
+- Bei Junkers/Bosch simuliert EMS-ESP immer ein FB10. FB100 wird deshalb nicht angeboten.
+- Der Rego 2000/3000 steht nicht in der Vorgabe, bekommt aber dieselbe Auswahl wie der RC310, weil das Gateway dieselbe Liste meldet.
+- Noch nicht enthalten: HTTP-Client für den ESP32, Sensortreiber, dauerhafter Speicher, Menü-Ebenen und Fachmann-PIN.

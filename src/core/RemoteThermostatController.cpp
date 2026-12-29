@@ -1,0 +1,234 @@
+#include "RemoteThermostatController.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace core {
+namespace {
+
+// Welche Raumgeräte ein Hauptthermostat annimmt. Die Zeile wird nicht über Namen oder Produkt-ID bestimmt
+// (BC400 und UI800 melden sich teils gleich), sondern über die Auswahlliste, die das Gateway für "control" liefert.
+struct Family {
+    const char *  marker; ///< Option, die nur in dieser Auswahlliste vorkommt
+    RemoteProfile profiles[RemoteOptions::kMax];
+};
+
+// Der erste passende Eintrag ist der Vorschlag. RC100 steht vor RC200, weil der RC310 bei einem RC200
+// seine eigenen Einstellungen für den Heizkreis einschränkt. FB100 und TC100 fehlen absichtlich:
+// Bei FB100 sendet EMS-ESP trotzdem als FB10, TC100 simuliert es gar nicht.
+constexpr Family kFamilies[] = {
+    {"RC20", {{"RC20", false}}},                                                            // RC30, RC35
+    {"RC310", {{"RC100H", true}, {"RC100", false}, {"RC200", false, true}}},                   // RC100, RC200, RC300, RC310
+    {"RC120RF", {{"RC100H", true}, {"RC120RF", true}, {"RC220", true}, {"RC100", false}}},  // BC400
+    {"CR10H", {{"CR10H", true}, {"CR20RF", true}, {"RT800", true}, {"CR10", false}}},       // UI800
+    {"FB10", {{"FB10", false}}},                                                            // Junkers/Bosch FW
+};
+
+bool contains(JsonArrayConst options, const char * name) {
+    for (JsonVariantConst option : options) {
+        if (!strcmp(option | "", name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+void RemoteThermostatController::path(char (&out)[48], const char * entity) const {
+    snprintf(out, sizeof(out), "/api/thermostat/hc%u/%s", static_cast<unsigned>(session_.hc), entity);
+}
+
+RemoteOptions RemoteThermostatController::options(uint8_t hc, uint32_t now) {
+    RemoteOptions out;
+    const auto    fail = [&out](RemoteResult result) {
+        out.result = result;
+        return out;
+    };
+
+    if (!client_.managesCircuit(hc)) {
+        return fail(RemoteResult::CircuitNotAssigned);
+    }
+    if (!sensors_.hasTemperature(now)) {
+        return fail(RemoteResult::NoSensor);
+    }
+
+    SystemInfo system;
+    ApiStatus  status = discoverSystem(client_, system);
+    if (status != ApiStatus::Ok) {
+        return fail(status == ApiStatus::UnsupportedFirmware ? RemoteResult::UnsupportedFirmware : RemoteResult::GatewayError);
+    }
+    out.fahrenheit = system.fahrenheit;
+    if (!system.hasMasterThermostat()) {
+        return fail(RemoteResult::NoMasterThermostat);
+    }
+    if (!system.writable) {
+        return fail(RemoteResult::GatewayReadOnly);
+    }
+    if (!system.hasHeatingCircuit(hc)) {
+        return fail(RemoteResult::CircuitMissing);
+    }
+    if (hc > kMaxCircuit) {
+        return fail(RemoteResult::CircuitNotSupported);
+    }
+    if (system.hasPhysicalRemote(hc)) {
+        return fail(RemoteResult::CircuitOccupied);
+    }
+
+    // Liefert schon jemand anderes eine Raumtemperatur, etwa eine Hausautomation? Unter 0 °C bedeutet frei.
+    char url[56];
+    char text[16];
+    snprintf(url, sizeof(url), "/api/thermostat/hc%u/remotetemp/value", static_cast<unsigned>(hc));
+    status = client_.readText(url, text, sizeof(text));
+    if (status != ApiStatus::Ok && status != ApiStatus::NotFound) {
+        return fail(RemoteResult::GatewayError);
+    }
+    out.otherSourceUnknown = status == ApiStatus::NotFound;
+    if (status == ApiStatus::Ok && strtof(text, nullptr) >= (system.fahrenheit ? 32.0f : 0.0f)) {
+        return fail(RemoteResult::CircuitOccupied);
+    }
+
+    JsonDocument filter;
+    JsonDocument choices;
+    filter.set(true);
+    snprintf(url, sizeof(url), "/api/thermostat/hc%u/control/enum", static_cast<unsigned>(hc));
+    status = client_.readJson(url, filter, choices);
+    if (status != ApiStatus::Ok) {
+        return fail(status == ApiStatus::NotFound ? RemoteResult::UnsupportedMaster : RemoteResult::GatewayError);
+    }
+
+    const JsonArrayConst list     = choices.as<JsonArrayConst>();
+    const bool           humidity = sensors_.hasHumidity(now);
+    for (const Family & family : kFamilies) {
+        if (!contains(list, family.marker)) {
+            continue;
+        }
+        for (const RemoteProfile & profile : family.profiles) {
+            if (profile.name != nullptr && (humidity || !profile.humidity) && contains(list, profile.name)) {
+                out.profiles[out.count++] = &profile;
+            }
+        }
+        break;
+    }
+    out.result = out.count ? RemoteResult::Ok : RemoteResult::UnsupportedMaster;
+    return out;
+}
+
+RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile, uint32_t now) {
+    if (state_ != State::Off) {
+        return RemoteResult::AlreadyRunning;
+    }
+    const RemoteOptions available = options(hc, now);
+    if (available.result != RemoteResult::Ok) {
+        return available.result;
+    }
+    const RemoteProfile * chosen = nullptr;
+    for (uint8_t i = 0; i < available.count; i++) {
+        if (profile != nullptr && !strcmp(available.profiles[i]->name, profile)) {
+            chosen = available.profiles[i];
+        }
+    }
+    if (chosen == nullptr) {
+        return RemoteResult::ProfileNotAvailable;
+    }
+
+    session_            = RemoteSession{};
+    session_.hc         = hc;
+    session_.humidity   = chosen->humidity;
+    session_.fahrenheit = available.fahrenheit;
+
+    // Ohne gesicherten Ausgangswert wird nichts geschrieben. Er kommt vor dem ersten Schreiben in den
+    // dauerhaften Speicher, damit auch ein Stromausfall mitten im Start rückgängig gemacht werden kann.
+    char url[48];
+    path(url, "control/value");
+    if (client_.readText(url, session_.previousControl, sizeof(session_.previousControl)) != ApiStatus::Ok
+        || session_.previousControl[0] == '\0' || !store_.save(session_)) {
+        session_ = RemoteSession{};
+        return RemoteResult::GatewayError;
+    }
+
+    path(url, "control");
+    const ApiStatus status = client_.writeText(url, chosen->name);
+    if (status != ApiStatus::Ok && status != ApiStatus::TransportError) { // sicher abgelehnt, nichts zurückzunehmen
+        store_.clear();
+        session_ = RemoteSession{};
+        return RemoteResult::GatewayError;
+    }
+    // Nach einem Netzwerkfehler kann der Befehl trotzdem angekommen sein, deshalb auch dann zurücknehmen.
+    if (status != ApiStatus::Ok || sendReading(now) != ApiStatus::Ok) {
+        stop(now);
+        return RemoteResult::GatewayError;
+    }
+    state_     = State::Active;
+    lastTryAt_ = now;
+    waitMs_    = kSendIntervalMs;
+    return RemoteResult::Ok;
+}
+
+void RemoteThermostatController::resume(const RemoteSession & session, uint32_t now) {
+    if (state_ != State::Off || session.hc < 1 || session.hc > kMaxCircuit) {
+        return;
+    }
+    session_   = session;
+    state_     = State::Active;
+    lastTryAt_ = now;
+    waitMs_    = kRetryIntervalMs; // gibt dem Sensor Zeit für die erste Messung
+}
+
+void RemoteThermostatController::stop(uint32_t now) {
+    if (session_.hc != 0) {
+        tryStop(now);
+    }
+}
+
+void RemoteThermostatController::tick(uint32_t now) {
+    if (state_ == State::Off || now - lastTryAt_ < waitMs_) {
+        return;
+    }
+    // Ohne aktuellen Messwert sauber beenden, statt die Heizung nach einem alten Wert regeln zu lassen
+    if (state_ == State::Stopping || !sensors_.hasTemperature(now)) {
+        tryStop(now);
+        return;
+    }
+    lastTryAt_ = now;
+    waitMs_    = sendReading(now) == ApiStatus::Ok ? kSendIntervalMs : kRetryIntervalMs;
+}
+
+ApiStatus RemoteThermostatController::sendReading(uint32_t now) {
+    char  url[48];
+    float temperature = sensors_.temperature();
+    if (session_.fahrenheit) {
+        temperature = temperature * 1.8f + 32.0f;
+    }
+    path(url, "remotetemp");
+    const ApiStatus status = client_.writeNumber(url, temperature);
+    if (status != ApiStatus::Ok || !session_.humidity) {
+        return status;
+    }
+    // Die Feuchte gehört hinter die Temperatur: EMS-ESP legt das Raumgerät erst mit remotetemp an.
+    // Fällt nur der Feuchteteil aus, meldet -1 "kein Wert".
+    path(url, "remotehum");
+    return client_.writeNumber(url, sensors_.hasHumidity(now) ? std::round(sensors_.humidity()) : -1.0f);
+}
+
+void RemoteThermostatController::tryStop(uint32_t now) {
+    state_     = State::Stopping;
+    lastTryAt_ = now;
+    waitMs_    = kRetryIntervalMs;
+
+    char url[48];
+    path(url, "remotetemp");
+    if (client_.writeNumber(url, -1) != ApiStatus::Ok) {
+        return;
+    }
+    path(url, "control");
+    if (client_.writeText(url, session_.previousControl) != ApiStatus::Ok) {
+        return;
+    }
+    store_.clear();
+    session_ = RemoteSession{};
+    state_   = State::Off;
+}
+
+} // namespace core

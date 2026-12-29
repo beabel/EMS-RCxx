@@ -1,0 +1,647 @@
+// REST-Client, Anlagenerkennung, Sensor und Fernthermostat gegen das simulierte Gateway
+#include <unity.h>
+
+#include <cstring>
+#include <string>
+
+#include "EntityCatalog.h"
+#include "MockEmsEspRestServer.h"
+#include "MockSensor.h"
+#include "RemoteThermostatController.h"
+
+using namespace core;
+
+namespace {
+
+struct MemoryStore : RemoteSessionStore {
+    RemoteSession saved;
+    bool          works = true;
+
+    bool save(const RemoteSession & session) override {
+        if (works) {
+            saved = session;
+        }
+        return works;
+    }
+    void clear() override {
+        saved = RemoteSession{};
+    }
+};
+
+/// Alles für einen Fernthermostat-Test. Die Produktiv-Regel ist nur möglich, weil das Gateway simuliert ist.
+struct Rig {
+    MockEmsEspRestServer      gateway;
+    EmsEspRestClient          client{gateway, "test-key", WritePolicy::Production};
+    MockSensor                sensor;
+    SensorManager             sensors{sensor};
+    MemoryStore               store;
+    RemoteThermostatController remote{client, sensors, store};
+
+    explicit Rig(float temperature = 21.5f, float humidity = NAN) {
+        sensor.reading = {temperature, humidity};
+        sensors.update(0);
+    }
+    void tick(uint32_t now) {
+        sensors.update(now);
+        remote.tick(now);
+    }
+};
+
+using State = RemoteThermostatController::State;
+
+void assertWrites(const Rig & rig, std::initializer_list<const char *> expected) {
+    TEST_ASSERT_EQUAL(expected.size(), rig.gateway.busWrites.size());
+    size_t i = 0;
+    for (const char * write : expected) {
+        TEST_ASSERT_EQUAL_STRING(write, rig.gateway.busWrites[i++].c_str());
+    }
+}
+
+std::string names(const RemoteOptions & options) {
+    std::string out;
+    for (uint8_t i = 0; i < options.count; i++) {
+        out += (i ? "," : "") + std::string(options.profiles[i]->name);
+    }
+    return out;
+}
+
+// ---- REST-Client ----
+
+void test_status_codes() {
+    MockEmsEspRestServer gateway;
+    char                 text[16];
+    EmsEspRestClient     wrongKey(gateway, "falsch");
+    TEST_ASSERT_TRUE(wrongKey.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::Unauthorized);
+
+    EmsEspRestClient client(gateway, "test-key");
+    TEST_ASSERT_TRUE(client.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::Ok);
+    TEST_ASSERT_EQUAL_STRING("0", text);
+    TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc2/seltemp/value", text, sizeof(text)) == ApiStatus::NotFound);
+    gateway.values["custom/test_ram"] = "0123456789012345"; // ein Zeichen zu lang
+    TEST_ASSERT_TRUE(client.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::ParseError);
+    TEST_ASSERT_EQUAL_STRING("", text);
+    gateway.forcedStatus = 429;
+    TEST_ASSERT_TRUE(client.writeNumber("/api/custom/test_ram", 1) == ApiStatus::TooManyWrites);
+    gateway.forcedStatus = 307; // Weiterleitung wird nicht verfolgt
+    TEST_ASSERT_TRUE(client.writeNumber("/api/custom/test_ram", 1) == ApiStatus::Rejected);
+    gateway.offline = -1;
+    TEST_ASSERT_TRUE(client.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::TransportError);
+}
+
+void test_json_filter_keeps_only_requested_fields() {
+    MockEmsEspRestServer gateway;
+    EmsEspRestClient     client(gateway, "test-key");
+    JsonDocument         filter, doc;
+    filter["system"]["version"] = true;
+    TEST_ASSERT_TRUE(client.readJson("/api/system/info", filter, doc) == ApiStatus::Ok);
+    std::string json;
+    serializeJson(doc, json);
+    TEST_ASSERT_EQUAL_STRING(R"({"system":{"version":"3.10.0"}})", json.c_str());
+}
+
+// ---- Anlagenerkennung ----
+
+void test_discovery() {
+    MockEmsEspRestServer gateway;
+    gateway.values["thermostat/hc3/seltemp"] = "19";
+    EmsEspRestClient client(gateway, "test-key");
+    SystemInfo       system;
+    TEST_ASSERT_TRUE(discoverSystem(client, system) == ApiStatus::Ok);
+    TEST_ASSERT_EQUAL_STRING("3.10.0", system.version);
+    TEST_ASSERT_EQUAL(2, system.deviceCount);
+    TEST_ASSERT_TRUE(system.hasDevice("boiler"));
+    TEST_ASSERT_FALSE(system.hasDevice("solar"));
+    TEST_ASSERT_EQUAL_STRING("RC310", system.master.name);
+    TEST_ASSERT_EQUAL(158, system.master.productId);
+    TEST_ASSERT_EQUAL_HEX8(0b101, system.heatingCircuits);
+    TEST_ASSERT_FALSE(system.hasHeatingCircuit(0));
+    TEST_ASSERT_TRUE(system.writable);
+    TEST_ASSERT_EQUAL(0, gateway.postCount());
+}
+
+void test_discovery_fails_safe() {
+    MockEmsEspRestServer gateway;
+    EmsEspRestClient     client(gateway, "test-key");
+    SystemInfo           system;
+    gateway.settings = R"("x":1)"; // Nur-Lese-Angabe fehlt
+    TEST_ASSERT_TRUE(discoverSystem(client, system) == ApiStatus::Ok);
+    TEST_ASSERT_FALSE(system.writable);
+    gateway.devices = "{kaputt";
+    TEST_ASSERT_TRUE(discoverSystem(client, system) == ApiStatus::ParseError);
+    gateway.devices = "";
+    TEST_ASSERT_TRUE(discoverSystem(client, system) == ApiStatus::Ok);
+    TEST_ASSERT_FALSE(system.hasMasterThermostat());
+}
+
+std::string device(const char * type, const char * id) {
+    return std::string(R"({"type":")") + type + R"(","name":"x","productID":1,"deviceID":")" + id + R"("},)";
+}
+
+// Verschiedene Anlagen: Geräteliste, vorhandene Heizkreise, erwarteter Hauptregler und Raumgeräte
+void test_discovery_of_different_systems() {
+    std::string cascade;
+    for (int i = 0; i < 20; i++) {
+        cascade += device("mixer", "0x20");
+    }
+    const struct {
+        const char * what;
+        std::string  devices;
+        const char * circuits; // Ziffern der Heizkreise
+        uint8_t      master;
+        uint8_t      circuitBits;
+        uint8_t      remoteBits;
+    } cases[] = {
+        {"nur Kessel", device("boiler", "0x08"), "", 0, 0, 0},
+        {"Wärmepumpe ohne Kessel", device("heatpump", "0x38") + device("thermostat", "0x10"), "1", 0x10, 0b1, 0},
+        {"acht Heizkreise", device("thermostat", "0x10"), "12345678", 0x10, 0xFF, 0},
+        {"nur hc2", device("thermostat", "0x10"), "2", 0x10, 0b10, 0},
+        {"alter RC20 als Regler", device("thermostat", "0x17"), "1", 0x17, 0b1, 0},
+        {"einzelnes Raumgerät", device("thermostat", "0x18"), "1", 0x18, 0b1, 0b1},
+        {"Raumgerät vor dem Regler gelistet", device("thermostat", "0x18") + device("thermostat", "0x10"), "12", 0x10, 0b11, 0b1},
+        {"Raumgeräte beider Generationen", device("thermostat", "0x10") + device("thermostat", "0x19") + device("thermostat", "0x3A"), "123", 0x10, 0b111, 0b110},
+        {"große Anlage, Regler am Ende der Liste", cascade + device("thermostat", "0x10") + device("thermostat", "0x38"), "1", 0x10, 0b1, 0b1},
+    };
+    for (const auto & c : cases) {
+        MockEmsEspRestServer gateway;
+        gateway.values.clear();
+        gateway.devices = c.devices.substr(0, c.devices.size() - 1);
+        for (const char * hc = c.circuits; *hc; hc++) {
+            gateway.values[std::string("thermostat/hc") + *hc + "/seltemp"] = "20";
+        }
+        EmsEspRestClient client(gateway, "test-key");
+        SystemInfo       system;
+        TEST_ASSERT_TRUE_MESSAGE(discoverSystem(client, system) == ApiStatus::Ok, c.what);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(c.master, system.master.deviceId, c.what);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(c.circuitBits, system.heatingCircuits, c.what);
+        TEST_ASSERT_EQUAL_HEX8_MESSAGE(c.remoteBits, system.physicalRemotes, c.what);
+    }
+}
+
+void test_old_firmware_is_recognised() {
+    Rig rig;
+    rig.gateway.oldFormat = true;
+    SystemInfo system;
+    TEST_ASSERT_TRUE(discoverSystem(rig.client, system) == ApiStatus::UnsupportedFirmware);
+    TEST_ASSERT_TRUE(rig.remote.options(1, 0).result == RemoteResult::UnsupportedFirmware);
+}
+
+// Vor 3.10 ist remotetemp nicht lesbar. Der Ablauf funktioniert, die Oberfläche erfährt aber von der Lücke.
+void test_firmware_without_readable_remotetemp() {
+    Rig rig;
+    TEST_ASSERT_FALSE(rig.remote.options(1, 0).otherSourceUnknown);
+    rig.gateway.remotetempReadable = false;
+    const RemoteOptions options = rig.remote.options(1, 0);
+    TEST_ASSERT_TRUE(options.result == RemoteResult::Ok);
+    TEST_ASSERT_TRUE(options.otherSourceUnknown);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100", 0) == RemoteResult::Ok);
+    rig.remote.stop(1000);
+    assertWrites(rig, {"thermostat/hc1/control=RC100", "thermostat/hc1/remotetemp=21.5", "thermostat/hc1/remotetemp=-1", "thermostat/hc1/control=RC310"});
+}
+
+// ---- Alle Einstellungen ----
+
+// Aufbau wie EMSdevice::get_value_json, Entitäten eines RC35 und eines Warmwasserkreises
+const char * const kRc35Entities = R"({
+ "hc1.seltemp":{"name":"seltemp","fullname":"HK1 Raumsolltemperatur","circuit":"hc1","value":20.5,"type":"number","min":0,"max":30,"uom":"°C","readable":true,"writeable":true,"visible":true},
+ "hc1.currtemp":{"name":"currtemp","fullname":"HK1 Raumtemperatur","value":21,"type":"number","uom":"°C","readable":true,"writeable":false,"visible":true},
+ "hc2.holidays":{"name":"holidays","fullname":"HK2 Feiertage","value":"01.01.2026-02.01.2026","type":"string","readable":true,"writeable":true,"visible":true},
+ "hc2.vacreducemode":{"name":"vacreducemode","value":"reduce","type":"enum","enum":["nofrost","reduce","room","outdoor"],"readable":true,"writeable":true},
+ "dhw.vacations":{"name":"vacations","type":"string","readable":true,"writeable":true},
+ "hc1.remotehum":{"name":"remotehum","type":"number","min":-1,"max":101,"uom":"%","readable":false,"writeable":true}})";
+
+struct Collected {
+    std::vector<EntityInfo> all;
+    size_t                  options = 0;
+
+    static void add(const EntityInfo & entity, void * self) {
+        auto * c = static_cast<Collected *>(self);
+        c->options += entity.options.size();
+        c->all.push_back(entity);
+        c->all.back().options = JsonArrayConst(); // gilt nach dem Aufruf nicht mehr
+    }
+};
+
+void test_catalog_reports_everything_the_gateway_offers() {
+    Rig       rig;
+    Collected found;
+    rig.gateway.entityLists["thermostat/entities"] = kRc35Entities;
+    TEST_ASSERT_TRUE(readEntities(rig.client, "/api/thermostat/entities", Collected::add, &found) == ApiStatus::Ok);
+    TEST_ASSERT_EQUAL(6, found.all.size());
+
+    const EntityInfo & seltemp = found.all[0];
+    TEST_ASSERT_EQUAL_STRING("hc1.seltemp", seltemp.name);
+    TEST_ASSERT_EQUAL_STRING("HK1 Raumsolltemperatur", seltemp.label);
+    TEST_ASSERT_EQUAL_STRING("20.5", seltemp.value);
+    TEST_ASSERT_EQUAL_STRING("°C", seltemp.unit);
+    TEST_ASSERT_TRUE(seltemp.type == EntityType::Number && seltemp.writable && seltemp.hasRange);
+    TEST_ASSERT_EQUAL_FLOAT(30, seltemp.max);
+
+    TEST_ASSERT_FALSE(found.all[1].writable);
+    TEST_ASSERT_FALSE(found.all[1].hasRange);
+    TEST_ASSERT_TRUE(found.all[2].type == EntityType::Text && found.all[2].writable);
+    TEST_ASSERT_EQUAL_STRING("01.01.2026-02.01.2026", found.all[2].value);
+    TEST_ASSERT_TRUE(found.all[3].type == EntityType::Enum);
+    TEST_ASSERT_EQUAL(4, found.options);
+    TEST_ASSERT_EQUAL_STRING("", found.all[4].value);
+    TEST_ASSERT_TRUE(found.all[4].writable);
+    TEST_ASSERT_FALSE(found.all[5].readable);
+}
+
+void test_catalog_handles_empty_and_broken_answers() {
+    const struct {
+        const char * json;
+        ApiStatus    expected;
+    } cases[] = {{"{}", ApiStatus::Ok},
+                 {" { } ", ApiStatus::Ok},
+                 {"", ApiStatus::ParseError},
+                 {"[]", ApiStatus::ParseError},
+                 {R"({"a":{"value":1})", ApiStatus::ParseError},
+                 {R"({"a":{"value":1},})", ApiStatus::ParseError},
+                 {R"({"a":5})", ApiStatus::ParseError},
+                 {R"({"a)", ApiStatus::ParseError},
+                 {R"({"a":{"value":)", ApiStatus::ParseError},
+                 {R"({"ein_viel_zu_langer_name_fuer_eine_entitaet_im_gateway":{}})", ApiStatus::ParseError}};
+    for (const auto & c : cases) {
+        Rig       rig;
+        Collected found;
+        rig.gateway.entityLists["thermostat/entities"] = c.json;
+        TEST_ASSERT_TRUE_MESSAGE(readEntities(rig.client, "/api/thermostat/entities", Collected::add, &found) == c.expected, c.json);
+    }
+}
+
+// Das Display simuliert ein Raumgerät in hc1 und verwaltet trotzdem alles, auch Urlaub und andere Heizkreise.
+void test_remote_does_not_limit_what_can_be_changed() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100", 0) == RemoteResult::Ok);
+    rig.gateway.busWrites.clear();
+
+    const struct {
+        const char * name;
+        const char * value;
+    } changes[] = {{"hc1.holidays", "24.12.2026-06.01.2027"},
+                   {"hc2.vacations", "01.07.2027-14.07.2027"},
+                   {"dhw.vacations", "01.07.2027-14.07.2027"},
+                   {"vacations", "01.07.2027-14.07.2027"},
+                   {"hc2.holidayMode", "eco"},
+                   {"hc1.switchtime1", "00 mo 05:50 on"},
+                   {"ibadateformat", "mm/dd/yyyy"}};
+    for (const auto & change : changes) {
+        char path[64];
+        TEST_ASSERT_TRUE(entityPath("thermostat", change.name, path, sizeof(path)));
+        rig.gateway.values[path + 5] = "";
+        TEST_ASSERT_TRUE_MESSAGE(rig.client.writeText(path, change.value) == ApiStatus::Ok, path);
+        TEST_ASSERT_EQUAL_STRING(change.value, rig.gateway.values[path + 5].c_str());
+    }
+    TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Active);
+
+    // Im Testbetrieb bleibt genau das gesperrt.
+    EmsEspRestClient safe(rig.gateway, "test-key");
+    TEST_ASSERT_TRUE(safe.writeText("/api/thermostat/hc1/holidays", "24.12.2026-06.01.2027") == ApiStatus::BlockedBySafetyGuard);
+    TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
+}
+
+// Das kleine Display verwaltet einen Heizkreis, Warmwasser und Urlaub. Lesen darf es alles, etwa die Außentemperatur.
+void test_single_circuit_display() {
+    MockEmsEspRestServer gateway;
+    EmsEspRestClient     client(gateway, "test-key", WritePolicy::Production, true);
+    const char * const   others[] = {"/api/thermostat/hc1/seltemp", "/api/thermostat/hc3/mode", "/api/thermostat/hc1/holidays", "/api/thermostat/hc1/vacations",
+                                     "/api/thermostat/seltemp", "/api/boiler/absent", "/api/boiler/heatingtemp", "/api/custom/hausautomation"};
+    for (const char * path : others) {
+        gateway.values[path + 5] = "0";
+    }
+    gateway.values["thermostat/hc2/seltemp"]  = "20";
+    gateway.values["thermostat/hc2/holidays"] = "";
+
+    // Noch kein Heizkreis zugewiesen: gar nichts änderbar
+    const char * const allowed[] = {"/api/thermostat/hc2/seltemp", "/api/thermostat/hc2/holidaymode", "/api/thermostat/dhw/mode",
+                                    "/api/thermostat/dhw/vacations", "/api/boiler/dhw/seltemp", "/api/boiler/dhw1/onetime",
+                                    "/api/thermostat/absent", "/api/thermostat/vacations"};
+    for (const char * entity : allowed) {
+        gateway.values[entity + 5] = "0";
+        TEST_ASSERT_TRUE_MESSAGE(client.writeNumber(entity, 1) == ApiStatus::OutsideCircuit, entity);
+    }
+
+    client.assignCircuit(2);
+    for (const char * path : others) {
+        TEST_ASSERT_TRUE_MESSAGE(client.writeNumber(path, 1) == ApiStatus::OutsideCircuit, path);
+    }
+    TEST_ASSERT_TRUE(client.writeText("/api/system/restart", "1") == ApiStatus::BlockedBySafetyGuard);
+    TEST_ASSERT_EQUAL(0, gateway.postCount());
+
+    char path[48];
+    TEST_ASSERT_TRUE(entityPath("thermostat/hc2", "holidays", path, sizeof(path)));
+    TEST_ASSERT_TRUE(client.writeText(path, "24.12.2026-06.01.2027") == ApiStatus::Ok);
+    for (const char * entity : allowed) {
+        TEST_ASSERT_TRUE_MESSAGE(client.writeNumber(entity, 1) == ApiStatus::Ok, entity);
+    }
+    TEST_ASSERT_EQUAL(1 + 8, gateway.postCount());
+    TEST_ASSERT_TRUE(isSystemWideHoliday("/api/thermostat/absent"));
+    TEST_ASSERT_FALSE(isSystemWideHoliday("/api/thermostat/hc2/vacations"));
+    char text[8];
+    TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc1/seltemp/value", text, sizeof(text)) == ApiStatus::Ok);
+}
+
+void test_single_circuit_display_runs_remote_only_in_its_circuit() {
+    Rig              rig;
+    EmsEspRestClient client(rig.gateway, "test-key", WritePolicy::Production, true);
+    rig.gateway.values["thermostat/hc2/seltemp"] = "20";
+    RemoteThermostatController remote(client, rig.sensors, rig.store);
+    client.assignCircuit(2);
+    TEST_ASSERT_TRUE(remote.start(1, "RC100", 0) == RemoteResult::CircuitNotAssigned);
+    TEST_ASSERT_EQUAL(0, rig.gateway.received.size());
+    client.assignCircuit(1);
+    TEST_ASSERT_TRUE(remote.start(1, "RC100", 0) == RemoteResult::Ok);
+}
+
+void test_entity_path() {
+    char path[32];
+    TEST_ASSERT_TRUE(entityPath("boiler", "dhw.selTemp", path, sizeof(path)));
+    TEST_ASSERT_EQUAL_STRING("/api/boiler/dhw/seltemp", path);
+    TEST_ASSERT_FALSE(entityPath("thermostat", "hc1.ein_zu_langer_name", path, sizeof(path)));
+}
+
+// ---- Sensor ----
+
+void test_sensor_filter() {
+    MockSensor    sensor;
+    SensorManager sensors(sensor);
+    for (const float bad : {NAN, -127.0f, 85.0f, -0.5f}) {
+        sensor.reading.temperature = bad;
+        sensors.update(1000);
+        TEST_ASSERT_FALSE(sensors.hasTemperature(1000));
+    }
+    sensors.setOffsets(-0.5f, 3);
+    sensor.reading = {21.0f, 99.0f};
+    sensors.update(1000);
+    TEST_ASSERT_EQUAL_FLOAT(20.5f, sensors.temperature());
+    TEST_ASSERT_EQUAL_FLOAT(100.0f, sensors.humidity());
+}
+
+void test_sensor_value_expires() {
+    MockSensor     sensor;
+    SensorManager  sensors(sensor);
+    const uint32_t start = UINT32_MAX - 1000; // der Millisekundenzähler läuft währenddessen über
+    sensor.reading       = {21.0f, 50.0f};
+    sensors.update(start);
+    sensor.connected = false;
+    sensors.update(start + SensorManager::kMaxAgeMs - 1);
+    TEST_ASSERT_TRUE(sensors.hasTemperature(start + SensorManager::kMaxAgeMs - 1));
+    sensors.update(start + SensorManager::kMaxAgeMs);
+    TEST_ASSERT_FALSE(sensors.hasTemperature(start + SensorManager::kMaxAgeMs));
+    TEST_ASSERT_FALSE(sensors.hasTemperature(start + 5)); // bleibt verworfen
+}
+
+// ---- Fernthermostat: Was wird angeboten? ----
+
+void test_compatibility_matrix() {
+    const struct {
+        const char * options;
+        const char * withHumidity;
+        const char * temperatureOnly;
+    } cases[] = {
+        {R"(["off","RC20","RC3x"])", "RC20", "RC20"},                                                          // RC30, RC35
+        {R"(["RC310","RC200","RC100","RC100H","TC100"])", "RC100H,RC100,RC200", "RC100,RC200"},                // RC300, RC310
+        {R"(["off","-","RC100","RC100H","-","RC120RF","RC220","single"])", "RC100H,RC120RF,RC220,RC100", "RC100"}, // BC400
+        {R"(["off","-","CR10","CR10H","-","CR20RF","RT800","single"])", "CR10H,CR20RF,RT800,CR10", "CR10"},    // UI800
+        {R"(["off","FB10","FB100"])", "FB10", "FB10"},                                                         // FW120
+        {R"(["aus","irgendwas"])", "", ""},                                                                    // unbekannt
+    };
+    for (const auto & c : cases) {
+        for (const bool humidity : {true, false}) {
+            Rig rig(21, humidity ? 50.0f : NAN);
+            rig.gateway.controlOptions = c.options;
+            const RemoteOptions options  = rig.remote.options(1, 0);
+            const char *        expected = humidity ? c.withHumidity : c.temperatureOnly;
+            TEST_ASSERT_EQUAL_STRING_MESSAGE(expected, names(options).c_str(), c.options);
+            TEST_ASSERT_TRUE_MESSAGE(options.result == (*expected ? RemoteResult::Ok : RemoteResult::UnsupportedMaster), c.options);
+            TEST_ASSERT_EQUAL(0, rig.gateway.postCount());
+        }
+    }
+}
+
+template <typename Setup>
+void assertRefused(RemoteResult expected, Setup setup, uint8_t hc = 1) {
+    Rig rig;
+    setup(rig);
+    TEST_ASSERT_EQUAL(static_cast<int>(expected), static_cast<int>(rig.remote.start(hc, "RC200", 0)));
+    TEST_ASSERT_EQUAL(0, rig.gateway.postCount());
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+}
+
+void test_start_is_refused_without_any_write() {
+    const std::string remoteAt = R"(,{"type":"thermostat","name":"RC200","productID":157,"deviceID":)";
+
+    assertRefused(RemoteResult::NoSensor, [](Rig & r) { r.sensor.connected = false; r.sensors.update(SensorManager::kMaxAgeMs); });
+    assertRefused(RemoteResult::NoMasterThermostat, [](Rig & r) { r.gateway.devices = ""; });
+    assertRefused(RemoteResult::GatewayReadOnly, [](Rig & r) { r.gateway.settings = R"("readonlyMode":true)"; });
+    assertRefused(RemoteResult::CircuitMissing, [](Rig &) {}, 2);
+    assertRefused(RemoteResult::CircuitMissing, [](Rig &) {}, 0);
+    assertRefused(RemoteResult::CircuitNotSupported, [](Rig & r) { r.gateway.values["thermostat/hc5/seltemp"] = "20"; }, 5);
+    assertRefused(RemoteResult::CircuitOccupied, [&](Rig & r) { r.gateway.devices += remoteAt + R"("0x18"})"; });
+    assertRefused(RemoteResult::CircuitOccupied, [&](Rig & r) { r.gateway.devices += remoteAt + R"("0x38"})"; });
+    assertRefused(RemoteResult::CircuitOccupied, [](Rig & r) { r.gateway.values["thermostat/hc1/remotetemp"] = "20.5"; });
+    assertRefused(RemoteResult::GatewayError, [](Rig & r) { r.gateway.offline = -1; });
+    assertRefused(RemoteResult::GatewayError, [](Rig & r) { r.store.works = false; });
+    assertRefused(RemoteResult::UnsupportedMaster, [](Rig & r) { r.gateway.values.erase("thermostat/hc1/control"); });
+}
+
+void test_only_rc200_restricts_the_master() {
+    Rig                 rig(21, 50);
+    const RemoteOptions options = rig.remote.options(1, 0);
+    TEST_ASSERT_EQUAL(3, options.count);
+    for (uint8_t i = 0; i < options.count; i++) {
+        TEST_ASSERT_EQUAL(!strcmp(options.profiles[i]->name, "RC200"), options.profiles[i]->restrictsMaster);
+    }
+}
+
+void test_remote_in_other_circuit_does_not_block() {
+    Rig rig;
+    rig.gateway.devices += R"(,{"type":"thermostat","name":"RC200","productID":157,"deviceID":"0x39"})";
+    TEST_ASSERT_TRUE(rig.remote.options(1, 0).result == RemoteResult::Ok);
+}
+
+void test_humidity_profile_needs_humidity_sensor() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0) == RemoteResult::ProfileNotAvailable);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC20", 0) == RemoteResult::ProfileNotAvailable);
+    TEST_ASSERT_EQUAL(0, rig.gateway.postCount());
+}
+
+// ---- Fernthermostat: Ablauf ----
+
+void test_full_cycle_with_humidity() {
+    Rig rig(21.5f, 48.4f);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0) == RemoteResult::Ok);
+    TEST_ASSERT_EQUAL_STRING("RC310", rig.store.saved.previousControl);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0) == RemoteResult::AlreadyRunning);
+
+    rig.tick(59999); // noch nicht fällig
+    TEST_ASSERT_EQUAL(3, rig.gateway.busWrites.size());
+    rig.sensor.reading = {22.0f, NAN}; // Feuchteteil fällt aus, der alte Wert gilt vorerst weiter
+    rig.tick(60000);
+    rig.remote.stop(61000);
+
+    assertWrites(rig,
+                 {"thermostat/hc1/control=RC100H",
+                  "thermostat/hc1/remotetemp=21.5",
+                  "thermostat/hc1/remotehum=48",
+                  "thermostat/hc1/remotetemp=22",
+                  "thermostat/hc1/remotehum=48",
+                  "thermostat/hc1/remotetemp=-1",
+                  "thermostat/hc1/control=RC310"});
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_EQUAL(0, rig.store.saved.hc);
+    rig.tick(200000);
+    TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
+}
+
+void test_no_humidity_is_sent_to_temperature_only_profile() {
+    Rig rig(21.5f, 48.0f);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    assertWrites(rig, {"thermostat/hc1/control=RC200", "thermostat/hc1/remotetemp=21.5"});
+}
+
+void test_fahrenheit_gateway() {
+    Rig rig(20);
+    rig.gateway.settings                             = R"("readonlyMode":false,"fahrenheit":true)";
+    rig.gateway.values["thermostat/hc1/remotetemp"] = "30.2"; // -1 °C, also aus
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    TEST_ASSERT_EQUAL_STRING("68", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
+}
+
+void test_sensor_loss_stops_cleanly() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    rig.sensor.connected = false;
+    for (uint32_t now = 1000; now <= 300000; now += 1000) {
+        rig.tick(now);
+    }
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
+    TEST_ASSERT_EQUAL_STRING("RC310", rig.gateway.values["thermostat/hc1/control"].c_str());
+}
+
+void test_failed_start_is_rolled_back() {
+    Rig rig;
+    rig.gateway.rejectPost = "/api/thermostat/hc1/remotetemp"; // erster Messwert scheitert
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::GatewayError);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Stopping);
+    rig.gateway.rejectPost.clear();
+    rig.tick(10000);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_EQUAL_STRING("RC310", rig.gateway.values["thermostat/hc1/control"].c_str());
+}
+
+void test_lost_answer_is_rolled_back() {
+    Rig rig;
+    rig.gateway.loseAnswer = true; // "control" wird gesetzt, das Display erfährt es aber nicht
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::GatewayError);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_EQUAL_STRING("RC310", rig.gateway.values["thermostat/hc1/control"].c_str());
+}
+
+void test_rejected_control_leaves_nothing_behind() {
+    Rig rig;
+    rig.gateway.forcedStatus = 401; // API-Key darf nur lesen
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::GatewayError);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_EQUAL(0, rig.store.saved.hc);
+    TEST_ASSERT_EQUAL(1, rig.gateway.postCount());
+}
+
+void test_stop_is_retried_until_it_works() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    rig.gateway.offline = -1;
+    rig.remote.stop(1000);
+    rig.tick(20000);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Stopping);
+    TEST_ASSERT_EQUAL(1, rig.store.saved.hc); // Ausgangswert bleibt gesichert
+    rig.gateway.offline = 0;
+    rig.tick(30000);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_EQUAL_STRING("RC310", rig.gateway.values["thermostat/hc1/control"].c_str());
+}
+
+void test_sending_resumes_after_network_outage() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    rig.gateway.offline = 1;
+    rig.sensor.reading.temperature = 23;
+    rig.tick(60000);
+    TEST_ASSERT_EQUAL_STRING("21.5", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
+    rig.tick(70000);
+    TEST_ASSERT_EQUAL_STRING("23", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
+}
+
+void test_resume_after_reboot() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    RemoteThermostatController rebooted(rig.client, rig.sensors, rig.store);
+    rebooted.resume(rig.store.saved, 0);
+    TEST_ASSERT_TRUE(rebooted.state() == State::Active);
+    rebooted.stop(5000);
+    TEST_ASSERT_EQUAL_STRING("RC310", rig.gateway.values["thermostat/hc1/control"].c_str());
+
+    rebooted.resume(RemoteSession{}, 6000); // keine Sitzung gespeichert
+    TEST_ASSERT_TRUE(rebooted.state() == State::Off);
+}
+
+// Im Testbetrieb kommt auch das Fernthermostat nicht am Schreibschutz vorbei.
+void test_remote_is_blocked_in_safe_mode() {
+    MockEmsEspRestServer gateway;
+    EmsEspRestClient     client(gateway, "test-key"); // Regel aus dem Build-Flag
+    MockSensor           sensor;
+    SensorManager        sensors(sensor);
+    MemoryStore          store;
+    sensor.reading.temperature = 21;
+    sensors.update(0);
+    RemoteThermostatController remote(client, sensors, store);
+    TEST_ASSERT_TRUE(remote.start(1, "RC200", 0) == RemoteResult::GatewayError);
+
+    RemoteSession session;
+    session.hc = 1;
+    strcpy(session.previousControl, "RC310");
+    remote.resume(session, 0);
+    remote.tick(60000);
+    remote.stop(70000);
+    TEST_ASSERT_EQUAL(0, gateway.postCount());
+    TEST_ASSERT_EQUAL(0, gateway.busWrites.size());
+}
+
+} // namespace
+
+void run_core_logic_tests() {
+    RUN_TEST(test_status_codes);
+    RUN_TEST(test_json_filter_keeps_only_requested_fields);
+    RUN_TEST(test_discovery);
+    RUN_TEST(test_discovery_fails_safe);
+    RUN_TEST(test_discovery_of_different_systems);
+    RUN_TEST(test_old_firmware_is_recognised);
+    RUN_TEST(test_firmware_without_readable_remotetemp);
+    RUN_TEST(test_catalog_reports_everything_the_gateway_offers);
+    RUN_TEST(test_catalog_handles_empty_and_broken_answers);
+    RUN_TEST(test_remote_does_not_limit_what_can_be_changed);
+    RUN_TEST(test_single_circuit_display);
+    RUN_TEST(test_single_circuit_display_runs_remote_only_in_its_circuit);
+    RUN_TEST(test_entity_path);
+    RUN_TEST(test_sensor_filter);
+    RUN_TEST(test_sensor_value_expires);
+    RUN_TEST(test_compatibility_matrix);
+    RUN_TEST(test_start_is_refused_without_any_write);
+    RUN_TEST(test_only_rc200_restricts_the_master);
+    RUN_TEST(test_remote_in_other_circuit_does_not_block);
+    RUN_TEST(test_humidity_profile_needs_humidity_sensor);
+    RUN_TEST(test_full_cycle_with_humidity);
+    RUN_TEST(test_no_humidity_is_sent_to_temperature_only_profile);
+    RUN_TEST(test_fahrenheit_gateway);
+    RUN_TEST(test_sensor_loss_stops_cleanly);
+    RUN_TEST(test_failed_start_is_rolled_back);
+    RUN_TEST(test_lost_answer_is_rolled_back);
+    RUN_TEST(test_rejected_control_leaves_nothing_behind);
+    RUN_TEST(test_stop_is_retried_until_it_works);
+    RUN_TEST(test_sending_resumes_after_network_outage);
+    RUN_TEST(test_resume_after_reboot);
+    RUN_TEST(test_remote_is_blocked_in_safe_mode);
+}
