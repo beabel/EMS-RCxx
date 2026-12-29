@@ -1,3 +1,5 @@
+Deutsch | [English](CORE_LOGIC.en.md)
+
 # Kernlogik und Schreibschutz
 
 `src/core/` enthält die Logik ohne Arduino-, Display- oder Netzwerkcode. Sie läuft deshalb unverändert auf dem ESP32 und in den Tests am PC.
@@ -9,6 +11,7 @@
 | `EmsEspRestClient` | liest und schreibt über die REST-API, immer durch den Schreibschutz |
 | `SystemDiscovery` | erkennt Geräte, Hauptthermostat und Heizkreise |
 | `EntityCatalog` | liest alle Einstellungen mit Typ, Grenzen, Auswahl und Schreibrecht aus |
+| `HeatCurveReader`, `HeatCurveLearner` | lernende Heizkurve, siehe [HEAT_CURVE.md](HEAT_CURVE.md) |
 | `RoomSensorDriver` | findet den Raumsensor und liest ihn aus |
 | `SensorManager` | prüft und korrigiert die Werte des Raumsensors |
 | `RemoteThermostatController` | startet, betreibt und beendet die Fernthermostat-Simulation |
@@ -74,7 +77,7 @@ Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk
 
 ## Tests
 
-`pio test -e native` führt `test/test_core/` gegen `lib_standalone/mocks/` aus. Das simulierte Gateway führt auch gefährliche Anfragen aus und protokolliert sie, damit ein Loch im Schreibschutz auffällt.
+`pio test -e native` führt alle Tests am PC aus. `test/test_core/` prüft diese Logik gegen `lib_standalone/mocks/`. Das simulierte Gateway führt auch gefährliche Anfragen aus und protokolliert sie, damit ein Loch im Schreibschutz auffällt.
 
 ## Annahmen und Grenzen
 
@@ -86,4 +89,3 @@ Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk
 - Das Fernthermostat ist nur für die Heizkreise 1 bis 4 möglich, das ist die Grenze von EMS-ESP. Erkannt werden bis zu 8 Heizkreise.
 - Bei Junkers/Bosch simuliert EMS-ESP immer ein FB10. FB100 wird deshalb nicht angeboten.
 - Der Rego 2000/3000 steht nicht in der Vorgabe, bekommt aber dieselbe Auswahl wie der RC310, weil das Gateway dieselbe Liste meldet.
-- Noch nicht enthalten: HTTP-Client für den ESP32, Menü-Ebenen und Fachmann-PIN.

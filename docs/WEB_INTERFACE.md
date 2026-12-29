@@ -1,3 +1,5 @@
+Deutsch | [English](WEB_INTERFACE.en.md)
+
 # Weboberfläche
 
 Die Seite im Display dient der Einrichtung, dem Status und der Wartung. Heizungswerte lassen sich nur am Display ändern.

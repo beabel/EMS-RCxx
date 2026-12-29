@@ -1,3 +1,5 @@
+Deutsch | [English](ROOM_SENSOR.en.md)
+
 # Raumsensor
 
 Der Sensor ist optional. Ohne ihn ist das Display eine reine Bedieneinheit. Mit ihm zeigt es die Raumwerte an und kann sie auf ausdrücklichen Wunsch als Fernthermostat an die Heizung geben, siehe [CORE_LOGIC.md](CORE_LOGIC.md).

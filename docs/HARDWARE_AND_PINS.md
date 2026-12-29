@@ -1,3 +1,5 @@
+Deutsch | [English](HARDWARE_AND_PINS.en.md)
+
 # Hardware und Pins
 
 Nichts davon ist bisher an echter Hardware geprüft. Miss den Stecker nach, bevor du einen Sensor anschließt, und versorge den Sensor mit 3,3 V.

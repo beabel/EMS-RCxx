@@ -1,6 +1,8 @@
+Deutsch | [English](USER_INTERFACE.en.md)
+
 # Bedienoberfläche
 
-Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×240 entworfen, die 5"-Boards nutzen dieselben Seiten mit größeren Maßen (`metrics()` in `src/ui/widgets.cpp`).
+Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×240 entworfen, die 5"-Boards nutzen dieselben Seiten mit größeren Maßen (`metrics()` in `src/ui/widgets.cpp`). Die eigenen Texte des Displays sind bisher nur auf Deutsch vorhanden, Bezeichnungen vom Gateway kommen in dessen Sprache.
 
 ## Seiten
 

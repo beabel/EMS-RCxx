@@ -1,0 +1,77 @@
+[Deutsch](WEB_INTERFACE.md) | English
+
+# Web interface
+
+The page served by the display is for setup, status and maintenance. Heating values can only be changed on the display.
+
+| Part | Purpose |
+| --- | --- |
+| `interface/` | page in React and TypeScript, German or English depending on the browser language |
+| `scripts/build_web.py` | builds the page before the firmware and stores it compressed in `.pio/web/web_page.h`, needs npm |
+| `src/web/web_api.*` | endpoints and sign-in, without Arduino code |
+| `src/web/web_server.*` | HTTP server on the ESP32, redirect in setup mode, firmware update |
+| `src/app/firmware_check.*`, `firmware_receiver.*` | check whether a firmware is complete and fits the board |
+| `src/app/updater.*` | finds and downloads versions from GitHub, without Arduino code |
+| `src/hal/firmware_update.*` | HTTPS and writing to flash |
+| `src/app/heat_curve_job.*` | supplies the learning heating curve with values, only reads |
+| `lib_standalone/web/` | server for the PC with the real endpoints and an invented heating system |
+
+The bundle contains Preact instead of React, the source code remains React.
+
+## Trying it on the PC
+
+```sh
+pio run -e simulator_web
+.pio/build/simulator_web/program 8080 --neu
+```
+
+Then open http://localhost:8080, the setup code is `TESTCODE`. The WiFi network `Falsch` and the gateway `falsch` fail on purpose. Without `--neu` (new) everything is already set up. To work on the page, also start `npm run dev` in `interface/`.
+
+## Access
+
+- The first password is the setup code shown on the display. You can set your own under "Device".
+- After 5 wrong attempts sign-in is locked for one minute. A session ends after one hour without a request, and immediately on a restart.
+- No endpoint returns the WiFi password, API key, PIN, setup code or web password. An empty field leaves the value unchanged, `null` deletes it.
+- If the gateway address is changed, the API key must be entered again. Otherwise it could be sent to a foreign address.
+- Requests that change something need an `Origin` header that matches the address of the display. This keeps foreign websites out.
+- The connection is unencrypted (HTTP). Anyone listening on the same network can see the password.
+
+## Firmware update
+
+There are two ways under "Device":
+
+- **From GitHub:** The display reads `firmware.json` from the releases of this repository and offers only the file for its own board. It searches only when someone opens the page and installs only on a click. The repository must be public, there is no access token.
+- **Your own file:** Upload a `.bin`, optionally together with its `.md5`. Your own builds are at `.pio/build/<environment>/firmware.bin`.
+
+The display switches over only if size, board identifier, firmware checksum and MD5 checksum are correct. Otherwise the old version stays active. If the new one does not run for at least 30 seconds, the old one starts again on the next restart. The settings are kept.
+
+The MD5 checksum detects damaged files, but not forged ones. When updating from GitHub the display therefore checks the HTTPS certificate and downloads only from `github.com` and `*.githubusercontent.com`. The firmware is not signed: whoever may create releases in the repository decides what is offered.
+
+### Creating a release
+
+1. Set the version in `src/version.h` and build all three boards.
+2. `python scripts/build_release.py` places the files in `.pio/release/`.
+3. Create a release on GitHub with all files from this folder:
+
+| Channel | Version | Tag | Type |
+| --- | --- | --- | --- |
+| Stable | `0.2.0` | `v0.2.0` | regular release, marked as latest |
+| Development | `0.3.0-dev.1` | always `dev`, replace the files | pre-release |
+
+## Endpoints
+
+| Path | Method | Contents |
+| --- | --- | --- |
+| `/api/session` | GET | signed in or not, available without signing in |
+| `/api/login`, `/api/logout` | POST | `password` |
+| `/api/password` | POST | `current`, `password` |
+| `/api/status` | GET | connection, system, readings, heating curve |
+| `/api/settings` | GET, POST | settings, when writing the changed fields are enough |
+| `/api/networks` | GET, POST | result of the WiFi scan, start a scan |
+| `/api/update` | GET | installed version, versions found, progress |
+| `/api/update/check` | POST | look for versions on GitHub |
+| `/api/update/install` | POST | `channel`: `stable` or `dev` |
+| `/api/firmware` | POST | firmware file as raw content, MD5 checksum optionally in the `X-MD5` header |
+| `/api/restart` | POST | restart |
+
+Errors are returned as `{"error":"identifier"}`.

@@ -1,3 +1,5 @@
+Deutsch | [English](CONNECTION.en.md)
+
 # WLAN und Gateway-Verbindung
 
 Alle Netzwerkzugriffe laufen in einem eigenen Task (`src/hal/network_task`), die Oberfläche wartet nie darauf.
@@ -32,7 +34,7 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 | `UnsupportedFirmware` | EMS-ESP älter als 3.7 | 5 bis 30 s |
 | `Online` | Werte sind aktuell | |
 
-- Hauptwerte alle 10 s, offene Liste alle 30 s, Anlage alle 5 Minuten. 2 s nach einem Schreibauftrag wird neu gelesen.
+- Hauptwerte alle 10 s, offene Liste alle 30 s, Zeitprogramme alle 2 Minuten, Anlage alle 5 Minuten. 2 s nach einem Schreibauftrag wird neu gelesen.
 - Ohne Verbindung sind die Hauptwerte leer. Ein alter Wert soll nicht wie ein aktueller aussehen.
 - Ohne Verbindung wird ein Schreibauftrag sofort abgelehnt und nie später nachgeholt.
 - Meldet ein Auftrag `TransportError`, kann er trotzdem angekommen sein.

@@ -1,3 +1,5 @@
+Deutsch | [English](README.en.md)
+
 # EMS-RCxx
 
 Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [EMS-ESP32](https://github.com/emsesp/EMS-ESP32)-Gateways.
@@ -32,7 +34,7 @@ npm run dev                           # Weboberfläche im Browser, siehe docs/WE
 
 Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
 
-WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md), die Bedienung am Display [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md).
+WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md), die Bedienung am Display [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md), die lernende Heizkurve [docs/HEAT_CURVE.md](docs/HEAT_CURVE.md).
 
 ## Zugangsdaten
 
@@ -48,12 +50,18 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 | `include/` | LVGL-Konfiguration |
 | `src/app/` | Einstellungen und Verbindung zwischen Oberfläche und Gateway |
 | `src/core/` | Kernlogik ohne Hardware, siehe [docs/CORE_LOGIC.md](docs/CORE_LOGIC.md) |
-| `src/hal/` | Display, Touch und Board-Eigenschaften |
+| `src/hal/` | alles, was die Hardware braucht: Display, Touch, WLAN, Sensor, Speicher, Board-Eigenschaften |
 | `src/ui/` | Oberfläche mit LVGL |
 | `src/web/` | Webserver, Einrichtung und Firmware-Update |
 | `interface/` | Weboberfläche mit React und TypeScript |
-| `scripts/` | baut die Weboberfläche vor der Firmware, stellt die Dateien für einen Release zusammen |
+| `scripts/` | baut die Weboberfläche vor der Firmware, erzeugt die Schriften, stellt die Dateien für einen Release zusammen |
 | `lib_standalone/` | Simulator und Nachbildungen für den PC |
 | `test/` | Unit-Tests und Live-Test |
+
+## Dokumentation in zwei Sprachen
+
+Jedes Dokument gibt es auf Deutsch (`NAME.md`) und auf Englisch (`NAME.en.md`). Änderungen kommen immer in beide Fassungen, im selben Commit. Links zeigen auf die Fassung in derselben Sprache.
+
+## Lizenzen
 
 Lizenzen der verwendeten Bibliotheken und Schriften: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

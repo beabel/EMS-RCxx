@@ -1,0 +1,67 @@
+[Deutsch](README.md) | English
+
+# EMS-RCxx
+
+Touch display for operating a heating system through the REST API of an existing [EMS-ESP32](https://github.com/emsesp/EMS-ESP32) gateway.
+
+**Status:** First user interface, not yet tried on the real device. The write protection `TEST_SAFE_MODE` is on: changes are shown but not sent to the heating system.
+
+## Boards
+
+| Environment | Device | Role |
+| --- | --- | --- |
+| `esp32-2432S028` | 2.8", 320×240, no PSRAM | room control unit for one heating circuit |
+| `esp32-8048S050C` | 5", 800×480, capacitive touch | system control unit |
+| `es3r50t` | 5", 800×480, resistive touch | system control unit |
+
+Pins and connectors are listed in [docs/HARDWARE_AND_PINS.en.md](docs/HARDWARE_AND_PINS.en.md), the room sensor is described in [docs/ROOM_SENSOR.en.md](docs/ROOM_SENSOR.en.md).
+
+## Building
+
+You need [PlatformIO](https://platformio.org/install) and Node.js 22 or newer.
+
+```sh
+pio run -e esp32-2432S028             # build the firmware
+pio run -e esp32-2432S028 -t upload   # flash it to the board
+pio test -e native                    # unit tests on the PC
+pio run -e simulator_800x480          # 5" interface for the PC, needs SDL2
+pio run -e simulator_320x240          # the same for the 2.8" display
+
+cd interface
+npm ci
+npm run dev                           # web interface in the browser, see docs/WEB_INTERFACE.en.md
+```
+
+The simulator is then located at `.pio/build/<environment>/program`.
+
+WiFi and the connection to the gateway are described in [docs/CONNECTION.en.md](docs/CONNECTION.en.md), the web interface in [docs/WEB_INTERFACE.en.md](docs/WEB_INTERFACE.en.md), operation on the display in [docs/USER_INTERFACE.en.md](docs/USER_INTERFACE.en.md) and the learning heating curve in [docs/HEAT_CURVE.en.md](docs/HEAT_CURVE.en.md).
+
+## Credentials
+
+The address and API key of the gateway are kept only in the local file `test/live_gateway_safe_test/.env`. Use the `.env.example` in the same folder as a template. Git ignores the `.env`, your own PlatformIO settings in `pio_local.ini` and backups of the display.
+
+The script `gateway_auslesen.py` in the same folder uses them to read the real gateway without changing anything. It needs Python 3.9 or newer. Its report `letzter_lauf.log` contains data about your own system and is ignored as well.
+
+## Directories
+
+| Folder | Contents |
+| --- | --- |
+| `boards/` | board definitions for PlatformIO |
+| `include/` | LVGL configuration |
+| `src/app/` | settings and the link between user interface and gateway |
+| `src/core/` | core logic without hardware, see [docs/CORE_LOGIC.en.md](docs/CORE_LOGIC.en.md) |
+| `src/hal/` | everything that needs the hardware: display, touch, WiFi, sensor, storage, board properties |
+| `src/ui/` | user interface with LVGL |
+| `src/web/` | web server, setup and firmware update |
+| `interface/` | web interface with React and TypeScript |
+| `scripts/` | builds the web interface before the firmware, generates the fonts, collects the files for a release |
+| `lib_standalone/` | simulator and mocks for the PC |
+| `test/` | unit tests and live test |
+
+## Documentation in two languages
+
+Every document exists in German (`NAME.md`) and in English (`NAME.en.md`). Changes always go into both versions, in the same commit. Links point to the version in the same language.
+
+## Licenses
+
+Licenses of the libraries and fonts used: [THIRD_PARTY_LICENSES.en.md](THIRD_PARTY_LICENSES.en.md)

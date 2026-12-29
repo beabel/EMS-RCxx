@@ -1,0 +1,45 @@
+[Deutsch](ROOM_SENSOR.md) | English
+
+# Room sensor
+
+The sensor is optional. Without it the display is purely a control unit. With it the display shows the room values and, only if explicitly requested, can pass them to the heating system as a remote thermostat, see [CORE_LOGIC.en.md](CORE_LOGIC.en.md).
+
+None of this has been checked on real hardware yet. Evaluation, search and sequence have been tested on the PC with simulated sensors.
+
+## Supported sensors
+
+| Sensor | Connection | Humidity |
+| --- | --- | --- |
+| DHT11, DHT22, AM2302 | data line | yes |
+| DS18B20 | data line | no |
+| SHT30, SHT31, SHT35 | I²C, address 0x44 or 0x45 | yes |
+| BME280 | I²C, address 0x76 or 0x77 | yes |
+| BMP280 | I²C, address 0x76 or 0x77 | no |
+
+Wiring: [HARDWARE_AND_PINS.en.md](HARDWARE_AND_PINS.en.md)
+
+## Detection
+
+The default is the automatic search. It tries all types on both sensor pins, also swapped. Other pins are never driven. Type and data pin can be set by hand, and "no sensor" leaves the pins untouched. A sensor can be plugged in or replaced during operation. After about one minute without an answer the search starts again.
+
+Whether the sensor measures humidity helps decide which room units are offered for the remote thermostat.
+
+## Measurement
+
+- A measurement is taken every 10 seconds in a task of its own (`src/hal/room_sensor.cpp`). The display does not stutter while this happens.
+- Answers with a wrong checksum do not count.
+- Temperatures outside 0 to 50 °C do not count. This also drops the error values of the DS18B20 (85 and -127 °C).
+- A jump of more than 3 K only counts once the next measurement confirms it.
+- Correction: at most ±5 K and ±20 percentage points.
+
+## Failure
+
+| State | Meaning |
+| --- | --- |
+| `Off` | switched off in the settings |
+| `NotFound` | no sensor has answered |
+| `Ok` | last measurement valid |
+| `Failed` | was there, but no longer answers or only with errors |
+| `Implausible` | answers, but the values are not credible |
+
+The last valid value is kept for 4 minutes at most, after that there is none. Only new measurements go to the gateway.

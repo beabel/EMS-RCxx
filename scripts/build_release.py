@@ -20,7 +20,7 @@ BOARDS = {
     "esp32-8048S050C": "ESP32-8048S050C",
     "es3r50t": "ES3R50T",
 }
-LICENSES = ["THIRD_PARTY_LICENSES.md", "licenses", "src/ui/fonts/OFL.txt"]
+LICENSES = ["THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.en.md", "licenses", "src/ui/fonts/OFL.txt"]
 
 
 def build(root, date):

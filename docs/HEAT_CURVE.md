@@ -1,3 +1,5 @@
+Deutsch | [English](HEAT_CURVE.en.md)
+
 # Lernende Heizkurve (Stufe 1)
 
 Das Modul liest nur und macht Vorschläge. Es sendet keinen Schreibbefehl.
@@ -5,12 +7,15 @@ Das Modul liest nur und macht Vorschläge. Es sendet keinen Schreibbefehl.
 - `HeatCurveReader`: liest die Kurvenwerte eines Heizkreises über `readCircuitEntities()`. Der Regler wird an den gemeldeten Entitäten erkannt, nicht am Namen.
 - `HeatCurveLearner`: sammelt Nachtwerte und liefert mit `advice()` einen Vorschlag samt Grund. Ein Objekt je Heizkreis.
 
-## Einbinden
+## Ablauf
 
-1. Beim Start `restore()` mit dem gespeicherten `State` aufrufen (höchstens 128 Byte, zum Beispiel aus dem NVS).
-2. Alle 5 Minuten `readHeatCurve()` und danach `update(Ortszeit, Raumtemperatur, Werte)` aufrufen. Ohne gestellte Uhr 0 übergeben. Solange die Uhr fehlt, wird nichts gelernt.
-3. Meldet `takeChanged()` wahr, `state()` speichern. Das passiert höchstens wenige Male am Tag.
-4. In `test/test_core/test_main.cpp` `run_heat_curve_tests()` deklarieren und aufrufen.
+`src/app/heat_curve_job` läuft im Netzwerk-Task und verbindet das Modul mit dem Gerät:
+
+1. Beim ersten Durchlauf und nach einem Wechsel des Heizkreises lädt es den gespeicherten `State` mit `restore()` (höchstens 128 Byte je Heizkreis, im NVS).
+2. Alle 5 Minuten ruft es `readHeatCurve()` und danach `update(Ortszeit, Raumtemperatur, Werte)` auf. Der eigene Raumsensor hat Vorrang vor dem Messwert des Reglers. Solange die Uhr nicht gestellt ist (Ortszeit 0), wird nichts gelernt.
+3. Meldet `takeChanged()` wahr, speichert es `state()`. Das passiert höchstens etwa einmal am Tag.
+
+Den Vorschlag zeigen das Display und die Weboberfläche.
 
 ## Wann eine Nacht zählt
 

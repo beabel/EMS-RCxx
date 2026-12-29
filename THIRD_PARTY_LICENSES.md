@@ -1,3 +1,5 @@
+Deutsch | [English](THIRD_PARTY_LICENSES.en.md)
+
 # Lizenzen verwendeter Software und Schriften
 
 Die Firmware und die Weboberfläche enthalten fremde Software und Schriften. Ihre Lizenztexte liegen in [`licenses/`](licenses) und neben den Schriften. Wer die Firmware weitergibt, muss diese Texte beilegen.
