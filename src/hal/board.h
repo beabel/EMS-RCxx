@@ -33,7 +33,8 @@ struct BoardCapabilities {
 inline constexpr BoardCapabilities ESP32_2432S028{"ESP32-2432S028", 320, 240, DeviceRole::SingleZone, false, 27, 22};
 inline constexpr BoardCapabilities ESP32_8048S050C{"ESP32-8048S050C", 800, 480, DeviceRole::System, true, 17, 18};
 inline constexpr BoardCapabilities ES3R50T{"ES3R50T", 800, 480, DeviceRole::System, true, 17, 18};
-inline constexpr BoardCapabilities SIMULATOR{"Simulator 800x480", 800, 480, DeviceRole::System, true, -1, -1};
+inline constexpr BoardCapabilities SIMULATOR_LARGE{"Simulator", 800, 480, DeviceRole::System, true, -1, -1};
+inline constexpr BoardCapabilities SIMULATOR_SMALL{"Simulator", 320, 240, DeviceRole::SingleZone, false, -1, -1};
 
 #if defined(BOARD_ESP32_2432S028)
 inline constexpr const BoardCapabilities & BOARD = ESP32_2432S028;
@@ -42,7 +43,9 @@ inline constexpr const BoardCapabilities & BOARD = ESP32_8048S050C;
 #elif defined(BOARD_ES3R50T)
 inline constexpr const BoardCapabilities & BOARD = ES3R50T;
 #elif defined(BOARD_SIMULATOR_800X480)
-inline constexpr const BoardCapabilities & BOARD = SIMULATOR;
+inline constexpr const BoardCapabilities & BOARD = SIMULATOR_LARGE;
+#elif defined(BOARD_SIMULATOR_320X240)
+inline constexpr const BoardCapabilities & BOARD = SIMULATOR_SMALL;
 #endif
 
 } // namespace hal

@@ -23,13 +23,14 @@ pio run -e esp32-2432S028             # Firmware bauen
 pio run -e esp32-2432S028 -t upload   # auf das Board laden
 pio test -e native                    # Unit-Tests am PC
 pio run -e simulator_800x480          # 5"-Oberfläche für den PC, braucht SDL2
+pio run -e simulator_320x240          # dasselbe für das 2,8"-Display
 
 cd interface
 npm ci
 npm run dev                           # Weboberfläche im Browser
 ```
 
-Der Simulator liegt danach unter `.pio/build/simulator_800x480/program`.
+Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
 
 ## Zugangsdaten
 
@@ -43,6 +44,8 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 | --- | --- |
 | `boards/` | Board-Definitionen für PlatformIO |
 | `include/` | LVGL-Konfiguration |
+| `src/app/` | Einstellungen und Verbindung zwischen Oberfläche und Gateway |
+| `src/core/` | Kernlogik ohne Hardware, siehe [docs/CORE_LOGIC.md](docs/CORE_LOGIC.md) |
 | `src/hal/` | Display, Touch und Board-Eigenschaften |
 | `src/ui/` | Oberfläche mit LVGL |
 | `interface/` | Weboberfläche mit React und TypeScript |
