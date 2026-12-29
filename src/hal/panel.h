@@ -7,14 +7,86 @@
 
 #if defined(BOARD_ESP32_2432S028)
 
-// LovyanGFX kennt dieses Board und erkennt selbst, ob ein ILI9341 oder ein
-// ST7789 verbaut ist.
-#define LGFX_ESP32_2432S028
 #define LGFX_USE_V1
-#include <LGFX_AUTODETECT.hpp>
 #include <LovyanGFX.hpp>
 
-using Panel = LGFX;
+#include "app/display_model.h"
+
+/// 2,8"-Panel am SPI-Bus. Die Erkennung von LovyanGFX lehnt neuere Displays dieses Boards ab, deshalb steht der
+/// Aufbau hier. Er entspricht dem von LovyanGFX. Vor init() use() aufrufen.
+class Panel : public lgfx::LGFX_Device {
+  public:
+    static constexpr gpio_num_t kSclk = GPIO_NUM_14;
+    static constexpr gpio_num_t kMosi = GPIO_NUM_13;
+    static constexpr gpio_num_t kMiso = GPIO_NUM_12;
+    static constexpr gpio_num_t kDc   = GPIO_NUM_2;
+    static constexpr gpio_num_t kCs   = GPIO_NUM_15;
+
+    void use(app::DisplayModel model) {
+        const bool        ili   = app::isIli9341(model);
+        lgfx::Panel_LCD & panel = ili ? static_cast<lgfx::Panel_LCD &>(ili9341_) : st7789_;
+        {
+            auto cfg        = bus_.config();
+            cfg.spi_host    = SPI2_HOST; // HSPI
+            cfg.spi_mode    = 0;
+            cfg.freq_write  = 40000000;
+            cfg.freq_read   = 16000000;
+            cfg.spi_3wire   = false;
+            cfg.use_lock    = true;
+            cfg.dma_channel = SPI_DMA_CH_AUTO;
+            cfg.pin_sclk    = kSclk;
+            cfg.pin_mosi    = kMosi;
+            cfg.pin_miso    = kMiso;
+            cfg.pin_dc      = kDc;
+            bus_.config(cfg);
+        }
+        panel.setBus(&bus_);
+        {
+            auto cfg       = panel.config();
+            cfg.pin_cs     = kCs;
+            cfg.pin_rst    = GPIO_NUM_NC;
+            cfg.bus_shared = false;
+            cfg.invert     = app::isInverted(model);
+            if (ili) {
+                cfg.offset_rotation = 2;
+            }
+            panel.config(cfg);
+        }
+        {
+            auto cfg        = light_.config();
+            cfg.pin_bl      = GPIO_NUM_21;
+            cfg.freq        = 12000;
+            cfg.pwm_channel = 7;
+            light_.config(cfg);
+        }
+        panel.setLight(&light_);
+        {
+            auto cfg            = touch_.config();
+            cfg.x_min           = 300;
+            cfg.x_max           = 3900;
+            cfg.y_min           = 3700;
+            cfg.y_max           = 200;
+            cfg.bus_shared      = false;
+            cfg.spi_host        = -1; // Software-SPI, der Touch hängt an eigenen Leitungen
+            cfg.pin_sclk        = GPIO_NUM_25;
+            cfg.pin_mosi        = GPIO_NUM_32;
+            cfg.pin_miso        = GPIO_NUM_39;
+            cfg.pin_cs          = GPIO_NUM_33;
+            cfg.pin_int         = GPIO_NUM_NC;
+            cfg.offset_rotation = ili ? 0 : 2;
+            touch_.config(cfg);
+        }
+        panel.setTouch(&touch_);
+        setPanel(&panel);
+    }
+
+  private:
+    lgfx::Bus_SPI       bus_;
+    lgfx::Panel_ILI9341 ili9341_;
+    lgfx::Panel_ST7789  st7789_;
+    lgfx::Light_PWM     light_;
+    lgfx::Touch_XPT2046 touch_;
+};
 
 #elif defined(BOARD_ESP32_8048S050C) || defined(BOARD_ES3R50T)
 

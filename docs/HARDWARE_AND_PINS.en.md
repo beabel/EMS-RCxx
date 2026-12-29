@@ -30,6 +30,8 @@ None of this has been checked on real hardware yet. Measure the connector before
 
 Both 5" boards use the same 20 lines for the RGB display, see `src/hal/panel.h`.
 
+**Display model of the ESP32-2432S028:** This board is sold with different displays. At startup the firmware reads the ID and selects ST7789 or ILI9341. If the picture stays empty, or its orientation or colours are wrong, hold the BOOT button for 3 seconds while the device is running. The display then restarts with the next model: ST7789, ILI9341, then both again with inverted colours. The choice is stored.
+
 **Assumptions for the ES3R50T:** The manufacturer's documents state neither the backlight pin nor the display timing. Both are taken from the ESP32-8048S050C. The touch must be calibrated on the device.
 
 ## Sources

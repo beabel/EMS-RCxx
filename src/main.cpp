@@ -30,7 +30,8 @@ hal::OtaTarget          firmwareTarget;
 hal::HttpsDownloader    downloader;
 hal::FirmwareUpdater    updater(downloader, firmwareTarget, UPDATE_REPOSITORY);
 
-app::RoomSensorService * roomSensor = nullptr; // steht, bevor Heizkurve und Webserver starten
+bool                     displayReady = false;
+app::RoomSensorService * roomSensor   = nullptr; // steht, bevor Heizkurve und Webserver starten
 
 float roomTemperature() {
     return roomSensor->state(millis()).temperature;
@@ -52,10 +53,9 @@ void setup() {
         Serial.println("Einstellungen lassen sich nicht speichern");
     }
     transport.begin(heating.gatewayHost());
-    if (!hal::displayBegin()) {
-        Serial.println("Display startet nicht, Neustart in 5 s");
-        delay(5000);
-        ESP.restart();
+    displayReady = hal::displayBegin();
+    if (!displayReady) {
+        Serial.println("Display startet nicht, Netz und Weboberfläche laufen weiter");
     }
 
     // Der Sensor braucht die geladenen Einstellungen, das Fernthermostat den Sensor.
@@ -63,7 +63,9 @@ void setup() {
     static app::RemoteJob remote(roomSensor->manager(), settings, remoteStore);
     heating.addJob(remote);
     heating.addJob(heatCurve);
-    ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness});
+    if (displayReady) {
+        ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness});
+    }
 
     if (!web::begin(settings, heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {
         Serial.println("Weboberfläche startet nicht");
@@ -75,6 +77,11 @@ void setup() {
 
 void loop() {
     web::loop();
+    hal::displayButton();
+    if (!displayReady) {
+        delay(5);
+        return;
+    }
     ui::update();
     const uint32_t wait = lv_timer_handler();
     delay(wait < 5 ? wait + 1 : 5);

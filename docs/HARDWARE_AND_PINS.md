@@ -30,6 +30,8 @@ Nichts davon ist bisher an echter Hardware geprüft. Miss den Stecker nach, bevo
 
 Beide 5"-Boards nutzen dieselben 20 Leitungen für das RGB-Display, siehe `src/hal/panel.h`.
 
+**Displaymodell beim ESP32-2432S028:** Das Board gibt es mit verschiedenen Displays. Die Firmware liest beim Start die Kennung und wählt ST7789 oder ILI9341. Bleibt das Bild leer oder sind Ausrichtung oder Farben falsch, die BOOT-Taste im Betrieb 3 Sekunden halten. Das Display startet dann mit dem nächsten Modell neu: ST7789, ILI9341, beide noch einmal mit umgekehrten Farben. Die Wahl bleibt gespeichert.
+
 **Annahmen beim ES3R50T:** Die Herstellerangaben nennen weder den Pin der Beleuchtung noch das Bildtiming. Beides ist vom ESP32-8048S050C übernommen. Der Touch muss am Gerät kalibriert werden.
 
 ## Quellen

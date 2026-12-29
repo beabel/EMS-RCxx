@@ -5,6 +5,7 @@ void run_core_logic_tests();
 void run_heat_curve_tests();
 void run_connection_tests();
 void run_web_tests();
+void run_display_model_tests();
 
 void setUp() {
 }
@@ -18,5 +19,6 @@ int main() {
     run_heat_curve_tests();
     run_connection_tests();
     run_web_tests();
+    run_display_model_tests();
     return UNITY_END();
 }
