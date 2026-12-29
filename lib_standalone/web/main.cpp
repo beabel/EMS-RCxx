@@ -76,6 +76,11 @@ class Heating : public app::HeatingService {
         strcpy(v.mode, "auto");
         return v;
     }
+    app::PlantValues plant() override {
+        app::PlantValues p;
+        p.hasHotWater = link() == app::Link::Online;
+        return p;
+    }
     bool system(core::SystemInfo & out) override {
         if (link() != app::Link::Online) {
             return false;
@@ -83,10 +88,13 @@ class Heating : public app::HeatingService {
         out = core::SystemInfo{};
         strcpy(out.version, "3.10.0");
         out.writable        = true;
-        out.heatingCircuits = 0b11;
+        out.heatingCircuits = hal::BOARD.role == hal::DeviceRole::System ? 0b111 : 0b11;
         add(out, "boiler", "GB172", 0x08);
         add(out, "thermostat", "RC310", 0x10);
         add(out, "mixer", "MM100", 0x20);
+        if (hal::BOARD.role == hal::DeviceRole::System) {
+            add(out, "solar", "SM100", 0x30);
+        }
         out.master = out.devices[1];
         return true;
     }

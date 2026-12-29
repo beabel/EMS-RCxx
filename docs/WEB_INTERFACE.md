@@ -27,6 +27,16 @@ pio run -e simulator_web
 
 Danach http://localhost:8080 öffnen, der Einrichtungscode ist `TESTCODE`. Das WLAN „Falsch“ und das Gateway `falsch` schlagen absichtlich fehl. Ohne `--neu` ist alles schon eingerichtet. Für Änderungen an der Seite zusätzlich `npm run dev` in `interface/` starten.
 
+`simulator_web_800x480` zeigt dieselbe Seite für die 5"-Displays.
+
+## Displays für die ganze Anlage
+
+Auf den 5"-Displays steht unter „Verbindung“ statt der Wahl eines Heizkreises die Karte „Anzeige“: was das Display zeigt, eigene Namen der Heizkreise und der Raum, in dem das Display hängt. In der Einrichtung ist sie der letzte Schritt. Die Regeln dazu stehen in [USER_INTERFACE.md](USER_INTERFACE.md).
+
+- `hiddenCircuits` und `hiddenParts` sind Bitmasken des Abgewählten, `circuitNames` enthält immer alle acht Namen mit je höchstens 16 Byte.
+- Auf dem 2,8"-Display gibt es diese Felder nicht, Schreiben lehnt es ab.
+- Die PIN schützt nur die Bedienung am Display. Hier gilt das Passwort der Weboberfläche.
+
 ## Zugang
 
 - Erstes Passwort ist der Einrichtungscode, den das Display zeigt. Unter „Gerät“ lässt sich ein eigenes festlegen.

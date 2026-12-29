@@ -144,8 +144,9 @@ class ViewPage : public RowsPage {
     void tick() override {
         const uint8_t circuits = circuits_;
         const uint8_t parts    = parts_;
+        const uint8_t hidden[] = {hidden_[0], hidden_[1]};
         read();
-        if (circuits != circuits_ || parts != parts_) {
+        if (circuits != circuits_ || parts != parts_ || hidden[0] != hidden_[0] || hidden[1] != hidden_[1]) {
             rebuild();
         }
     }
@@ -207,6 +208,9 @@ class ViewPage : public RowsPage {
     void read() {
         core::SystemInfo info;
         circuits_ = parts_ = 0;
+        const app::Settings settings = services().settings.load(); // die Auswahl lässt sich auch am Handy ändern
+        hidden_[0]                   = settings.hiddenCircuits;
+        hidden_[1]                   = settings.hiddenParts;
         if (services().heating.system(info)) {
             circuits_ = info.heatingCircuits;
             parts_    = availableParts(info, services().heating.plant().hasHotWater);
@@ -235,6 +239,7 @@ class ViewPage : public RowsPage {
         }
     }
 
+    uint8_t hidden_[2] = {};
     uint8_t circuits_ = 0;
     uint8_t parts_    = 0;
     bool    heatPump_ = false;

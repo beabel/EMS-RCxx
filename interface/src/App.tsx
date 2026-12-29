@@ -112,7 +112,7 @@ export function App() {
   if (!session.loggedIn || !status || !settings) return <Login session={session} onDone={() => void load()} />;
 
   const page = { status, settings, save };
-  const needsSetup = !settings.wifiSsid || !settings.gatewayHost || !settings.circuit;
+  const needsSetup = !settings.wifiSsid || !settings.gatewayHost || !(settings.wholePlant ? settings.viewChosen : settings.circuit);
   const banners = (
     <>
       {offline && <Notice kind="warn">{t('offlineBanner')}</Notice>}

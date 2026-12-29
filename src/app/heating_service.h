@@ -97,7 +97,7 @@ class HeatingService {
   public:
     virtual ~HeatingService() = default;
 
-    // Diese drei liefern Kopien und sind aus jedem Task erlaubt, alles andere nur aus loop().
+    // Diese drei und plant() liefern Kopien und sind aus jedem Task erlaubt, alles andere nur aus loop().
     virtual Link       link()                         = 0;
     virtual HomeValues home()                         = 0;
     virtual bool       system(core::SystemInfo & out) = 0; ///< false, solange die Anlage nicht ausgelesen ist

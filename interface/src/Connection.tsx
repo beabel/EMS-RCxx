@@ -2,8 +2,11 @@
 import { useEffect, useState } from 'react';
 
 import { api, type Networks, type Settings, type SettingsChange, type Status } from './api';
-import { Card, Field, Form, Notice, Select } from './components';
+import { Card, Check, Field, Form, Notice, Select } from './components';
 import { t } from './i18n';
+
+/** Bits wie ui::Part im Display */
+const PARTS = [1, 2, 4, 8, 16, 32] as const;
 
 export interface PageProps {
   status: Status;
@@ -131,6 +134,52 @@ function CircuitForm({ status, settings, save }: PageProps) {
   );
 }
 
+const nameBytes = (name: string) => new TextEncoder().encode(name).length;
+
+/** Displays für die ganze Anlage: was zu sehen ist, eigene Namen und der Raum des Displays */
+function ViewForm({ status, settings, save }: PageProps) {
+  const [hiddenCircuits, setHiddenCircuits] = useState(settings.hiddenCircuits ?? 0);
+  const [hiddenParts, setHiddenParts] = useState(settings.hiddenParts ?? 0);
+  const [names, setNames] = useState(settings.circuitNames ?? []);
+  const [room, setRoom] = useState(settings.circuit);
+  if (!status.system) return <p className="muted">{t('circuitWait')}</p>;
+  const { circuits, parts = 0 } = status.system;
+  const title = (hc: number) => names[hc - 1]?.trim() || t('circuitName', hc);
+  return (
+    <Form
+      submit={t('save')}
+      onSubmit={() => save({ hiddenCircuits, hiddenParts, circuitNames: names.map((name) => name.trim()), circuit: room })}
+    >
+      <p className="muted">{t('viewHint')}</p>
+      <div>
+        {circuits.map((hc) => (
+          <Check key={hc} label={title(hc)} checked={!((hiddenCircuits >> (hc - 1)) & 1)} onChange={() => setHiddenCircuits(hiddenCircuits ^ (1 << (hc - 1)))} />
+        ))}
+        {PARTS.filter((part) => parts & part).map((part) => (
+          <Check key={`part${part}`} label={t(`part_${part}`)} checked={!(hiddenParts & part)} onChange={() => setHiddenParts(hiddenParts ^ part)} />
+        ))}
+      </div>
+      {circuits.map((hc, index) => (
+        <Field
+          key={hc}
+          label={t('ownName', t('circuitName', hc))}
+          hint={index === 0 ? t('ownNameHint') : undefined}
+          autoCapitalize="sentences"
+          value={names[hc - 1] ?? ''}
+          onChange={(name) => setNames(names.map((old, i) => (i === hc - 1 && nameBytes(name) <= 16 ? name : old)))}
+        />
+      ))}
+      <Select
+        label={t('location')}
+        hint={t('locationHint')}
+        value={room}
+        onChange={(value) => setRoom(Number(value))}
+        options={[[0, t('locationNone')], ...circuits.map((hc): [number, string] => [hc, title(hc)])]}
+      />
+    </Form>
+  );
+}
+
 export function LinkState({ status }: { status: Status }) {
   const kind = status.link === 'online' ? 'good' : status.link === 'notConfigured' || status.link === 'wifiConnecting' ? 'info' : 'warn';
   return <Notice kind={kind}>{t(`link_${status.link}`)}</Notice>;
@@ -146,8 +195,8 @@ export function ConnectionPage(props: PageProps) {
       <Card title={t('gateway')}>
         <GatewayForm {...props} />
       </Card>
-      <Card title={t('circuit')}>
-        <CircuitForm {...props} />
+      <Card title={t(props.settings.wholePlant ? 'view' : 'circuit')}>
+        {props.settings.wholePlant ? <ViewForm {...props} /> : <CircuitForm {...props} />}
       </Card>
     </>
   );
@@ -167,7 +216,9 @@ export function Setup(props: PageProps) {
   const steps = [
     { title: t('wifi'), value: settings.wifiSsid, form: <WifiForm {...props} /> },
     { title: t('gateway'), value: settings.gatewayHost, form: <GatewayForm {...props} /> },
-    { title: t('circuit'), value: '', form: <CircuitForm {...props} /> }
+    settings.wholePlant
+      ? { title: t('view'), value: '', form: <ViewForm {...props} /> }
+      : { title: t('circuit'), value: '', form: <CircuitForm {...props} /> }
   ];
   return (
     <>

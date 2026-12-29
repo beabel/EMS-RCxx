@@ -7,7 +7,7 @@ import { LinkState, type PageProps } from './Connection';
 import { FirmwareCard } from './Firmware';
 import { number, t } from './i18n';
 
-export function StatusPage({ status }: PageProps) {
+export function StatusPage({ status, settings }: PageProps) {
   const { home, system, network } = status;
   const degree = system?.fahrenheit ? '°F' : '°C';
   return (
@@ -19,7 +19,7 @@ export function StatusPage({ status }: PageProps) {
         </Notice>
       )}
       {home && (
-        <Card title={t('circuitName', status.circuit)}>
+        <Card title={settings.circuitNames?.[status.circuit - 1] || t('circuitName', status.circuit)}>
           <div className="values">
             <div className="main">
               <span>{t('room')}</span>

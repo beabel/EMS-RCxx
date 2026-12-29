@@ -61,7 +61,7 @@ expect Abwesend
 shot gross_urlaub
 tap Anlage
 wait 5000
-expect Solarpumpe
+expect Pumpe (PS1)
 shot gross_anlage
 tap Solar
 wait 4000

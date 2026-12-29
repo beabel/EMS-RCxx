@@ -181,10 +181,10 @@ void junkers(Plant & p) {
 
 // Solarmodul, Mischer und Wärmepumpe, Namen wie bei EMS-ESP
 void solar(Plant & p) {
-    p.add("solar", "collectortemp", reading("Kollektortemperatur", "64.3", "°C"));
-    p.add("solar", "cylbottomtemp", reading("Speicherbodentemperatur", "41.7", "°C"));
-    p.add("solar", "solarpump", entity("Solarpumpe", "boolean", "true", false));
-    p.add("solar", "energylasthour", reading("Energie letzte Stunde", "820", "Wh"));
+    p.add("solar", "collectortemp", reading("Kollektortemperatur (TS1)", "64.3", "°C"));
+    p.add("solar", "cylbottomtemp", reading("Speicherbodentemperatur (TS2)", "41.7", "°C"));
+    p.add("solar", "solarpump", entity("Pumpe (PS1)", "boolean", "true", false));
+    p.add("solar", "energylasthour", reading("Energie letzte Std", "820", "Wh"));
     p.add("solar", "energytoday", reading("Energie heute", "4210", "Wh"));
     p.add("solar", "energytotal", reading("Gesamtenergie", "3120.5", "kWh"));
     p.add("solar", "cylmaxtemp", number("maximale Speichertemperatur", "60", "°C", 0, 254));
@@ -195,9 +195,9 @@ void mixers(Plant & p, int circuits) {
     for (int i = 1; i <= circuits; i++) {
         const std::string hc  = "hc" + std::to_string(i) + ".";
         const std::string tag = "HK" + std::to_string(i) + " ";
-        p.add("mixer", hc + "flowtemphc", reading(tag + "Vorlauftemperatur Mischer", std::to_string(33 + i).c_str(), "°C"));
-        p.add("mixer", hc + "valvestatus", reading(tag + "Mischerstellung", std::to_string(30 + 10 * i).c_str(), "%"));
-        p.add("mixer", hc + "pumpstatus", entity(tag + "Pumpenstatus", "boolean", i % 2 ? "true" : "false", false));
+        p.add("mixer", hc + "flowtemphc", reading(tag + "Vorlauftemperatur HK (TC1)", std::to_string(33 + i).c_str(), "°C"));
+        p.add("mixer", hc + "valvestatus", reading(tag + "Mischerventilposition (VC1)", std::to_string(30 + 10 * i).c_str(), "%"));
+        p.add("mixer", hc + "pumpstatus", entity(tag + "Pumpenstatus HK (PC1)", "boolean", i % 2 ? "true" : "false", false));
     }
 }
 

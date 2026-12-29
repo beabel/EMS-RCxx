@@ -27,6 +27,16 @@ pio run -e simulator_web
 
 Then open http://localhost:8080, the setup code is `TESTCODE`. The WiFi network `Falsch` and the gateway `falsch` fail on purpose. Without `--neu` (new) everything is already set up. To work on the page, also start `npm run dev` in `interface/`.
 
+`simulator_web_800x480` shows the same page for the 5" displays.
+
+## Displays for the whole heating system
+
+On the 5" displays the "Connection" tab has a "View" card instead of the choice of a heating circuit: what the display shows, your own names for the heating circuits and the room in which the display is mounted. During setup it is the last step. The rules are described in [USER_INTERFACE.en.md](USER_INTERFACE.en.md).
+
+- `hiddenCircuits` and `hiddenParts` are bit masks of what has been deselected, `circuitNames` always contains all eight names with at most 16 bytes each.
+- The 2.8" display does not have these fields and refuses to write them.
+- The PIN only protects operation on the display. Here the password of the web interface applies.
+
 ## Access
 
 - The first password is the setup code shown on the display. You can set your own under "Device".

@@ -36,9 +36,10 @@ class OverviewPage : public Page {
         uint8_t circuits = 0;
         uint8_t parts    = 0;
         bool    heatPump = false;
+        char    names[app::Settings::kNamedCircuits][sizeof(app::Settings::circuitNames[0])] = {}; ///< auch über das Handy änderbar
 
         bool operator==(const Layout & other) const {
-            return known == other.known && circuits == other.circuits && parts == other.parts && heatPump == other.heatPump;
+            return known == other.known && circuits == other.circuits && parts == other.parts && heatPump == other.heatPump && !memcmp(names, other.names, sizeof(names));
         }
     };
     struct Tile {
@@ -81,6 +82,7 @@ OverviewPage::Layout OverviewPage::readLayout() {
         layout.circuits              = visibleCircuits(info, settings);
         layout.parts                 = visibleParts(info, services().heating.plant().hasHotWater, settings);
         layout.heatPump              = info.hasDevice("heatpump");
+        memcpy(layout.names, settings.circuitNames, sizeof(layout.names));
     }
     return layout;
 }

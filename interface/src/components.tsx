@@ -57,25 +57,41 @@ export function Field({ label, hint, onChange, ...input }: FieldProps) {
   );
 }
 
+interface CheckProps {
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}
+
+export function Check({ label, checked, onChange }: CheckProps) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={checked} onChange={onChange} /> {label}
+    </label>
+  );
+}
+
 interface SelectProps {
   label: string;
+  hint?: string;
   value: string | number;
   options: [string | number, string][];
   onChange: (value: string) => void;
 }
 
-export function Select({ label, value, options, onChange }: SelectProps) {
+export function Select({ label, hint, value, options, onChange }: SelectProps) {
   const id = useId();
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
+      <select id={id} aria-describedby={hint && `${id}-hint`} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
         {options.map(([key, text]) => (
           <option key={key} value={key}>
             {text}
           </option>
         ))}
       </select>
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
     </div>
   );
 }

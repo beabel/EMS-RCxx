@@ -52,6 +52,8 @@ export interface Status {
     master: string;
     devices: { type: string; name: string }[];
     circuits: number[];
+    /** Vorhandene Teile der Anlage als Bits, nur auf Displays für die ganze Anlage. Bedeutung siehe ui::Part */
+    parts?: number;
   };
   home?: { room?: number; target?: number; outdoor?: number; hotWater?: number; mode: string; fault: string; heating: boolean };
   curve?: Curve;
@@ -73,11 +75,17 @@ export interface Settings {
   pinSet: boolean;
   brightness: number;
   screenOffMinutes: number;
+  /** true auf Displays, die alle Heizkreise verwalten. Nur dort gibt es die folgenden Felder. */
+  wholePlant: boolean;
+  viewChosen?: boolean;
+  hiddenCircuits?: number;
+  hiddenParts?: number;
+  circuitNames?: string[];
 }
 
 /** Geheime Felder: leer = unverändert, null = löschen */
 export type SettingsChange = Partial<
-  Omit<Settings, 'wifiPasswordSet' | 'gatewayKeySet' | 'pinSet' | 'sensorPins'> & {
+  Omit<Settings, 'wifiPasswordSet' | 'gatewayKeySet' | 'pinSet' | 'sensorPins' | 'wholePlant' | 'viewChosen'> & {
     wifiPassword: string | null;
     gatewayKey: string | null;
     pin: string | null;

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "ui/logic/view_rules.h"
 #include "version.h"
 
 namespace web {
@@ -15,6 +16,7 @@ constexpr float   kMaxHumidityOffset    = 20; // Prozentpunkte
 constexpr size_t  kSaltSize             = 16;
 constexpr size_t  kMaxNetworks          = 20;
 constexpr uint8_t kLastSensor           = static_cast<uint8_t>(app::SensorType::Auto);
+constexpr uint8_t kAllParts             = (1u << ui::kPartCount) - 1;
 
 int fail(JsonDocument & out, int status, const char * code) {
     out["error"] = code;
@@ -72,6 +74,11 @@ bool isPrintable(char c) {
     return static_cast<unsigned char>(c) >= ' ' && c != 127;
 }
 
+/// Zeichen, die das Display darstellen kann: Latein mit Akzenten, in UTF-8 bis U+017F
+bool isNameChar(char c) {
+    return isPrintable(c) && static_cast<unsigned char>(c) <= 0xc5;
+}
+
 /// Liest ein Textfeld. Fehlt es, bleibt "text" nullptr. false, wenn es kein Text oder zu lang ist.
 bool readField(JsonDocument & in, const char * key, size_t max, const char *& text) {
     JsonVariantConst value = in.as<JsonObjectConst>()[key];
@@ -125,6 +132,26 @@ bool readOffset(JsonDocument & in, const char * key, float limit, float & target
         return false;
     }
     target = value.as<float>();
+    return true;
+}
+
+/// Eigene Namen der Heizkreise, immer alle zusammen. Fehlen sie, bleiben die alten.
+bool readCircuitNames(JsonDocument & in, app::Settings & target) {
+    JsonVariantConst value = in.as<JsonObjectConst>()["circuitNames"];
+    if (value.isUnbound()) {
+        return true;
+    }
+    JsonArrayConst names = value.as<JsonArrayConst>();
+    if (names.size() != app::Settings::kNamedCircuits) {
+        return false;
+    }
+    for (uint8_t i = 0; i < app::Settings::kNamedCircuits; i++) {
+        const char * name = names[i].as<const char *>();
+        if (!name || strlen(name) >= sizeof(target.circuitNames[i]) || !allowedChars(name, isNameChar)) {
+            return false;
+        }
+        copyText(target.circuitNames[i], name);
+    }
     return true;
 }
 
@@ -476,6 +503,9 @@ int WebApi::status(JsonDocument & out) {
             circuits.add(hc);
         }
     }
+    if (board_.role == hal::DeviceRole::System) {
+        system["parts"] = ui::availableParts(info, heating_.plant().hasHotWater); // Bits wie ui::Part
+    }
     if (link == app::Link::Online && settings.circuit) {
         const app::HomeValues values = heating_.home();
         JsonObject            home   = out["home"].to<JsonObject>();
@@ -580,6 +610,17 @@ int WebApi::readSettings(JsonDocument & out) {
     out["brightness"]        = settings.brightness;
     out["screenOffMinutes"]  = settings.screenOffMinutes;
 
+    out["wholePlant"] = board_.role == hal::DeviceRole::System;
+    if (board_.role == hal::DeviceRole::System) {
+        out["viewChosen"]     = settings.viewChosen != 0;
+        out["hiddenCircuits"] = settings.hiddenCircuits;
+        out["hiddenParts"]    = settings.hiddenParts;
+        JsonArray names       = out["circuitNames"].to<JsonArray>();
+        for (const auto & name : settings.circuitNames) {
+            names.add(copy(name));
+        }
+    }
+
     // Pins, die das Board für einen Sensor herausführt
     JsonArray pins = out["sensorPins"].to<JsonArray>();
     for (const int8_t pin : {board_.sensorDataPin, board_.sensorSclPin}) {
@@ -663,6 +704,21 @@ int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
         return fail(out, 400, "pin");
     }
     applySecret(in, "pin", text, next.pin);
+
+    const JsonObjectConst fields = in.as<JsonObjectConst>();
+    const bool            view   = !fields["hiddenCircuits"].isUnbound() || !fields["hiddenParts"].isUnbound();
+    if ((view || !fields["circuitNames"].isUnbound()) && board_.role != hal::DeviceRole::System) {
+        return fail(out, 400, "view"); // dieses Display zeigt nur einen Heizkreis
+    }
+    if (!readInteger(in, "hiddenCircuits", 0, 255, next.hiddenCircuits) || !readInteger(in, "hiddenParts", 0, kAllParts, next.hiddenParts)) {
+        return fail(out, 400, "view");
+    }
+    if (!readCircuitNames(in, next)) {
+        return fail(out, 400, "circuitNames");
+    }
+    if (view) {
+        next.viewChosen = 1;
+    }
 
     if (!settings_.save(next)) {
         return fail(out, 500, "save");

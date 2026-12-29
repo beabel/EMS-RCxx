@@ -166,6 +166,12 @@ web::RoomReading noRoom() {
 
 /// Ein Display mit gespeicherten Geheimnissen und ein Browser, der sich das Cookie merkt
 struct Fixture {
+    explicit Fixture(const hal::BoardCapabilities & board) : api{store, heating, network, curve, updater, noRoom, platform, board} {
+        fill();
+    }
+    Fixture() : Fixture(hal::ESP32_2432S028) {
+    }
+
     FakeStore     store;
     FakeHeating   heating;
     FakeNetwork   network;
@@ -174,12 +180,12 @@ struct Fixture {
     MockDownloader     downloader;
     MockFirmwareTarget target;
     FakeUpdater        updater{downloader, target, "a/b"};
-    web::WebApi   api{store, heating, network, curve, updater, noRoom, platform, hal::ESP32_2432S028};
+    web::WebApi   api;
     web::Response last;
     std::string   cookie;
     std::string   origin = "http://display";
 
-    Fixture() {
+    void fill() {
         strcpy(store.value.setupCode, "CODE2345");
         strcpy(store.value.wifiSsid, "Netz");
         strcpy(store.value.wifiPassword, "GEHEIM-wlan");
@@ -377,6 +383,45 @@ void test_invalid_settings_change_nothing() {
     TEST_ASSERT_EQUAL_STRING("GEHEIM-key", f.store.value.gatewayKey);
     TEST_ASSERT_FALSE(f.api.update());
     TEST_ASSERT_EQUAL(0, f.heating.changes);
+}
+
+void test_view_and_names_on_large_display() {
+    Fixture f(hal::ESP32_8048S050C);
+    strcpy(f.heating.info.devices[0].type, "boiler");
+    strcpy(f.heating.info.devices[1].type, "solar");
+    f.heating.info.deviceCount = 2;
+    f.login();
+    TEST_ASSERT_EQUAL(200, f.get("/api/status"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("parts":24)")); // Wärmeerzeuger und Solar
+    TEST_ASSERT_EQUAL(200, f.get("/api/settings"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("wholePlant":true,"viewChosen":false,"hiddenCircuits":0,"hiddenParts":0,"circuitNames":["","","","","","","",""])"));
+
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"circuitNames":["Küche","","Bad","","","","","1234567890123456"]})"));
+    TEST_ASSERT_EQUAL_STRING("Küche", f.store.value.circuitNames[0]);
+    TEST_ASSERT_EQUAL_STRING("1234567890123456", f.store.value.circuitNames[7]);
+    TEST_ASSERT_EQUAL(0, f.store.value.viewChosen); // Namen allein ersetzen die Auswahl nicht
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"hiddenCircuits":4,"hiddenParts":16})"));
+    TEST_ASSERT_EQUAL(4, f.store.value.hiddenCircuits);
+    TEST_ASSERT_EQUAL(16, f.store.value.hiddenParts);
+    TEST_ASSERT_EQUAL(1, f.store.value.viewChosen);
+    TEST_ASSERT_EQUAL_STRING("Bad", f.store.value.circuitNames[2]);
+
+    for (const char * body : {R"({"hiddenCircuits":256})", R"({"hiddenParts":64})", R"({"hiddenParts":null})", R"({"circuitNames":["nur einer"]})",
+                              R"({"circuitNames":null})", R"({"circuitNames":["","","","","","","",5]})", R"({"circuitNames":["12345678901234567","","","","","","",""]})",
+                              R"({"circuitNames":["a\nb","","","","","","",""]})", R"({"circuitNames":["\ud83d\udd25","","","","","","",""]})"}) {
+        TEST_ASSERT_EQUAL_MESSAGE(400, f.post("/api/settings", body), body);
+    }
+    TEST_ASSERT_EQUAL_STRING("Küche", f.store.value.circuitNames[0]);
+}
+
+void test_small_display_has_no_view() {
+    Fixture f;
+    f.login();
+    TEST_ASSERT_EQUAL(200, f.get("/api/settings"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("wholePlant":false)"));
+    TEST_ASSERT_EQUAL(std::string::npos, f.last.body.find("circuitNames"));
+    TEST_ASSERT_EQUAL(400, f.post("/api/settings", R"({"hiddenParts":1})"));
+    TEST_ASSERT_EQUAL(400, f.post("/api/settings", R"({"circuitNames":["","","","","","","",""]})"));
 }
 
 void test_valid_settings_are_reported_once() {
@@ -661,6 +706,8 @@ void run_web_tests() {
     RUN_TEST(test_new_address_needs_key_again);
     RUN_TEST(test_invalid_settings_change_nothing);
     RUN_TEST(test_valid_settings_are_reported_once);
+    RUN_TEST(test_view_and_names_on_large_display);
+    RUN_TEST(test_small_display_has_no_view);
     RUN_TEST(test_status_without_values);
     RUN_TEST(test_firmware_must_match_board);
     RUN_TEST(test_receiver_accepts_only_complete_and_correct_firmware);

@@ -26,10 +26,11 @@ The bar on the left always shows the sections Start (home), Wasser (hot water), 
 | Mehr (more) | as on 320×240, plus „Anzeige“ (view) and „Namen der Heizkreise“ (names of the heating circuits) |
 
 - What the display shows is chosen during setup and under „Mehr“ > „Anzeige“. The deselected items are stored, so a newly installed device appears by itself. If a PIN has been set, it protects the selection.
+- Selection and names can also be changed in the [web interface](WEB_INTERFACE.en.md).
 - Deselecting only hides something. Nothing changes on the heating system.
 - Names of heating circuits have at most 16 characters and apply to this display only.
 - The heating circuit chosen during setup is the room in which the display is mounted. It is used by the room sensor and the learning heating curve.
-- Whether a value is shown depends on the name reported by EMS-ESP. The names for solar and mixers have not been checked on any system yet. If one does not match, it is missing in the overview but still appears in the complete list.
+- Which values appear in the overview depends on the names reported by EMS-ESP. They have been compared with the source code of EMS-ESP 3.9.1, but not checked on a system with solar. Everything else is in the complete list.
 
 ## Rules
 

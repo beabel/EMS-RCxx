@@ -26,10 +26,11 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 | Mehr | wie auf 320×240, dazu „Anzeige“ und „Namen der Heizkreise“ |
 
 - In der Einrichtung und unter „Mehr“ > „Anzeige“ wird gewählt, was das Display zeigt. Gespeichert wird das Abgewählte, deshalb erscheint ein neu eingebautes Gerät von selbst. Ist eine PIN vergeben, schützt sie die Auswahl.
+- Auswahl und Namen lassen sich auch in der [Weboberfläche](WEB_INTERFACE.md) ändern.
 - Abwählen blendet nur aus. An der Heizung ändert sich nichts.
 - Namen der Heizkreise haben höchstens 16 Zeichen und gelten nur auf diesem Display.
 - Der Heizkreis aus der Einrichtung ist hier der Raum, in dem das Display hängt. Er zählt für den Raumsensor und die lernende Heizkurve.
-- Ob ein Wert gezeigt wird, hängt am Namen, den EMS-ESP meldet. Die Namen für Solar und Mischer sind noch an keiner Anlage geprüft. Passt einer nicht, fehlt er in der Übersicht und steht trotzdem in der vollständigen Liste.
+- Welche Werte in der Übersicht stehen, hängt an den Namen, die EMS-ESP meldet. Sie sind mit dem Quellcode von EMS-ESP 3.9.1 abgeglichen, aber an keiner Anlage mit Solar geprüft. Alles Übrige steht in der vollständigen Liste.
 
 ## Regeln
 
