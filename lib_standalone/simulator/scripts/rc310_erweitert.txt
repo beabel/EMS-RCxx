@@ -1,0 +1,39 @@
+level 1
+tap Heizung
+wait 3000
+shot gruppen
+tap Zeitprogramm
+shot zeitprogramm_liste
+tap Programmschaltzeit
+expect Dienstag
+shot tag
+tap 05:30
+shot schaltzeit
+at 290 55
+tap Übernehmen
+expect 05:45
+tap Speichern
+wait 9000
+written thermostat/hc2/switchtime=tu 0 05:45 comfort | thermostat/hc2/switchtime=tu 1 08:00 eco | thermostat/hc2/switchtime=tu 2 15:30 comfort | thermostat/hc2/switchtime=tu 3 22:00 eco | thermostat/hc2/switchtime=tu 4 not_set | thermostat/hc2/switchtime=tu 5 not_set
+at 290 55
+wait 6000
+expect Mittwoch
+written thermostat/hc2/switchtime=we
+back
+back
+back
+tap Mehr
+shot mehr
+tap Lernende Heizkurve
+expect wirkt gerade nicht
+shot kurve_sammelt
+curve 2
+wait 500
+shot kurve_vorschlag
+curve 8
+wait 500
+expect wirkt gerade nicht
+shot kurve_raumgefuehrt
+curve 1
+wait 500
+shot kurve_passt

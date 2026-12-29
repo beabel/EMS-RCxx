@@ -1,0 +1,28 @@
+# mit --new
+expect Einrichtung
+shot einrichtung
+tap Bequem
+expect k7mwq4xr
+shot handy
+back
+tap 1. WLAN
+wait 300
+shot wlan_suche
+wait 2000
+shot wlan_liste
+tap Zuhause
+keys geheim123
+shot wlan_passwort
+enter
+wait 6000
+tap 2. Gateway
+shot gateway
+enter
+keys simulation
+enter
+wait 8000
+expect Heizkreis wählen
+shot heizkreis_wahl
+tap Heizkreis 2
+wait 6000
+expect 21,3°

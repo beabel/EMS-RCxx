@@ -1,0 +1,184 @@
+#include <cmath>
+#include <cstdio>
+
+#include "ui/ui.h"
+
+namespace ui {
+namespace {
+
+using app::SensorHealth;
+using app::SensorType;
+
+// Gleiche Reihenfolge wie SensorType
+const char * const kTypes[] = {"Kein Sensor", "DHT11", "DHT22", "DS18B20", "SHT3x", "BME280", "Automatisch"};
+
+/// Werte, Bauart und Abgleich des Sensors am Display.
+class SensorPage : public RowsPage {
+  public:
+    void build(lv_obj_t * root) override {
+        read(state_);
+        RowsPage::build(root);
+    }
+
+    void tick() override {
+        app::SensorState now;
+        read(now);
+        const auto changed = [](float a, float b) { return std::isnan(a) != std::isnan(b) || fabsf(a - b) >= 0.05f; };
+        if (now.health != state_.health || now.model != state_.model || changed(now.temperature, state_.temperature) || changed(now.humidity, state_.humidity)) {
+            rebuild();
+        }
+    }
+
+  protected:
+    enum class Entry : uint8_t { Temperature, Humidity, Type, TemperatureOffset, HumidityOffset, Remote };
+
+    void title(char * out, size_t size) override {
+        snprintf(out, size, "Raumsensor");
+    }
+
+    void note(char * out, size_t size) override {
+        const char * text = "";
+        switch (state_.health) {
+        case SensorHealth::Ok:
+            break;
+        case SensorHealth::Off:
+            text = "Der Sensor ist abgeschaltet.";
+            break;
+        case SensorHealth::NotFound:
+            text = "Kein Sensor gefunden. Bitte Anschluss und Bauart prüfen.";
+            break;
+        case SensorHealth::Failed:
+            text = "Der Sensor antwortet nicht mehr. Bitte den Anschluss prüfen.";
+            break;
+        case SensorHealth::Implausible:
+            text = "Der Sensor liefert unglaubwürdige Werte.";
+            break;
+        }
+        snprintf(out, size, "%s", text);
+    }
+
+    size_t count() override {
+        count_ = 0;
+        if (!std::isnan(state_.temperature)) {
+            entries_[count_++] = Entry::Temperature;
+        }
+        if (!std::isnan(state_.humidity)) {
+            entries_[count_++] = Entry::Humidity;
+        }
+        if (services().remote) {
+            entries_[count_++] = Entry::Remote;
+        }
+        entries_[count_++] = Entry::Type;
+        entries_[count_++] = Entry::TemperatureOffset;
+        entries_[count_++] = Entry::HumidityOffset;
+        return count_;
+    }
+
+    void row(size_t index, Row & out) override {
+        const app::Settings settings = services().settings.load();
+        switch (entries_[index]) {
+        case Entry::Temperature:
+            snprintf(out.label, sizeof(out.label), "Temperatur");
+            formatNumber(state_.temperature, 0.5f, "°C", out.value, sizeof(out.value));
+            out.tappable = false;
+            break;
+        case Entry::Humidity:
+            snprintf(out.label, sizeof(out.label), "Luftfeuchte");
+            formatNumber(roundf(state_.humidity), 1, "%", out.value, sizeof(out.value));
+            out.tappable = false;
+            break;
+        case Entry::Remote:
+            snprintf(out.label, sizeof(out.label), "Für die Heizung nutzen");
+            break;
+        case Entry::Type: {
+            const char * model = core::sensorModelName(state_.model);
+            const bool   found = settings.sensor == SensorType::Auto && *model;
+            snprintf(out.label, sizeof(out.label), "Bauart");
+            snprintf(out.value, sizeof(out.value), "%s", found ? model : typeName(settings.sensor));
+            break;
+        }
+        case Entry::TemperatureOffset:
+            snprintf(out.label, sizeof(out.label), "Abgleich Temperatur");
+            formatNumber(settings.temperatureOffset, 0.1f, "K", out.value, sizeof(out.value));
+            break;
+        case Entry::HumidityOffset:
+            snprintf(out.label, sizeof(out.label), "Abgleich Feuchte");
+            formatNumber(settings.humidityOffset, 1, "%", out.value, sizeof(out.value));
+            break;
+        }
+    }
+
+    void tapped(size_t index) override {
+        switch (entries_[index]) {
+        case Entry::Temperature:
+        case Entry::Humidity:
+            return;
+        case Entry::Remote:
+            return withPin([] { push(makeRemotePage()); });
+        case Entry::Type:
+            return chooseType();
+        case Entry::TemperatureOffset:
+            return chooseOffset("Abgleich Temperatur", "K", core::SensorManager::kMaxTemperatureOffset, 0.1f, &app::Settings::temperatureOffset);
+        case Entry::HumidityOffset:
+            return chooseOffset("Abgleich Feuchte", "%", core::SensorManager::kMaxHumidityOffset, 1, &app::Settings::humidityOffset);
+        }
+    }
+
+  private:
+    static void read(app::SensorState & out) {
+        out = services().sensor->state(lv_tick_get());
+    }
+
+    static const char * typeName(SensorType type) {
+        const auto index = static_cast<uint8_t>(type);
+        return index < sizeof(kTypes) / sizeof(kTypes[0]) ? kTypes[index] : "";
+    }
+
+    static void chooseType() {
+        auto * page = new OptionsPage("Bauart", "", app::List::None, [](uint8_t option, const char *) {
+            app::Settings settings = services().settings.load();
+            settings.sensor        = kOrder[option];
+            saveSettings(settings);
+            pop();
+        });
+        for (const SensorType type : kOrder) {
+            page->add(typeName(type), type == services().settings.load().sensor);
+        }
+        push(page);
+    }
+
+    static void chooseOffset(const char * name, const char * unit, float limit, float step, float app::Settings::*field) {
+        app::Item item{};
+        snprintf(item.label, sizeof(item.label), "%s", name);
+        snprintf(item.unit, sizeof(item.unit), "%s", unit);
+        snprintf(item.value, sizeof(item.value), "%.1f", static_cast<double>(services().settings.load().*field));
+        item.type     = core::EntityType::Number;
+        item.hasRange = true;
+        item.min      = -limit;
+        item.max      = limit;
+        push(makeNumberPage(
+            item,
+            app::List::None,
+            [field](float value) {
+                app::Settings settings = services().settings.load();
+                settings.*field        = value;
+                saveSettings(settings);
+            },
+            step));
+    }
+
+    static constexpr SensorType kOrder[] = {SensorType::Auto,    SensorType::Sht3x, SensorType::Bme280, SensorType::Dht22,
+                                            SensorType::Ds18b20, SensorType::Dht11, SensorType::None};
+
+    app::SensorState state_;
+    Entry            entries_[6];
+    uint8_t          count_ = 0;
+};
+
+} // namespace
+
+Page * makeSensorPage() {
+    return new SensorPage;
+}
+
+} // namespace ui

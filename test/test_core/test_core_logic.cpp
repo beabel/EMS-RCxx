@@ -286,7 +286,7 @@ void test_catalog_handles_empty_and_broken_answers() {
     }
 }
 
-// Nachbildung einer echten Anlage: Kessel, RC300, echte RC200 in HK1 und HK3, HK2 führt der RC300 selbst, drei Mischer.
+// Beispielanlage: Kessel, RC300, RC200 in HK1 und HK3, HK2 führt der RC300 selbst, drei Mischer.
 // Die Texte der Auswahlwerte kommen in der Sprache des Gateways.
 void buildRc300Plant(MockEmsEspRestServer & gateway, bool remoteFirst) {
     gateway.devices = device("boiler", "0x08") + device("thermostat", "0x10") + device("thermostat", "0x38") + device("thermostat", "0x3A")
@@ -303,7 +303,7 @@ void buildRc300Plant(MockEmsEspRestServer & gateway, bool remoteFirst) {
         gateway.values[path + "/seltemp"]    = "21";
         gateway.values[path + "/control"]    = control;
         gateway.values[path + "/remotetemp"] = strcmp(hc, "hc2") ? "20.5" : "-1";
-        gateway.values[path + "/currtemp"]   = strcmp(hc, "hc2") ? "20.5" : "22.3"; // HK2 misst der RC300
+        gateway.values[path + "/currtemp"]   = strcmp(hc, "hc2") ? "20.5" : "21.4"; // HK2 misst der RC300
     }
     const auto remote = [](const char * hc) {
         return std::pair<std::string, std::string>("thermostat", std::string("{\"") + hc + R"(.currtemp":{"value":20.5,"type":"number","readable":true,"writeable":false}})");
@@ -565,9 +565,9 @@ void test_assignment_is_detected_from_values() {
         A            expected;
         const char * profile;
     } cases[] = {
-        {rc310, "RC310", "22.3", A::Master, "RC100"},
+        {rc310, "RC310", "21.4", A::Master, "RC100"},
         {rc310, "RC310", nullptr, A::Free, "RC100"}, // Regler am Kessel oder in einem anderen Kreis
-        {rc310, "0", "22.3", A::Master, "RC100"},    // Gateway liefert Zahlen statt Texte
+        {rc310, "0", "21.4", A::Master, "RC100"},    // Gateway liefert Zahlen statt Texte
         {rc310, "RC200", "21", A::RoomDevice, "RC100"}, // eingetragen, aber nicht erreichbar
         {rc310, "RC200", nullptr, A::RoomDevice, "RC100"},
         {rc35, "RC3x", "20.1", A::Master, "RC20"},

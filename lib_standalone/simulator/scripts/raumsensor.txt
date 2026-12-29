@@ -1,0 +1,41 @@
+# Anlage 2: UI800, Heizkreis 2 ist frei, Heizkreis 1 hat den Hauptregler
+shot home_waermepumpe
+tap Mehr
+at 270 222
+shot mehr2
+tap Raumsensor
+expect 21,4 °C
+expect SHT3x
+shot raumsensor
+tap Für die Heizung nutzen
+wait 3000
+shot fernbedienung
+tap CR10H
+shot fernbedienung_frage
+tap Starten
+wait 4000
+expect Beenden
+shot fernbedienung_aktiv
+tap Beenden
+wait 6000
+back
+at 270 222
+tap Abgleich Temperatur
+at 290 100
+tap Speichern
+wait 14000
+at 50 222
+expect 21,5 °C
+sensor ab
+wait 60000
+expect antwortet nicht mehr
+shot raumsensor_fehlt
+back
+back
+tap Urlaub
+wait 3000
+shot urlaub_ui800
+tap Urlaubstage
+shot urlaub_zeitraum
+tap Speichern
+wait 1500

@@ -2,7 +2,7 @@
 
 Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [EMS-ESP32](https://github.com/emsesp/EMS-ESP32)-Gateways.
 
-**Stand:** Grundgerüst. Die Firmware zeigt einen Startbildschirm, die Heizung lässt sich damit noch nicht bedienen.
+**Stand:** Erste Bedienoberfläche, noch nicht am echten Gerät erprobt. Der Schreibschutz `TEST_SAFE_MODE` ist an: Änderungen werden angezeigt, aber nicht an die Heizung gesendet.
 
 ## Boards
 
@@ -32,7 +32,7 @@ npm run dev                           # Weboberfläche im Browser, siehe docs/WE
 
 Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
 
-WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md).
+WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md), die Bedienung am Display [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md).
 
 ## Zugangsdaten
 
@@ -55,3 +55,5 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 | `scripts/` | baut die Weboberfläche vor der Firmware |
 | `lib_standalone/` | Simulator und Nachbildungen für den PC |
 | `test/` | Unit-Tests und Live-Test |
+
+Lizenzen der verwendeten Bibliotheken und Schriften: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

@@ -452,10 +452,10 @@ const char * const kTypesDe = R"("type":"enum","enum":["aus","Heizkörper","Konv
 
 void test_reads_curve_of_second_circuit_in_german() {
     Gateway g;
-    g.mock.values["thermostat/dampedoutdoortemp"] = "4.8";
+    g.mock.values["thermostat/dampedoutdoortemp"] = "7.2";
     TEST_ASSERT_TRUE(g.read(2, entity("designtemp", "45", R"("type":"number","min":0,"max":254)") + "," + entity("offsettemp", "-1") + ","
                                    + entity("controlmode", "\"Basispunkt Außentemp.\"", kModesDe) + "," + entity("heatingtype", "\"Fussboden\"", kTypesDe)
-                                   + "," + entity("seltemp", "22") + "," + entity("currtemp", "22.3") + "," + entity("targetflowtemp", "31")
+                                   + "," + entity("seltemp", "22") + "," + entity("currtemp", "21.4") + "," + entity("targetflowtemp", "31")
                                    + "," + entity("minflowtemp", "null"))
                      == ApiStatus::Ok);
     TEST_ASSERT_TRUE(g.reading.mode == CurveMode::Weather);
@@ -463,9 +463,9 @@ void test_reads_curve_of_second_circuit_in_german() {
     TEST_ASSERT_EQUAL_FLOAT(45, g.reading.design);
     TEST_ASSERT_EQUAL_FLOAT(254, g.reading.designMax);
     TEST_ASSERT_EQUAL_FLOAT(-1, g.reading.offset);
-    TEST_ASSERT_EQUAL_FLOAT(22.3f, g.reading.room);
+    TEST_ASSERT_EQUAL_FLOAT(21.4f, g.reading.room);
     TEST_ASSERT_EQUAL_FLOAT(31, g.reading.flowTarget);
-    TEST_ASSERT_EQUAL_FLOAT(4.8f, g.reading.outdoor);
+    TEST_ASSERT_EQUAL_FLOAT(7.2f, g.reading.outdoor);
     TEST_ASSERT_TRUE(std::isnan(g.reading.minFlow));
     TEST_ASSERT_TRUE(std::isnan(g.reading.roomControl));
 }

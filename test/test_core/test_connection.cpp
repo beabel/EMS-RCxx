@@ -172,8 +172,8 @@ struct Plant {
         gateway.deviceEntities = {
             {"thermostat", thermostat + "}"},
             {"boiler", "{" + entity("heatingactive", R"("type":"boolean","value":"an","writeable":false)") + ","
-                           + entity("outdoortemp", R"("type":"number","value":4.8,"writeable":false)") + ","
-                           + entity("dhw.curtemp", R"("type":"number","value":55.1,"writeable":false)") + ","
+                           + entity("outdoortemp", R"("type":"number","value":7.2,"writeable":false)") + ","
+                           + entity("dhw.curtemp", R"("type":"number","value":53.5,"writeable":false)") + ","
                            + entity("dhw.onetime", R"("type":"boolean","value":false,"writeable":true)") + "}"}};
         gateway.values.erase("thermostat/hc1/seltemp"); // sonst verdeckt der einzelne Wert Grenzen und Schreibrecht
         gateway.values["thermostat/hc2/control"]    = "RC310";
@@ -209,8 +209,8 @@ void test_gateway_home_values() {
     TEST_ASSERT_EQUAL_FLOAT(5, home.roomTargetMin);
     TEST_ASSERT_EQUAL_FLOAT(30, home.roomTargetMax);
     TEST_ASSERT_TRUE(home.roomTargetWritable);
-    TEST_ASSERT_EQUAL_FLOAT(4.8f, home.outdoor);
-    TEST_ASSERT_EQUAL_FLOAT(55.1f, home.hotWater);
+    TEST_ASSERT_EQUAL_FLOAT(7.2f, home.outdoor);
+    TEST_ASSERT_EQUAL_FLOAT(53.5f, home.hotWater);
     TEST_ASSERT_TRUE(std::isnan(home.humidity));
     TEST_ASSERT_EQUAL_STRING("auto", home.mode);
     TEST_ASSERT_EQUAL_STRING("A11(3073)", home.fault);

@@ -1,0 +1,25 @@
+pin 1234
+tap Mehr
+tap Menü-Tiefe
+shot menuetiefe
+tap Fachmann
+expect Fachmann-PIN
+shot pin
+keys 9999
+expect Falsche PIN
+keys 1234
+expect Mehr
+back
+tap Heizung
+wait 3000
+shot gruppen_fachmann
+back
+# Nach fünf Minuten ohne Bedienung gilt wieder Erweitert
+wait 310000
+tap Mehr
+tap Menü-Tiefe
+absent geöffnet
+back
+at 270 222
+tap Raumsensor
+tap Für die Heizung nutzen

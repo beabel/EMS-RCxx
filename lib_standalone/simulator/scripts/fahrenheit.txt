@@ -1,0 +1,6 @@
+expect 71°
+at 290 80
+expect 72°
+wait 2500
+written thermostat/hc1/seltemp=72
+shot home_fahrenheit

@@ -1,0 +1,34 @@
+/**
+ * @file app.h
+ * Einstieg in die Bedienoberfläche. Nur aus setup() und loop() aufrufen, LVGL muss gestartet sein.
+ */
+#pragma once
+
+#include <cstdint>
+
+#include "app/curve_service.h"
+#include "app/heating_service.h"
+#include "app/network.h"
+#include "app/remote_service.h"
+#include "app/room_sensor_service.h"
+#include "app/settings.h"
+
+namespace ui {
+
+struct Services {
+    app::HeatingService & heating;
+    app::SettingsStore &  settings;
+    app::NetworkService & network;
+    app::RemoteService *  remote = nullptr; ///< nullptr: kein Fernthermostat in diesem Build
+    app::CurveService *   curve  = nullptr; ///< nullptr: keine lernende Heizkurve
+    app::RoomSensorService * sensor = nullptr; ///< nullptr: kein eigener Raumsensor
+    void (*brightness)(uint8_t percent) = nullptr; ///< 0 = aus
+};
+
+/// Die Dienste müssen so lange leben wie die Oberfläche.
+void begin(const Services & services);
+
+/// In jedem Durchlauf von loop() vor lv_timer_handler() aufrufen. Wartet nie.
+void update();
+
+} // namespace ui

@@ -13,7 +13,7 @@
 #include "hal/room_sensor.h"
 #include "hal/settings_store.h"
 #include "hal/wifi.h"
-#include "ui/start_screen.h"
+#include "ui/app.h"
 #include "web/web_server.h"
 
 namespace {
@@ -52,13 +52,13 @@ void setup() {
         delay(5000);
         ESP.restart();
     }
-    ui::showStartScreen(hal::BOARD);
 
     // Der Sensor braucht die geladenen Einstellungen, das Fernthermostat den Sensor.
     roomSensor = &hal::roomSensorBegin(settings);
     static app::RemoteJob remote(roomSensor->manager(), settings, remoteStore);
     heating.addJob(remote);
     heating.addJob(heatCurve);
+    ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness});
 
     if (!web::begin(settings, heating, wifi, heatCurve, roomReading)) {
         Serial.println("Weboberfläche startet nicht");
@@ -70,6 +70,7 @@ void setup() {
 
 void loop() {
     web::loop();
+    ui::update();
     const uint32_t wait = lv_timer_handler();
     delay(wait < 5 ? wait + 1 : 5);
 }

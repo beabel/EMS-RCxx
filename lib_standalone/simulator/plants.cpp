@@ -1,0 +1,320 @@
+#include "plants.h"
+
+#include <cstring>
+
+namespace simulator {
+namespace {
+
+constexpr const char * kDays[] = {"mo", "tu", "we", "th", "fr", "sa", "su"};
+
+JsonDocument entity(const std::string & label, const char * type, const char * value, bool writable, const char * unit = "") {
+    JsonDocument json;
+    json["fullname"] = label;
+    json["type"]     = type;
+    if (value && *value) {
+        if (!strcmp(type, "number")) {
+            json["value"] = serialized(std::string(value));
+        } else if (!strcmp(type, "boolean")) {
+            json["value"] = !strcmp(value, "true");
+        } else {
+            json["value"] = value;
+        }
+    }
+    if (*unit) {
+        json["uom"] = unit;
+    }
+    json["readable"]  = true;
+    json["writeable"] = writable;
+    return json;
+}
+
+JsonDocument number(const std::string & label, const char * value, const char * unit, float min, float max) {
+    JsonDocument json = entity(label, "number", value, true, unit);
+    json["min"]       = min;
+    json["max"]       = max;
+    return json;
+}
+
+JsonDocument choice(const std::string & label, const char * value, std::initializer_list<const char *> options) {
+    JsonDocument json = entity(label, "enum", value, true);
+    for (const char * option : options) {
+        json["enum"].add(option);
+    }
+    return json;
+}
+
+JsonDocument toggle(const std::string & label, const char * value) {
+    return entity(label, "boolean", value, true);
+}
+
+JsonDocument reading(const std::string & label, const char * value, const char * unit = "") {
+    return entity(label, "number", value, false, unit);
+}
+
+void boiler(Plant & p, bool hotWater) {
+    p.add("boiler", "outdoortemp", reading("Außentemperatur", "7.2", "°C"));
+    p.add("boiler", "curflowtemp", reading("Aktuelle Vorlauftemperatur", "38.4", "°C"));
+    p.add("boiler", "rettemp", reading("Rücklauftemperatur", "31.2", "°C"));
+    p.add("boiler", "syspress", reading("Systemdruck", "1.5", "bar"));
+    p.add("boiler", "curburnpow", reading("Aktuelle Brennerleistung", "24", "%"));
+    p.add("boiler", "burnstarts", reading("Brennerstarts", "10250"));
+    p.add("boiler", "heatingactive", entity("Heizen aktiv", "boolean", "true", false));
+    p.add("boiler", "servicecodenumber", reading("Statusmeldungsnummer", "204"));
+    p.add("boiler", "burnmaxpower", number("Maximale Brennerleistung", "60", "%", 23, 100));
+    if (!hotWater) {
+        return;
+    }
+    p.add("boiler", "dhw.seltemp", number("WWK gewählte Temperatur", "55", "°C", 0, 254));
+    p.add("boiler", "dhw.onetime", toggle("WWK Einmalladung", "false"));
+    p.add("boiler", "dhw.seltemplow", number("WWK ausgewählte untere Temperatur", "45", "°C", 0, 254));
+    p.add("boiler", "dhw.seltempsingle", number("WWK Einmalladungstemperatur", "60", "°C", 0, 254));
+    p.add("boiler", "dhw.comfort1", choice("WWK Komfort-Modus", "gehobener Komfort", {"gehobener Komfort", "Eco"}));
+    p.add("boiler", "dhw.maxtemp", number("WWK maximale Temperatur", "65", "°C", 0, 80));
+    p.add("boiler", "dhw.circmode", choice("WWK Zirkulationspumpenmodus", "3x3min", {"aus", "1x3min", "2x3min", "3x3min", "4x3min", "5x3min", "6x3min", "kontinuierlich"}));
+    p.add("boiler", "dhw.circ", toggle("WWK Zirkulation aktiv", "false"));
+    p.add("boiler", "dhw.disinfectiontemp", number("WWK Desinfektionstemperatur", "70", "°C", 60, 80));
+    p.add("boiler", "dhw.curtemp", reading("WWK aktuelle interne Temperatur", "52.3", "°C"));
+    p.add("boiler", "dhw.charging", entity("WWK Laden", "boolean", "false", false));
+}
+
+void rc310(Plant & p, int circuits, bool english) {
+    p.add("thermostat", "errorcode", entity("Fehlercode", "string", "", false));
+    p.add("thermostat", "dampedoutdoortemp", reading("Gedämpfte Außentemperatur", english ? "41" : "5.1", english ? "°F" : "°C"));
+    p.add("thermostat", "minexttemp", number("Min. Außentemperatur", english ? "7" : "-14", english ? "°F" : "°C", -126, 126));
+    p.add("thermostat", "absent", toggle(english ? "absent" : "Abwesend", ""));
+    for (int i = 1; i <= circuits; i++) {
+        const std::string  hc   = "hc" + std::to_string(i) + ".";
+        const std::string  tag  = (english ? "hc" : "HK") + std::to_string(i) + " ";
+        const char *       unit = english ? "°F" : "°C";
+        const bool         mine = i == 2;
+        const auto         temp = [&](const char * celsius, const char * fahrenheit) { return english ? fahrenheit : celsius; };
+        p.add("thermostat", hc + "seltemp", number(tag + (english ? "selected room temperature" : "gewählte Raumtemperatur"), temp("21.5", "71"), unit, english ? 32 : 0, english ? 86 : 30));
+        p.add("thermostat", hc + "mode", english ? choice(tag + "operating mode", "auto", {"manual", "auto"}) : choice(tag + "Betriebsart", "auto", {"Manuell", "auto"}));
+        p.add("thermostat", hc + "comforttemp", number(tag + (english ? "comfort temperature" : "Komforttemperatur"), temp("21.5", "71"), unit, 0, 127));
+        p.add("thermostat", hc + "ecotemp", number(tag + (english ? "eco temperature" : "eco Temperatur"), temp("18", "64"), unit, 0, 127));
+        p.add("thermostat", hc + "manualtemp", number(tag + (english ? "manual temperature" : "manuelle Temperatur"), temp("21", "70"), unit, 0, 127));
+        p.add("thermostat", hc + "tempautotemp", number(tag + (english ? "temporary set temperature automode" : "temporäre Solltemperatur Automatikmodus"), english ? "30" : "-1", unit, english ? 30 : -1, english ? 86 : 30));
+        p.add("thermostat", hc + "summertemp", number(tag + "Sommertemperatur", temp("17", "63"), unit, 10, english ? 86 : 30));
+        p.add("thermostat", hc + "summersetmode", choice(tag + "Einstellung Sommerbetrieb", "auto", {"Sommer", "auto", "Winter"}));
+        p.add("thermostat", hc + "designtemp", number(tag + "Auslegungstemperatur", temp("55", "131"), unit, 0, 254));
+        p.add("thermostat", hc + "offsettemp", number(tag + "Temperaturanhebung", "0", unit, -126, 126));
+        p.add("thermostat", hc + "maxflowtemp", number(tag + "max. Vorlauftemperatur", temp("60", "140"), unit, 0, 254));
+        p.add("thermostat", hc + "heatingtype", choice(tag + "Heizungstyp", "Heizkörper", {"aus", "Heizkörper", "Konvektor", "Fussboden"}));
+        p.add("thermostat", hc + "controlmode", choice(tag + "Steuermodus", "Raum", {"Wetter kompensiert", "Basispunkt Außentemp.", "n/a", "Raum", "Leistung", "konstant"}));
+        p.add("thermostat", hc + "program", choice(tag + "Programm", "prog 1", {"prog 1", "prog 2"}));
+        p.add("thermostat", hc + "switchonoptimization", toggle(tag + "Einschaltoptimierung", "true"));
+        p.add("thermostat", hc + "switchtime", entity(tag + (english ? "program switchtime" : "Programmschaltzeit"), "string", "tu 05:30 comfort, 08:00 eco, 15:30 comfort, 22:00 eco", true));
+        p.add("thermostat", hc + "control", choice(tag + "Fernsteuerung", mine ? "RC310" : "RC200", {"RC310", "RC200", "RC100", "RC100H", "TC100"}));
+        p.add("thermostat", hc + "remotetemp", number(tag + "Raumtemperatur Remote", mine ? "-1" : "21.2", unit, -1, 101));
+        p.add("thermostat", hc + "hpcooling", toggle(tag + "WP Kühlen", ""));
+        p.add("thermostat", hc + "currtemp", reading(tag + "aktuelle Raumtemperatur", temp("21.3", "71"), unit));
+        p.add("thermostat", hc + "targetflowtemp", reading(tag + "berechnete Vorlauftemperatur", temp("41", "106"), unit));
+        p.add("thermostat", hc + "vacationmode", entity(tag + "Urlaubsmodus", "boolean", "false", false));
+        p.add("thermostat", hc + "modetype", entity(tag + "Modustyp", "enum", "Komfort", false));
+    }
+    p.add("thermostat", "dhw.mode", choice("WWK Betriebsart", "Eigenprog.", {"aus", "normal", "Komfort", "auto", "Eigenprog.", "Eco+"}));
+    p.add("thermostat", "dhw.charge", toggle("WWK Laden", "false"));
+    p.add("thermostat", "dhw.chargeduration", number("WWK Ladedauer", "15", "min", 15, 2880));
+    p.add("thermostat", "dhw.switchtime", entity("WWK Programmschaltzeit", "string", "tu 05:00 comfort, 08:00 off, 16:00 comfort, 21:00 off", true));
+    p.add("thermostat", "dhw.circswitchtime", entity("WWK Zirculationsprogramm Schaltzeit", "string", "tu 05:30 on, 22:30 off", true));
+    p.add("thermostat", "dhw.disinfectday", choice("WWK Desinfektionstag", "Di", {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So", "Alle"}));
+    p.add("thermostat", "dhw.disinfecttime", number("WWK Desinfektionszeit", "90", "min", 0, 1431));
+}
+
+void rc35(Plant & p) {
+    p.add("thermostat", "errorcode", entity("Fehlercode", "string", "", false));
+    const std::string hc  = "hc1.";
+    const std::string tag = "HK1 ";
+    p.add("thermostat", hc + "seltemp", number(tag + "gewählte Raumtemperatur", "20.5", "°C", 5, 30));
+    p.add("thermostat", hc + "currtemp", reading(tag + "aktuelle Raumtemperatur", "", "°C"));
+    p.add("thermostat", hc + "mode", choice(tag + "Betriebsart", "Tag", {"Nacht", "Tag", "auto"}));
+    p.add("thermostat", hc + "daytemp", number(tag + "Tagestemperatur", "20.5", "°C", 5, 30));
+    p.add("thermostat", hc + "nighttemp", number(tag + "Nachttemperatur", "16.5", "°C", 5, 30));
+    p.add("thermostat", hc + "holidaytemp", number(tag + "Urlaubstemperatur", "15", "°C", 5, 30));
+    p.add("thermostat", hc + "designtemp", number(tag + "Auslegungstemperatur", "62", "°C", 30, 90));
+    p.add("thermostat", hc + "offsettemp", number(tag + "Temperaturanhebung", "0", "°C", -5, 5));
+    p.add("thermostat", hc + "controlmode", choice(tag + "Steuermodus", "Außen", {"Außen", "Raum"}));
+    p.add("thermostat", hc + "holidays", entity(tag + "Feiertage", "string", "24.12.2026-01.01.2027", true));
+    p.add("thermostat", hc + "vacations", entity(tag + "Urlaubstage", "string", "00.00.2000-00.00.2000", true));
+    p.add("thermostat", hc + "pause", number(tag + "Pausenzeit", "0", "h", 0, 99));
+    p.add("thermostat", hc + "party", number(tag + "Partyzeit", "0", "h", 0, 99));
+    p.add("thermostat", hc + "tempautotemp", number(tag + "temporäre Solltemperatur Automatikmodus", "0", "°C", 0, 30));
+    p.add("thermostat", hc + "program", choice(tag + "Programm", "Eigen 1", {"Eigen 1", "Familie", "morgens", "abends", "vormittags", "nachmittags", "mittags", "Singles", "Senioren", "neu", "Eigen 2"}));
+    p.add("thermostat", hc + "switchtime1", entity(tag + "Programmschaltzeit Eigen 1", "string", "00 mo 05:30 on", true));
+    p.add("thermostat", hc + "control", choice(tag + "Fernsteuerung", "aus", {"aus", "FB10", "RC20", "RC20", "RC3x"}));
+}
+
+void ui800(Plant & p) {
+    p.add("thermostat", "errorcode", entity("Fehlercode", "string", "", false));
+    p.add("thermostat", "vacations", entity("Urlaubstage", "string", "10.07.2027-24.07.2027", true));
+    for (int i = 1; i <= 2; i++) {
+        const std::string hc  = "hc" + std::to_string(i) + ".";
+        const std::string tag = "HK" + std::to_string(i) + " ";
+        p.add("thermostat", hc + "seltemp", number(tag + "gewählte Raumtemperatur", "21", "°C", 0, 30));
+        p.add("thermostat", hc + "currtemp", reading(tag + "aktuelle Raumtemperatur", i == 1 ? "21.3" : "", "°C"));
+        p.add("thermostat", hc + "airhumidity", reading(tag + "relative Luftfeuchte", "46", "%"));
+        p.add("thermostat", hc + "mode", choice(tag + "Betriebsart", "auto", {"aus", "Manuell", "auto"}));
+        p.add("thermostat", hc + "cooltemp", number(tag + "Kühltemperatur", "25", "°C", -1, 30));
+        p.add("thermostat", hc + "hpoperatingmode", choice(tag + "WP Betriebsmodus", "auto", {"aus", "auto", "Heizen", "Kühlen"}));
+        p.add("thermostat", hc + "dewoffset", number(tag + "Taupunktdifferenz", "5", "K", 2, 10));
+        p.add("thermostat", hc + "designtemp", number(tag + "Auslegungstemperatur", "35", "°C", 0, 254));
+        p.add("thermostat", hc + "offsettemp", number(tag + "Temperaturanhebung", "0", "°C", -126, 126));
+        p.add("thermostat", hc + "controlmode", choice(tag + "Steuermodus", "Wetter kompensiert", {"Wetter kompensiert", "Basispunkt Außentemp.", "n/a", "Raum", "Leistung", "konstant"}));
+        p.add("thermostat", hc + "boost", toggle(tag + "Boost", "false"));
+        p.add("thermostat", hc + "boosttime", number(tag + "Boost-Dauer", "4", "h", 0, 254));
+        p.add("thermostat", hc + "control", choice(tag + "Fernsteuerung", "aus", {"aus", "CR10", "CR10H", "CR20RF", "RT800"}));
+        p.add("thermostat", hc + "remotetemp", number(tag + "Raumtemperatur Remote", "-1", "°C", -1, 101));
+    }
+}
+
+void junkers(Plant & p) {
+    p.add("thermostat", "errorcode", entity("Fehlercode", "string", "A21 Raumtemperaturfühler defekt", false));
+    p.add("thermostat", "hc1.seltemp", number("HK1 gewählte Raumtemperatur", "20", "°C", 5, 30));
+    p.add("thermostat", "hc1.currtemp", reading("HK1 aktuelle Raumtemperatur", "19.4", "°C"));
+    p.add("thermostat", "hc1.mode", choice("HK1 Betriebsart", "Heizen", {"Frostschutz", "eco", "Heizen", "auto"}));
+    p.add("thermostat", "hc1.holidaymode", choice("HK1 Urlaubsbetrieb", "auto", {"Frostschutz", "eco", "Heizen", "auto"}));
+    p.add("thermostat", "hc1.heattemp", number("HK1 Heiztemperatur", "20", "°C", 5, 30));
+    p.add("thermostat", "hc1.ecotemp", number("HK1 eco Temperatur", "17", "°C", 5, 30));
+}
+
+} // namespace
+
+void Plant::add(const char * type, const std::string & name, JsonDocument json) {
+    for (auto & device : deviceEntities) {
+        if (device.first == type) {
+            JsonDocument all;
+            deserializeJson(all, device.second);
+            all[name] = json;
+            device.second.clear();
+            serializeJson(all, device.second);
+            return;
+        }
+    }
+    JsonDocument all;
+    std::string  text;
+    all[name] = json;
+    serializeJson(all, text);
+    deviceEntities.emplace_back(type, text);
+}
+
+void Plant::set(const char * type, const std::string & name, const char * value) {
+    for (auto & device : deviceEntities) {
+        JsonDocument all;
+        deserializeJson(all, device.second);
+        if (device.first != type || all[name].isNull()) {
+            continue;
+        }
+        const char * kind = all[name]["type"] | "";
+        if (!strcmp(kind, "number")) {
+            all[name]["value"] = serialized(std::string(value));
+        } else if (!strcmp(kind, "boolean")) {
+            all[name]["value"] = !strcmp(value, "1") || !strcmp(value, "true");
+        } else {
+            all[name]["value"] = std::string(value);
+        }
+        device.second.clear();
+        serializeJson(all, device.second);
+    }
+}
+
+// Wie set_rc300_switchtime und set_switchtime: Tag oder Nummer allein zeigt nur an, sonst wird ein Platz geschrieben.
+bool Plant::changeSchedule(const std::string & key, const std::string & command, std::string & shown) {
+    std::map<int, std::string> & week = weeks_[key];
+    if (command.size() >= 2 && isdigit(command[0])) {
+        const int no = std::stoi(command.substr(0, 2));
+        if (command.size() > 3) {
+            week[no] = command.substr(3);
+        } else if (!week.count(no)) {
+            week[no] = no == 0 ? "mo 05:30 on" : no == 1 ? "mo 22:00 off" : "not_set";
+        }
+        shown = command.substr(0, 2) + " " + week[no];
+        return no < 42;
+    }
+    for (int day = 0; day < 7; day++) {
+        if (command.compare(0, 2, kDays[day]) != 0) {
+            continue;
+        }
+        if (week.empty()) {
+            for (int d = 0; d < 7; d++) {
+                week[d * 6]     = d < 5 ? "05:30 comfort" : "07:00 comfort";
+                week[d * 6 + 1] = "22:00 eco";
+            }
+        }
+        if (command.size() > 5) {
+            week[day * 6 + command[3] - '0'] = command.substr(5);
+        }
+        shown = kDays[day];
+        for (int slot = 0, n = 0; slot < 6; slot++) {
+            const std::string & point = week[day * 6 + slot];
+            if (!point.empty() && point != "not_set") {
+                shown += (n++ ? ", " : " ") + point;
+            }
+        }
+        shown += shown.size() == 2 ? " not_set" : "";
+        return true;
+    }
+    return false;
+}
+
+int Plant::change(const std::string & type, const std::string & name, const char * value) {
+    std::string text = value;
+    if (name.find("switchtime") != std::string::npos && !changeSchedule(name, value, text)) {
+        return 400;
+    }
+    set(type.c_str(), name, text.c_str());
+    return 200;
+}
+
+int Plant::open(const core::HttpRequest & request) {
+    if (request.method == core::HttpMethod::Post && offline == 0 && !strncmp(request.path, "/api/", 5) && strncmp(request.path, "/api/custom/", 12)) {
+        std::string  path = request.path + 5;
+        const size_t cut  = path.find('/');
+        std::string  name = path.substr(cut + 1);
+        for (char & c : name) {
+            c = c == '/' ? '.' : c;
+        }
+        JsonDocument body;
+        deserializeJson(body, request.body);
+        busWrites.push_back(path + "=" + body["value"].as<std::string>());
+        return change(path.substr(0, cut), name, body["value"].as<std::string>().c_str());
+    }
+    return MockEmsEspRestServer::open(request);
+}
+
+void loadPlant(Plant & plant, int number) {
+    plant.values.clear();
+    switch (number) {
+    case 1:
+        plant.title   = "RC35";
+        plant.devices = R"({"type":"boiler","name":"GB142","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC35","deviceID":"0x10","productID":86})";
+        boiler(plant, true);
+        rc35(plant);
+        break;
+    case 2:
+        plant.title   = "UI800 mit Wärmepumpe";
+        plant.devices = R"({"type":"boiler","name":"CS6800i","deviceID":"0x08","productID":172},{"type":"thermostat","name":"UI800","deviceID":"0x10","productID":253})";
+        boiler(plant, true);
+        ui800(plant);
+        break;
+    case 3:
+        plant.title   = "FW120 ohne Warmwasser";
+        plant.devices = R"({"type":"boiler","name":"Condens","deviceID":"0x08","productID":95},{"type":"thermostat","name":"FW120","deviceID":"0x10","productID":192})";
+        boiler(plant, false);
+        junkers(plant);
+        break;
+    case 4:
+        plant.title    = "RC310, °F, englisch";
+        plant.settings = R"("readonlyMode":false,"fahrenheit":true)";
+        plant.devices  = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158})";
+        rc310(plant, 1, true);
+        break;
+    default:
+        plant.title   = "RC310 mit drei Heizkreisen";
+        plant.devices = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158},)"
+                        R"({"type":"thermostat","name":"RC200","deviceID":"0x38","productID":157},{"type":"thermostat","name":"RC200","deviceID":"0x3A","productID":157})";
+        boiler(plant, true);
+        rc310(plant, 3, false);
+    }
+}
+
+} // namespace simulator

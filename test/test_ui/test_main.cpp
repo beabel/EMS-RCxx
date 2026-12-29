@@ -1,0 +1,282 @@
+#include <unity.h>
+
+#include <cstdio>
+#include <cstring>
+
+#include "ui/logic/entity_rules.h"
+#include "ui/logic/pin_guard.h"
+#include "ui/logic/schedule.h"
+
+using namespace ui;
+
+void setUp() {
+}
+void tearDown() {
+}
+
+namespace {
+
+app::Item make(const char * name, const char * value, core::EntityType type = core::EntityType::Number, const char * unit = "", bool writable = true) {
+    app::Item item{};
+    snprintf(item.name, sizeof(item.name), "%s", name);
+    snprintf(item.value, sizeof(item.value), "%s", value);
+    snprintf(item.unit, sizeof(item.unit), "%s", unit);
+    item.type     = type;
+    item.writable = writable;
+    return item;
+}
+
+app::Item withRange(app::Item item, float min, float max) {
+    item.hasRange = true;
+    item.min      = min;
+    item.max      = max;
+    return item;
+}
+
+void expectValue(const char * expected, const app::Item & item) {
+    char text[80];
+    formatValue(item, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING(expected, text);
+}
+
+void expectLabel(const char * expected, const char * name, const char * label) {
+    app::Item item = make(name, "1");
+    snprintf(item.label, sizeof(item.label), "%s", label);
+    char text[80];
+    formatLabel(item, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING(expected, text);
+}
+
+// --- Einordnung ---
+
+void test_unknown_entities_stay_reachable() {
+    const app::Item item = make("hc1.ganzneu", "3");
+    TEST_ASSERT_TRUE(classify(item).group == Group::Other);
+    TEST_ASSERT_FALSE(isVisible(item, Advanced));
+    TEST_ASSERT_TRUE(isVisible(item, Expert));
+    TEST_ASSERT_TRUE(editorFor(item) == Editor::Number);
+}
+
+void test_read_only_entities_are_never_editable() {
+    const app::Item item = make("hc1.seltemp", "21", core::EntityType::Number, "°C", false);
+    TEST_ASSERT_TRUE(classify(item).group == Group::Values);
+    TEST_ASSERT_TRUE(editorFor(item) == Editor::None);
+}
+
+void test_remote_values_belong_to_the_remote_page() {
+    for (const char * name : {"hc1.control", "hc1.remotetemp", "hc1.remotehum"}) {
+        TEST_ASSERT_TRUE(editorFor(make(name, "1")) == Editor::None);
+    }
+}
+
+void test_holiday_settings_are_visible_for_everyone() {
+    TEST_ASSERT_TRUE(isVisible(make("absent", "", core::EntityType::Boolean), Standard));
+    TEST_ASSERT_TRUE(isVisible(make("hc1.vacations3", "", core::EntityType::Text), Standard));
+    TEST_ASSERT_TRUE(editorFor(make("hc1.holidays", "", core::EntityType::Text)) == Editor::DateRange);
+    TEST_ASSERT_FALSE(isVisible(make("hc1.tempautotemp", ""), Standard)); // ohne Wert meist ohne Funktion
+}
+
+void test_ranges_are_narrowed_to_sensible_values() {
+    const Range room = rangeFor(withRange(make("hc1.seltemp", "21", core::EntityType::Number, "°C"), 0, 127));
+    TEST_ASSERT_EQUAL_FLOAT(5, room.low);
+    TEST_ASSERT_EQUAL_FLOAT(30, room.high);
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, room.step);
+    const Range fahrenheit = rangeFor(withRange(make("hc1.seltemp", "70", core::EntityType::Number, "°F"), 32, 260));
+    TEST_ASSERT_EQUAL_FLOAT(41, fahrenheit.low);
+    TEST_ASSERT_EQUAL_FLOAT(86, fahrenheit.high);
+    const Range water = rangeFor(withRange(make("dhw.seltemp", "55", core::EntityType::Number, "°C"), 0, 254));
+    TEST_ASSERT_EQUAL_FLOAT(20, water.low);
+    TEST_ASSERT_EQUAL_FLOAT(80, water.high);
+    // Alles andere bleibt, wie das Gateway es meldet
+    const Range design = rangeFor(withRange(make("hc1.designtemp", "55", core::EntityType::Number, "°C"), 0, 254));
+    TEST_ASSERT_EQUAL_FLOAT(254, design.high);
+}
+
+void test_contradicting_range_falls_back_to_gateway() {
+    const Range range = rangeFor(withRange(make("hc1.seltemp", "2", core::EntityType::Number, "°C"), 0, 3));
+    TEST_ASSERT_EQUAL_FLOAT(0, range.low);
+    TEST_ASSERT_EQUAL_FLOAT(3, range.high);
+}
+
+void test_off_value_differs_between_controllers() {
+    float off;
+    TEST_ASSERT_TRUE(offValue(withRange(make("hc1.tempautotemp", "-1"), -1, 30), off));
+    TEST_ASSERT_EQUAL_FLOAT(-1, off);
+    TEST_ASSERT_TRUE(offValue(withRange(make("hc1.tempautotemp", "0"), 0, 26), off));
+    TEST_ASSERT_EQUAL_FLOAT(0, off);
+    TEST_ASSERT_FALSE(offValue(withRange(make("hc1.seltemp", "21"), 0, 30), off));
+}
+
+// --- Texte ---
+
+void test_values_are_readable() {
+    expectValue("21,5 °C", make("hc1.seltemp", "21.5", core::EntityType::Number, "°C"));
+    expectValue("55 °C", make("dhw.seltemp", "55.0", core::EntityType::Number, "°C"));
+    expectValue("Aus", withRange(make("hc1.tempautotemp", "-1", core::EntityType::Number, "°C"), -1, 30));
+    expectValue("02:00 Uhr", make("dhw.disinfecttime", "120", core::EntityType::Number, "min"));
+    expectValue("An", make("dhw.onetime", "an", core::EntityType::Boolean));
+    expectValue("Auto", make("hc1.mode", "auto", core::EntityType::Enum));
+    expectValue("unbekannt", make("absent", "", core::EntityType::Boolean));
+    expectValue("24.12. bis 01.01.27", make("hc1.holidays", "24.12.2026-01.01.2027", core::EntityType::Text));
+    expectValue("keine", make("hc1.holidays", "00.00.2000-00.00.2000", core::EntityType::Text));
+}
+
+void test_switches_are_read_in_any_format() {
+    for (const char * word : {"1", "true", "on", "AN", "aan", "zap"}) {
+        TEST_ASSERT_TRUE_MESSAGE(isOn(word), word);
+    }
+    for (const char * word : {"0", "false", "off", "aus", ""}) {
+        TEST_ASSERT_FALSE_MESSAGE(isOn(word), word);
+    }
+}
+
+void test_labels_lose_the_circuit_prefix() {
+    expectLabel("Betriebsart", "hc2.mode", "HK2 Betriebsart");
+    expectLabel("Übernahme", "hc2.x", "HK2 übernahme");
+    expectLabel("Abwesend", "absent", "Abwesend");
+}
+
+// --- Zeitprogramme ---
+
+void test_day_schedule_is_read() {
+    Schedule plan;
+    TEST_ASSERT_TRUE(parseSchedule("tu 05:30 comfort, 08:00 eco, 15:30 comfort, 22:00 eco", plan));
+    TEST_ASSERT_TRUE(plan.format == Schedule::Format::Day);
+    TEST_ASSERT_EQUAL(1, plan.day);
+    TEST_ASSERT_EQUAL(4, plan.count);
+    TEST_ASSERT_EQUAL(330, plan.points[0].minutes);
+    TEST_ASSERT_EQUAL_STRING("eco", plan.points[3].mode);
+}
+
+void test_short_and_absolute_forms_are_read() {
+    Schedule plan;
+    TEST_ASSERT_TRUE(parseSchedule("mo 05:00c 07:15e 11:00c 13:00e 17:00c 22:00o", plan));
+    TEST_ASSERT_EQUAL(6, plan.count);
+    TEST_ASSERT_EQUAL_STRING("comfort", plan.points[0].mode);
+    TEST_ASSERT_EQUAL_STRING("off", plan.points[5].mode);
+    TEST_ASSERT_TRUE(parseSchedule("mo 05:00=21.5 22:00=17.0", plan));
+    TEST_ASSERT_EQUAL_STRING("21.5", plan.points[0].mode);
+}
+
+void test_single_point_schedule_is_read() {
+    Schedule plan;
+    TEST_ASSERT_TRUE(parseSchedule("05 tu 07:10 on", plan));
+    TEST_ASSERT_TRUE(plan.format == Schedule::Format::Point);
+    TEST_ASSERT_EQUAL(5, plan.number);
+    TEST_ASSERT_EQUAL(430, plan.points[0].minutes);
+    TEST_ASSERT_TRUE(parseSchedule("05 not_set", plan));
+    TEST_ASSERT_EQUAL(0, plan.count);
+}
+
+void test_broken_schedules_are_rejected() {
+    Schedule plan;
+    for (const char * text : {"", "xx 05:00 eco", "mo 5:00 eco", "mo 05:00", "99 mo 05:00 on", "mo 1:c", "mo 05:00c 06:00c 07:00c 08:00c 09:00c 10:00c 11:00c"}) {
+        TEST_ASSERT_FALSE_MESSAGE(parseSchedule(text, plan), text);
+    }
+}
+
+void test_slots_are_written_one_by_one_and_empty_ones_cleared() {
+    Schedule plan;
+    char     text[32];
+    TEST_ASSERT_TRUE(parseSchedule("we 06:00 comfort", plan));
+    TEST_ASSERT_TRUE(formatPoint(plan, 0, text, sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("we 0 06:00 comfort", text);
+    TEST_ASSERT_TRUE(formatPoint(plan, 5, text, sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("we 5 not_set", text);
+    formatSelect(plan, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("we", text);
+    TEST_ASSERT_TRUE(parseSchedule("07 sa 23:50 off", plan));
+    TEST_ASSERT_TRUE(formatPoint(plan, 0, text, sizeof(text)));
+    TEST_ASSERT_EQUAL_STRING("07 sa 23:50 off", text);
+}
+
+void test_points_are_sorted_and_duplicates_found() {
+    Schedule plan;
+    TEST_ASSERT_TRUE(parseSchedule("mo 22:00 eco, 06:00 comfort", plan));
+    TEST_ASSERT_FALSE(hasDuplicateTimes(plan));
+    sortPoints(plan);
+    TEST_ASSERT_EQUAL(360, plan.points[0].minutes);
+    plan.points[1].minutes = 360;
+    TEST_ASSERT_TRUE(hasDuplicateTimes(plan));
+}
+
+void test_dates_cross_month_and_year() {
+    Date date = addDays({29, 12, 2026}, 7);
+    TEST_ASSERT_EQUAL(5, date.day);
+    TEST_ASSERT_EQUAL(1, date.month);
+    TEST_ASSERT_EQUAL(2027, date.year);
+    date = addDays({1, 3, 2028}, -1);
+    TEST_ASSERT_EQUAL(29, date.day);
+    date = dateFromTime(1798502400); // 29.12.2026
+    TEST_ASSERT_EQUAL(29, date.day);
+    TEST_ASSERT_EQUAL(2026, date.year);
+}
+
+void test_date_range_round_trip() {
+    Date from;
+    Date to;
+    char text[24];
+    TEST_ASSERT_TRUE(parseDateRange("24.12.2026-02.01.2027", from, to));
+    formatDateRange(from, to, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("24.12.2026-02.01.2027", text);
+    TEST_ASSERT_FALSE(parseDateRange("31.02.2027-01.03.2027", from, to));
+    TEST_ASSERT_FALSE(parseDateRange("", from, to));
+}
+
+// --- Fachmann-PIN ---
+
+void test_pin_unlock_expires_without_use() {
+    PinGuard guard;
+    TEST_ASSERT_TRUE(guard.isUnlocked("", 0)); // keine PIN vergeben
+    TEST_ASSERT_FALSE(guard.isUnlocked("1234", 0));
+    TEST_ASSERT_TRUE(guard.tryUnlock("1234", "1234", 1000));
+    guard.touch(200000);
+    TEST_ASSERT_TRUE(guard.isUnlocked("1234", 200000 + PinGuard::kUnlockMs - 1));
+    TEST_ASSERT_FALSE(guard.isUnlocked("1234", 200000 + PinGuard::kUnlockMs));
+    guard.touch(200000 + PinGuard::kUnlockMs + 1); // abgelaufen bleibt abgelaufen
+    TEST_ASSERT_FALSE(guard.isUnlocked("1234", 200000 + PinGuard::kUnlockMs + 2));
+}
+
+void test_pin_locks_out_after_five_failures() {
+    PinGuard guard;
+    for (int i = 0; i < PinGuard::kMaxAttempts; i++) {
+        TEST_ASSERT_FALSE(guard.tryUnlock("1234", "0000", 100));
+    }
+    TEST_ASSERT_TRUE(guard.isLockedOut(200));
+    TEST_ASSERT_FALSE(guard.tryUnlock("1234", "1234", 200)); // auch die richtige wartet
+    TEST_ASSERT_TRUE(guard.tryUnlock("1234", "1234", 100 + PinGuard::kLockoutMs));
+}
+
+void test_pin_survives_clock_overflow() {
+    PinGuard guard;
+    TEST_ASSERT_TRUE(guard.tryUnlock("1", "1", 0xFFFFFF00u));
+    TEST_ASSERT_TRUE(guard.isUnlocked("1", 100));
+}
+
+} // namespace
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_unknown_entities_stay_reachable);
+    RUN_TEST(test_read_only_entities_are_never_editable);
+    RUN_TEST(test_remote_values_belong_to_the_remote_page);
+    RUN_TEST(test_holiday_settings_are_visible_for_everyone);
+    RUN_TEST(test_ranges_are_narrowed_to_sensible_values);
+    RUN_TEST(test_contradicting_range_falls_back_to_gateway);
+    RUN_TEST(test_off_value_differs_between_controllers);
+    RUN_TEST(test_values_are_readable);
+    RUN_TEST(test_switches_are_read_in_any_format);
+    RUN_TEST(test_labels_lose_the_circuit_prefix);
+    RUN_TEST(test_day_schedule_is_read);
+    RUN_TEST(test_short_and_absolute_forms_are_read);
+    RUN_TEST(test_single_point_schedule_is_read);
+    RUN_TEST(test_broken_schedules_are_rejected);
+    RUN_TEST(test_slots_are_written_one_by_one_and_empty_ones_cleared);
+    RUN_TEST(test_points_are_sorted_and_duplicates_found);
+    RUN_TEST(test_dates_cross_month_and_year);
+    RUN_TEST(test_date_range_round_trip);
+    RUN_TEST(test_pin_unlock_expires_without_use);
+    RUN_TEST(test_pin_locks_out_after_five_failures);
+    RUN_TEST(test_pin_survives_clock_overflow);
+    return UNITY_END();
+}

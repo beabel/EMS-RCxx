@@ -1,0 +1,47 @@
+# Anlage 0: RC310 mit drei Heizkreisen, Display bedient Heizkreis 2
+expect Heizkreis 2
+expect 21,3°
+shot home
+at 290 80
+at 290 80
+expect 22,5°
+wait 2500
+written thermostat/hc2/seltemp=22.5
+shot home_geaendert
+wait 5000
+tap Heizung
+wait 3000
+shot heizung_standard
+absent Zeitprogramm
+tap Betriebsart
+shot auswahl
+tap Manuell
+wait 1500
+written thermostat/hc2/mode=Manuell
+back
+tap Wasser
+wait 3000
+shot wasser
+tap Gewählte Temperatur
+at 280 110
+at 280 110
+at 280 110
+at 280 110
+at 280 110
+at 280 110
+expect Verbrühung
+shot wasser_temperatur
+tap Speichern
+wait 1500
+written boiler/dhw/seltemp=61
+back
+tap Urlaub
+wait 3000
+shot urlaub
+tap Abwesend
+expect ganze Anlage
+shot abwesend
+tap An
+wait 1500
+written thermostat/absent=1
+back

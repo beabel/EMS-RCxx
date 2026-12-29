@@ -1,0 +1,577 @@
+#include <array>
+#include <cstdio>
+#include <cstring>
+
+#include "hal/board.h"
+#include "ui/ui.h"
+
+namespace ui {
+namespace {
+
+constexpr const char * kLevels[] = {"Standard", "Erweitert", "Fachmann"};
+
+struct Timeout {
+    uint8_t      minutes;
+    const char * text;
+};
+constexpr Timeout kTimeouts[] = {{1, "nach 1 Minute"}, {5, "nach 5 Minuten"}, {15, "nach 15 Minuten"}, {60, "nach 1 Stunde"}, {0, "nie"}};
+
+void choosePin() {
+    push(makePinPage("Neue PIN", [](const char * input) {
+        char first[5];
+        snprintf(first, sizeof(first), "%s", input);
+        pop();
+        push(makePinPage("PIN wiederholen", [pin = std::array<char, 5>{first[0], first[1], first[2], first[3], '\0'}](const char * again) {
+            if (strcmp(pin.data(), again) != 0) {
+                return false;
+            }
+            app::Settings settings = services().settings.load();
+            snprintf(settings.pin, sizeof(settings.pin), "%s", again);
+            if (saveSettings(settings)) {
+                pinGuard().lock();
+                toast("PIN gespeichert", color::kGood);
+            }
+            pop();
+            return true;
+        }));
+        return true;
+    }));
+}
+
+void chooseLevel() {
+    const uint8_t current = level();
+    auto * page = new OptionsPage("Menü-Tiefe", "Bestimmt, wie viele Einstellungen du siehst.", app::List::None, [](uint8_t index, const char *) {
+        const auto store = [index] {
+            app::Settings settings = services().settings.load();
+            settings.menuLevel     = index;
+            if (saveSettings(settings) && index == Expert && !settings.pin[0]) {
+                toast("Ohne Fachmann-PIN kann jeder am Display alles ändern", color::kWarning);
+            }
+        };
+        pop();
+        if (index == Expert) {
+            withPin(store);
+        } else {
+            pinGuard().lock();
+            store();
+        }
+    });
+    for (uint8_t i = 0; i < 3; i++) {
+        page->add(kLevels[i], i == current);
+    }
+    push(page);
+}
+
+void chooseTimeout() {
+    const uint8_t current = services().settings.load().screenOffMinutes;
+    auto *        page    = new OptionsPage("Bildschirm aus", "", app::List::None, [](uint8_t index, const char *) {
+        app::Settings settings    = services().settings.load();
+        settings.screenOffMinutes = kTimeouts[index].minutes;
+        saveSettings(settings);
+        pop();
+    });
+    for (const Timeout & timeout : kTimeouts) {
+        page->add(timeout.text, timeout.minutes == current);
+    }
+    push(page);
+}
+
+void chooseBrightness() {
+    app::Item item{};
+    snprintf(item.label, sizeof(item.label), "Helligkeit");
+    snprintf(item.unit, sizeof(item.unit), "%%");
+    snprintf(item.value, sizeof(item.value), "%u", services().settings.load().brightness);
+    item.type     = core::EntityType::Number;
+    item.hasRange = true;
+    item.min      = 10;
+    item.max      = 100;
+    push(makeNumberPage(item, app::List::None, [](float value) {
+        app::Settings settings = services().settings.load();
+        settings.brightness    = static_cast<uint8_t>(value);
+        saveSettings(settings);
+    }));
+}
+
+void factoryReset() {
+    withPin([] {
+        push(makeConfirmPage(
+            "Zurücksetzen",
+            "Löscht WLAN, Gateway-Zugang, Heizkreis, PIN und alle Einstellungen dieses Displays. An der Heizung ändert sich nichts.",
+            "Löschen",
+            [] {
+                const app::Settings old = services().settings.load();
+                app::Settings       fresh;
+                memcpy(fresh.setupCode, old.setupCode, sizeof(fresh.setupCode)); // sonst käme niemand mehr auf den Zugangspunkt
+                if (saveSettings(fresh, true)) {
+                    pinGuard().lock();
+                    goHome();
+                    push(makeSetupPage());
+                }
+            },
+            color::kError));
+    });
+}
+
+/// WLAN-Name, Code und Adresse für die Einrichtung mit dem Handy
+class PhonePage : public Page {
+  public:
+    void build(lv_obj_t * root) override {
+        const Metrics & m       = metrics();
+        state_                  = services().network.state();
+        const app::Settings s   = services().settings.load();
+        lv_obj_t *          content = frame(root, "Mit dem Handy");
+        if (!state_.connected && !state_.accessPoint) {
+            paragraph(content, "Das Display öffnet gleich ein eigenes WLAN. Einen Moment bitte.");
+            return;
+        }
+        lv_obj_t * row = box(content);
+        lv_obj_set_width(row, LV_PCT(100));
+        lv_obj_set_flex_grow(row, 1);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(row, m.pad * 3, 0);
+
+        char data[128];
+        if (state_.accessPoint) {
+            snprintf(data, sizeof(data), "WIFI:T:WPA;S:%s;P:%s;;", state_.apSsid, s.setupCode);
+        } else {
+            snprintf(data, sizeof(data), "http://%s/", state_.ip);
+        }
+        lv_obj_t * code = lv_qrcode_create(row);
+        lv_qrcode_set_size(code, hal::BOARD.height * 55 / 100);
+        lv_qrcode_set_dark_color(code, lv_color_black());
+        lv_qrcode_set_light_color(code, lv_color_white());
+        lv_obj_set_style_border_width(code, m.pad, 0);
+        lv_obj_set_style_border_color(code, lv_color_white(), 0);
+        lv_qrcode_update(code, data, strlen(data));
+
+        lv_obj_t * text = box(row);
+        lv_obj_set_flex_grow(text, 1);
+        lv_obj_set_height(text, LV_PCT(100));
+        lv_obj_set_flex_flow(text, LV_FLEX_FLOW_COLUMN);
+        if (state_.accessPoint) {
+            paragraph(text, "1. Mit diesem WLAN verbinden:", color::kMuted);
+            paragraph(text, state_.apSsid);
+            paragraph(text, s.webPassword[0] ? "Passwort:" : "Passwort, auch im Browser:", color::kMuted);
+            paragraph(text, s.setupCode, color::kHeat);
+            paragraph(text, "2. Im Browser öffnen:", color::kMuted);
+        } else {
+            paragraph(text, "Im selben WLAN im Browser öffnen:", color::kMuted);
+        }
+        paragraph(text, state_.ip);
+        if (!state_.accessPoint) {
+            paragraph(text, s.webPassword[0] ? "Anmelden mit deinem Web-Passwort." : "Passwort:", color::kMuted);
+            if (!s.webPassword[0]) {
+                paragraph(text, s.setupCode, color::kHeat);
+            }
+        }
+    }
+
+    void tick() override {
+        const app::NetworkState now = services().network.state();
+        if (now.connected != state_.connected || now.accessPoint != state_.accessPoint || strcmp(now.ip, state_.ip) != 0) {
+            rebuild();
+        }
+    }
+
+  private:
+    app::NetworkState state_;
+};
+
+/// Gefundene WLANs, danach das Passwort
+class WifiPage : public RowsPage {
+  public:
+    WifiPage() {
+        services().network.startScan();
+    }
+
+    void tick() override {
+        const bool scanning = services().network.scanning();
+        if (scanning != scanning_) {
+            scanning_ = scanning;
+            found_    = static_cast<uint8_t>(services().network.networks(networks_, kMax));
+            rebuild();
+        }
+    }
+
+  protected:
+    void title(char * out, size_t size) override {
+        snprintf(out, size, "WLAN wählen");
+    }
+    size_t count() override {
+        return scanning_ ? 0 : found_ + 2u;
+    }
+    void emptyText(char * out, size_t size) override {
+        snprintf(out, size, "Suche nach WLANs ...");
+    }
+    void row(size_t index, Row & out) override {
+        if (index < found_) {
+            const app::FoundNetwork & network = networks_[index];
+            out.icon                          = icon::kWifi;
+            out.iconColor                     = network.rssi > -67 ? color::kGood : network.rssi > -78 ? color::kWarning : color::kError;
+            snprintf(out.label, sizeof(out.label), "%s", network.ssid);
+            snprintf(out.value, sizeof(out.value), "%s", network.secured ? "" : "offen");
+        } else if (index == found_) {
+            snprintf(out.label, sizeof(out.label), "Anderer Name (verstecktes WLAN)");
+        } else {
+            out.icon = icon::kReset;
+            snprintf(out.label, sizeof(out.label), "Neu suchen");
+        }
+    }
+    void tapped(size_t index) override {
+        if (index < found_) {
+            pop();
+            if (networks_[index].secured) {
+                askPassword(networks_[index].ssid);
+            } else {
+                store(networks_[index].ssid, "");
+            }
+        } else if (index == found_) {
+            pop();
+            push(makeKeyboardPage("Name des WLANs", "", 32, false, [](const char * ssid) {
+                if (*ssid) {
+                    askPassword(ssid);
+                }
+            }));
+        } else {
+            page_ = 0;
+            services().network.startScan();
+        }
+    }
+
+  private:
+    static constexpr size_t kMax = 12;
+
+    static void askPassword(const char * name) {
+        std::array<char, 33> ssid{};
+        snprintf(ssid.data(), ssid.size(), "%s", name);
+        push(makeKeyboardPage("WLAN-Passwort", "", 64, true, [ssid](const char * password) { store(ssid.data(), password); }));
+    }
+
+    static void store(const char * ssid, const char * password) {
+        app::Settings settings = services().settings.load();
+        snprintf(settings.wifiSsid, sizeof(settings.wifiSsid), "%s", ssid);
+        snprintf(settings.wifiPassword, sizeof(settings.wifiPassword), "%s", password);
+        if (saveSettings(settings, true)) {
+            toast("WLAN gespeichert, Verbindung wird aufgebaut", color::kGood);
+        }
+    }
+
+    bool              scanning_ = true;
+    uint8_t           found_    = 0;
+    app::FoundNetwork networks_[kMax];
+};
+
+void askGateway() {
+    const app::Settings current = services().settings.load();
+    push(makeKeyboardPage("Adresse des Gateways", current.gatewayHost[0] ? current.gatewayHost : "ems-esp.local", 63, false, [](const char * host) {
+        // Eingefügte Adressen aus dem Browser auf den Hostnamen kürzen
+        const char * start = strstr(host, "://");
+        start              = start ? start + 3 : host;
+        std::array<char, 64> name{};
+        snprintf(name.data(), name.size(), "%.*s", static_cast<int>(strcspn(start, "/")), start);
+        if (!name[0]) {
+            return;
+        }
+        push(makeKeyboardPage("API-Schlüssel", "", 192, true, [name](const char * key) {
+            app::Settings settings = services().settings.load();
+            snprintf(settings.gatewayHost, sizeof(settings.gatewayHost), "%s", name.data());
+            if (*key) { // leer = bisherigen behalten
+                snprintf(settings.gatewayKey, sizeof(settings.gatewayKey), "%s", key);
+            }
+            if (saveSettings(settings, true)) {
+                toast("Gespeichert, Gateway wird gesucht", color::kGood);
+            }
+        }));
+    }));
+}
+
+/// Überblick der Einrichtung: Jede Zeile zeigt, ob der Schritt erledigt ist.
+class SetupPage : public RowsPage {
+  public:
+    void build(lv_obj_t * root) override {
+        link_    = services().heating.link();
+        circuit_ = services().settings.load().circuit;
+        RowsPage::build(root);
+    }
+    void tick() override {
+        const app::Settings settings = services().settings.load();
+        const app::Link     link     = services().heating.link();
+        if (link == app::Link::Online && link_ != link && settings.circuit == 0) {
+            push(makeCircuitPage()); // letzter Schritt, der noch fehlt
+        } else if (link != link_ || settings.circuit != circuit_) {
+            rebuild();
+        }
+    }
+
+  protected:
+    void title(char * out, size_t size) override {
+        snprintf(out, size, "Einrichtung");
+    }
+    void note(char * out, size_t size) override {
+        snprintf(out, size, "%s", linkText(link_));
+    }
+    size_t count() override {
+        return 4;
+    }
+    void row(size_t index, Row & out) override {
+        const app::Settings s = services().settings.load();
+        const auto          state = [&out](bool done, const char * text) {
+            out.icon      = done ? icon::kOk : icon::kWarning;
+            out.iconColor = done ? color::kGood : color::kWarning;
+            snprintf(out.value, sizeof(out.value), "%s", done ? text : "fehlt");
+        };
+        char number[8];
+        switch (index) {
+        case 0:
+            out.icon      = icon::kPhone;
+            out.iconColor = color::kHeat;
+            snprintf(out.label, sizeof(out.label), "Bequem mit dem Handy");
+            break;
+        case 1:
+            snprintf(out.label, sizeof(out.label), "1. WLAN");
+            state(s.wifiSsid[0], s.wifiSsid);
+            break;
+        case 2:
+            snprintf(out.label, sizeof(out.label), "2. Gateway");
+            state(s.gatewayHost[0] && s.gatewayKey[0], s.gatewayHost);
+            break;
+        default:
+            snprintf(out.label, sizeof(out.label), "3. Heizkreis");
+            snprintf(number, sizeof(number), "%u", s.circuit);
+            state(s.circuit, number);
+        }
+    }
+    void tapped(size_t index) override {
+        const app::Settings s = services().settings.load();
+        switch (index) {
+        case 0:
+            return push(new PhonePage);
+        case 1:
+            return s.wifiSsid[0] ? withPin([] { push(new WifiPage); }) : push(new WifiPage);
+        case 2:
+            return s.gatewayHost[0] ? withPin(askGateway) : askGateway();
+        default:
+            if (link_ != app::Link::Online) {
+                toast("Zuerst WLAN und Gateway einrichten", color::kWarning);
+            } else if (s.circuit) {
+                withPin([] { push(makeCircuitPage()); });
+            } else {
+                push(makeCircuitPage());
+            }
+        }
+    }
+
+  private:
+    app::Link link_    = app::Link::NotConfigured;
+    uint8_t   circuit_ = 0;
+};
+
+/// Auswahl des einen Heizkreises, für den dieses Display zuständig ist
+class CircuitPage : public RowsPage {
+  public:
+    void build(lv_obj_t * root) override {
+        core::SystemInfo info;
+        circuits_ = services().heating.system(info) ? info.heatingCircuits : 0;
+        known_    = assignments();
+        RowsPage::build(root);
+    }
+    void tick() override {
+        core::SystemInfo info;
+        const uint8_t    circuits = services().heating.system(info) ? info.heatingCircuits : 0;
+        if (circuits != circuits_ || known_ != assignments()) {
+            rebuild();
+        }
+    }
+
+  protected:
+    void title(char * out, size_t size) override {
+        snprintf(out, size, "Heizkreis wählen");
+    }
+    void emptyText(char * out, size_t size) override {
+        snprintf(out, size, "%s", services().heating.link() == app::Link::Online ? "Das Gateway meldet noch keinen Heizkreis." : linkText(services().heating.link()));
+    }
+    size_t count() override {
+        size_t n = 0;
+        for (uint8_t bits = circuits_; bits; bits &= static_cast<uint8_t>(bits - 1)) {
+            n++;
+        }
+        return n;
+    }
+    void row(size_t index, Row & out) override {
+        const uint8_t hc = circuitAt(index);
+        snprintf(out.label, sizeof(out.label), "Heizkreis %u", hc);
+        out.selected = hc == services().settings.load().circuit;
+        switch (services().heating.assignment(hc)) {
+        case core::CircuitAssignment::Free:
+            snprintf(out.value, sizeof(out.value), "ohne Raumgerät");
+            break;
+        case core::CircuitAssignment::Master:
+            snprintf(out.value, sizeof(out.value), "mit Hauptregler");
+            break;
+        case core::CircuitAssignment::RoomDevice:
+            snprintf(out.value, sizeof(out.value), "mit Raumgerät");
+            break;
+        case core::CircuitAssignment::Unknown:
+            break;
+        }
+    }
+    void tapped(size_t index) override {
+        app::Settings settings = services().settings.load();
+        settings.circuit       = circuitAt(index);
+        if (saveSettings(settings, true)) {
+            goHome();
+        }
+    }
+
+  private:
+    uint8_t circuitAt(size_t index) const {
+        for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+            if ((circuits_ >> (hc - 1) & 1) && index-- == 0) {
+                return hc;
+            }
+        }
+        return 0;
+    }
+    uint32_t assignments() const {
+        uint32_t all = 0;
+        for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+            all = all << 2 | static_cast<uint32_t>(services().heating.assignment(hc));
+        }
+        return all;
+    }
+
+    uint8_t  circuits_ = 0;
+    uint32_t known_    = 0;
+};
+
+class SettingsPage : public RowsPage {
+  protected:
+    enum class Entry : uint8_t { Level, Curve, Values, Remote, Brightness, ScreenOff, Setup, Web, WebReset, Pin, Reset };
+
+    void title(char * out, size_t size) override {
+        snprintf(out, size, "Mehr");
+    }
+    size_t count() override {
+        count_ = 0;
+        for (Entry entry : {Entry::Curve, Entry::Values, Entry::Level, Entry::Brightness, Entry::ScreenOff, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
+            const bool missing = (entry == Entry::Curve && !services().curve) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0]);
+            if (!missing) {
+                entries_[count_++] = entry;
+            }
+        }
+        return count_;
+    }
+    void row(size_t index, Row & out) override {
+        const app::Settings s    = services().settings.load();
+        const auto          fill = [&out](const char * symbol, const char * name, const char * value = "") {
+            out.icon = symbol;
+            snprintf(out.label, sizeof(out.label), "%s", name);
+            snprintf(out.value, sizeof(out.value), "%s", value);
+        };
+        char text[8];
+        switch (entries_[index]) {
+        case Entry::Curve:
+            return fill(icon::kCurve, "Lernende Heizkurve");
+        case Entry::Values:
+            return fill(icon::kInfo, "Messwerte der Anlage");
+        case Entry::Level:
+            return fill(icon::kSliders, "Menü-Tiefe", kLevels[level()]);
+        case Entry::Brightness:
+            snprintf(text, sizeof(text), "%u %%", s.brightness);
+            return fill(icon::kSun, "Helligkeit", text);
+        case Entry::ScreenOff:
+            for (const Timeout & timeout : kTimeouts) {
+                if (timeout.minutes == s.screenOffMinutes) {
+                    return fill(icon::kPower, "Bildschirm aus", timeout.text);
+                }
+            }
+            return fill(icon::kPower, "Bildschirm aus");
+        case Entry::Remote:
+            return fill(icon::kRemote, "Raumsensor");
+        case Entry::Web:
+            return fill(icon::kPhone, "Mit dem Handy öffnen");
+        case Entry::WebReset:
+            return fill(icon::kReset, "Webzugang zurücksetzen");
+        case Entry::Setup:
+            return fill(icon::kWifi, "WLAN und Gateway");
+        case Entry::Pin:
+            return fill(icon::kLock, "Fachmann-PIN", s.pin[0] ? "gesetzt" : "keine");
+        case Entry::Reset:
+            return fill(icon::kReset, "Zurücksetzen");
+        }
+    }
+    void tapped(size_t index) override {
+        switch (entries_[index]) {
+        case Entry::Curve:
+            return push(makeCurvePage());
+        case Entry::Values:
+            return push(makeEntityListPage(app::List::Info, "Messwerte"));
+        case Entry::Level:
+            return chooseLevel();
+        case Entry::Brightness:
+            return chooseBrightness();
+        case Entry::ScreenOff:
+            return chooseTimeout();
+        case Entry::Remote:
+            if (services().sensor) {
+                return push(makeSensorPage());
+            }
+            return withPin([] { push(makeRemotePage()); });
+        case Entry::Web:
+            // Die Seite zeigt den Zugangscode, damit ließen sich alle Einstellungen ändern.
+            return withPin([] { push(new PhonePage); });
+        case Entry::WebReset:
+            return withPin([] {
+                push(makeConfirmPage("Webzugang", "Dein eigenes Web-Passwort wird gelöscht. Danach gilt wieder der Code, den dieses Display unter \"Mit dem Handy öffnen\" zeigt.", "Zurücksetzen", [] {
+                    app::Settings settings = services().settings.load();
+                    memset(settings.webPassword, 0, sizeof(settings.webPassword));
+                    if (saveSettings(settings)) {
+                        push(new PhonePage);
+                    }
+                }));
+            });
+        case Entry::Setup:
+            return push(makeSetupPage());
+        case Entry::Pin:
+            return withPin([] {
+                if (!services().settings.load().pin[0]) {
+                    choosePin();
+                    return;
+                }
+                auto * page = new OptionsPage("Fachmann-PIN", "", app::List::None, [](uint8_t option, const char *) {
+                    pop();
+                    if (option == 0) {
+                        choosePin();
+                        return;
+                    }
+                    app::Settings settings = services().settings.load();
+                    settings.pin[0]        = '\0';
+                    saveSettings(settings);
+                });
+                page->add("Neue PIN vergeben", false);
+                page->add("PIN entfernen", false);
+                push(page);
+            });
+        case Entry::Reset:
+            return factoryReset();
+        }
+    }
+
+  private:
+    Entry   entries_[11];
+    uint8_t count_ = 0;
+};
+
+} // namespace
+
+Page * makeSettingsPage() {
+    return new SettingsPage;
+}
+Page * makeSetupPage() {
+    return new SetupPage;
+}
+Page * makeCircuitPage() {
+    return new CircuitPage;
+}
+
+} // namespace ui

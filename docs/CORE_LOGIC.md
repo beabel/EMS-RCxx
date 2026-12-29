@@ -59,7 +59,7 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
 
   | Hauptregler | Grundlage |
   | --- | --- |
-  | RC300, RC310 | an einer echten Anlage gesehen (HK2 mit RC300 im Raum); ohne Raumtemperatur nur aus Beispieltelegrammen im EMS-ESP-Quellcode |
+  | RC300, RC310 | Antworten eines echten Gateways gelesen; ohne Raumtemperatur nur aus Beispieltelegrammen im EMS-ESP-Quellcode |
   | RC35 | im EMS-ESP-Quellcode beschrieben ("0x7D00 if thermostat is mounted on boiler") |
   | BC400, UI800, Junkers/Bosch FW, RC30 | gleiche Regel, aus dem Quellcode abgeleitet, an keiner Anlage geprüft |
 
@@ -79,8 +79,8 @@ Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk
 ## Annahmen und Grenzen
 
 - Regler, Heizkreise, Raumgeräte und die Auswahl für `control` werden immer am Gateway abgefragt. Keine bestimmte Anlage wird vorausgesetzt.
-- Pfade und Verhalten sind am Quellcode von EMS-ESP32 3.10.0-dev.41 geprüft, die benutzten Antwortfelder auch an 3.7.0, 3.7.2, 3.8.0 und 3.9.1. An einer echten Anlage wurden nur die Antworten gelesen (RC300, zwei RC200, drei Mischer). Die Tests bilden diese Anlage nach. Der Code selbst lief dort noch nicht.
-- Hat das Gateway ein Raumgerät vor dem Regler erkannt, stehen Einstellungen ohne Wert für diesen Heizkreis (und die ohne Kreis) nicht in seinen Listen. Sie erscheinen dann erst, wenn sie einen Wert haben. An der gelesenen Anlage war die Reihenfolge richtig.
+- Pfade und Verhalten sind am Quellcode von EMS-ESP32 3.10.0-dev.41 geprüft, die benutzten Antwortfelder auch an 3.7.0, 3.7.2, 3.8.0 und 3.9.1. Mit einem RC300 wurden nur die Antworten gelesen, der Code selbst lief dort noch nicht.
+- Hat das Gateway ein Raumgerät vor dem Regler erkannt, stehen Einstellungen ohne Wert für diesen Heizkreis (und die ohne Kreis) nicht in seinen Listen. Sie erscheinen dann erst, wenn sie einen Wert haben.
 - Bis 3.6 ist die Antwort anders aufgebaut. Das wird als `UnsupportedFirmware` gemeldet.
 - Vor 3.10 ist `remotetemp` nicht lesbar. Ob schon eine Hausautomation Werte liefert, lässt sich dann nicht erkennen (`otherSourceUnknown`). Die Oberfläche muss danach fragen.
 - Das Fernthermostat ist nur für die Heizkreise 1 bis 4 möglich, das ist die Grenze von EMS-ESP. Erkannt werden bis zu 8 Heizkreise.

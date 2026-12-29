@@ -1,0 +1,281 @@
+#include "ui/app.h"
+
+#include <cstdio>
+#include <cstring>
+#include <memory>
+#include <vector>
+
+#include "ui/ui.h"
+
+namespace ui {
+namespace {
+
+constexpr uint32_t kTickMs  = 250;
+constexpr uint32_t kToastMs = 4000;
+
+const Services *                   active = nullptr;
+PinGuard                           guard;
+std::vector<std::unique_ptr<Page>> stack;
+
+enum class Change : uint8_t { None, Rebuild, Pop, Home };
+Change                             change = Change::None;
+std::vector<std::unique_ptr<Page>> incoming; // kommen auf den Stapel, nachdem "change" ausgeführt ist
+
+app::List  openList   = app::List::None;
+Page *     writer     = nullptr; // Seite, die auf ein Ergebnis wartet. Nur vergleichen, sie kann schon zu sein.
+bool       writing    = false;
+bool       writeQuiet = false;
+uint32_t   lastTick   = 0;
+lv_obj_t * toastBox   = nullptr;
+uint32_t   toastSince = 0;
+lv_obj_t * screenOff  = nullptr; // fängt die Berührung ab, die nur das Display wecken soll
+uint8_t    brightness = 0;
+
+Page * top() {
+    return stack.empty() ? nullptr : stack.back().get();
+}
+
+bool needsSetup(const app::Settings & s) {
+    return !s.wifiSsid[0] || !s.gatewayHost[0] || !s.gatewayKey[0];
+}
+
+void showTop() {
+    Page * page = top();
+    // Erst die alte Seite abräumen, dann die neue bauen, sonst lägen beide zugleich im RAM.
+    lv_obj_t * screen = lv_screen_active();
+    lv_obj_clean(screen);
+    if (page->list() != openList) {
+        openList = page->list();
+        services().heating.openList(openList);
+    }
+    page->build(screen);
+}
+
+void applyChange() {
+    if (change == Change::None && incoming.empty()) {
+        return;
+    }
+    if (change == Change::Pop && stack.size() > 1) {
+        stack.pop_back();
+    } else if (change == Change::Home) {
+        stack.resize(1);
+    }
+    for (auto & page : incoming) {
+        stack.push_back(std::move(page));
+    }
+    incoming.clear();
+    change = Change::None;
+    showTop();
+}
+
+const char * writeError(core::ApiStatus status) {
+    switch (status) {
+    case core::ApiStatus::BlockedBySafetyGuard:
+        return "Testbetrieb: nichts an die Heizung gesendet";
+    case core::ApiStatus::OutsideCircuit:
+        return "Gehört nicht zum Heizkreis dieses Displays";
+    case core::ApiStatus::TransportError:
+        return "Gateway antwortet nicht. Bitte prüfen, ob der neue Wert übernommen wurde";
+    case core::ApiStatus::Unauthorized:
+        return "Der API-Schlüssel erlaubt keine Änderungen";
+    case core::ApiStatus::NotFound:
+        return "Diese Einstellung gibt es am Gateway nicht";
+    case core::ApiStatus::TooManyWrites:
+        return "Zu viele Änderungen. Bitte eine Minute warten";
+    default:
+        return "Der Regler hat den Wert abgelehnt";
+    }
+}
+
+void checkWrite() {
+    if (!writing) {
+        return;
+    }
+    app::HeatingService & heating = services().heating;
+    const app::WriteState state   = heating.writeState();
+    if (state == app::WriteState::Pending) {
+        return;
+    }
+    writing       = false;
+    const bool ok = state == app::WriteState::Done;
+    if (!ok) {
+        const core::ApiStatus status = heating.writeResult();
+        toast(writeError(status), status == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
+    } else if (!writeQuiet) {
+        toast("Gespeichert", color::kGood);
+    }
+    if (top() == writer) {
+        writer->written(ok);
+    }
+}
+
+void setBrightness(uint8_t percent) {
+    if (percent != brightness && services().brightness) {
+        services().brightness(percent);
+    }
+    brightness = percent;
+}
+
+void checkScreenOff(const app::Settings & settings) {
+    const uint32_t idle = lv_display_get_inactive_time(nullptr);
+    const bool     off  = settings.screenOffMinutes && idle >= settings.screenOffMinutes * 60000UL;
+    if (off && !screenOff) {
+        if (!needsSetup(settings)) {
+            goHome();
+        }
+        screenOff = lv_obj_create(lv_layer_top());
+        lv_obj_set_size(screenOff, LV_PCT(100), LV_PCT(100));
+        lv_obj_set_clickable(screenOff, true);
+    } else if (!off && screenOff && !lv_obj_has_state(screenOff, LV_STATE_PRESSED)) {
+        lv_obj_delete(screenOff);
+        screenOff = nullptr;
+    }
+    setBrightness(off ? 0 : settings.brightness < 5 ? 5 : settings.brightness);
+}
+
+bool startWrite(bool accepted, bool quiet) {
+    if (!accepted) {
+        toast(services().heating.link() == app::Link::Online ? "Bitte kurz warten, die letzte Änderung läuft noch" : "Keine Verbindung, nichts gesendet",
+              color::kWarning);
+        return false;
+    }
+    writing    = true;
+    writeQuiet = quiet;
+    writer     = top();
+    return true;
+}
+
+} // namespace
+
+void begin(const Services & value) {
+    static Services copy = value;
+    active               = &copy;
+
+    lv_obj_t * screen = lv_screen_active();
+    lv_obj_set_style_bg_color(screen, lv_color_hex(color::kBackground), 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(screen, lv_color_hex(color::kText), 0);
+    lv_obj_set_style_text_font(screen, metrics().text, 0);
+    lv_obj_set_scrollable(screen, false);
+    lv_obj_set_style_text_font(lv_layer_top(), metrics().text, 0);
+
+    stack.emplace_back(makeHomePage());
+    if (needsSetup(copy.settings.load())) {
+        stack.emplace_back(makeSetupPage());
+    }
+    showTop();
+}
+
+void update() {
+    checkWrite();
+    applyChange();
+
+    const uint32_t now = lv_tick_get();
+    if (now - lastTick < kTickMs) {
+        return;
+    }
+    lastTick = now;
+    if (lv_display_get_inactive_time(nullptr) < kTickMs * 2) {
+        guard.touch(now);
+    }
+    if (toastBox && now - toastSince >= kToastMs) {
+        lv_obj_delete(toastBox);
+        toastBox = nullptr;
+    }
+    const app::Settings settings = services().settings.load();
+    checkScreenOff(settings);
+    if (top()->expertOnly() && !guard.isUnlocked(settings.pin, now)) {
+        goHome();
+    } else {
+        for (auto & page : stack) {
+            page->background();
+        }
+        top()->tick();
+    }
+    applyChange();
+}
+
+const Services & services() {
+    return *active;
+}
+
+PinGuard & pinGuard() {
+    return guard;
+}
+
+uint8_t level() {
+    const app::Settings settings = services().settings.load();
+    if (settings.menuLevel < Expert) {
+        return settings.menuLevel;
+    }
+    return guard.isUnlocked(settings.pin, lv_tick_get()) ? Expert : Advanced;
+}
+
+bool saveSettings(const app::Settings & settings, bool reconnect) {
+    if (!services().settings.save(settings)) {
+        toast("Speichern hat nicht geklappt", color::kError);
+        return false;
+    }
+    if (reconnect) {
+        services().heating.settingsChanged();
+    }
+    return true;
+}
+
+void withPin(std::function<void()> action) {
+    if (guard.isUnlocked(services().settings.load().pin, lv_tick_get())) {
+        action();
+        return;
+    }
+    push(makePinPage("Fachmann-PIN", [action](const char * input) {
+        const app::Settings settings = services().settings.load();
+        if (!guard.tryUnlock(settings.pin, input, lv_tick_get())) {
+            return false;
+        }
+        pop();
+        action();
+        return true;
+    }));
+}
+
+void push(Page * page) {
+    incoming.emplace_back(page);
+}
+
+void pop() {
+    change = Change::Pop;
+}
+
+void goHome() {
+    change = Change::Home;
+}
+
+void rebuild() {
+    if (change == Change::None) {
+        change = Change::Rebuild;
+    }
+}
+
+bool send(const app::Item & item, const char * text, bool quiet) {
+    return startWrite(!writing && services().heating.write(item.device, item.name, text), quiet);
+}
+
+bool send(const app::Item & item, float value) {
+    return startWrite(!writing && services().heating.write(item.device, item.name, value), false);
+}
+
+void toast(const char * text, uint32_t background) {
+    if (toastBox) {
+        lv_obj_delete(toastBox);
+    }
+    toastSince = lv_tick_get();
+    toastBox   = card(lv_layer_top());
+    lv_obj_set_style_bg_color(toastBox, lv_color_hex(background), 0);
+    lv_obj_set_width(toastBox, LV_PCT(94));
+    lv_obj_set_height(toastBox, LV_SIZE_CONTENT);
+    lv_obj_align(toastBox, LV_ALIGN_TOP_MID, 0, metrics().pad);
+    lv_obj_set_clickable(toastBox, false);
+    lv_obj_set_style_text_align(paragraph(toastBox, text, color::kDark), LV_TEXT_ALIGN_CENTER, 0);
+}
+
+} // namespace ui

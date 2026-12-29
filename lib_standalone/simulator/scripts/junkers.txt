@@ -1,0 +1,13 @@
+expect A21
+shot stoerung
+tap A21
+shot stoerung_text
+tap Verstanden
+tap Wasser
+wait 3000
+expect kein Warmwasser
+shot kein_warmwasser
+back
+tap Urlaub
+wait 3000
+expect Urlaubsbetrieb

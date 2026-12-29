@@ -1,0 +1,11 @@
+webpassword abc
+tap Mehr
+at 270 222
+tap Webzugang
+shot webzugang
+tap Zurücksetzen
+wait 500
+expect k7mwq4xr
+shot handy_verbunden
+back
+absent Webzugang zurücksetzen

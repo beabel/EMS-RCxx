@@ -1,0 +1,22 @@
+shot home_rc35
+tap Urlaub
+wait 3000
+expect Feiertage
+shot urlaub_rc35
+tap Urlaubstage
+shot urlaub_neu
+tap Speichern
+wait 1500
+back
+level 1
+tap Heizung
+wait 3000
+shot gruppen_rc35
+tap Zeitprogramm
+tap Programmschaltzeit
+expect Schaltpunkt 1
+shot schaltpunkt
+at 290 55
+wait 6000
+expect Schaltpunkt 2
+expect 22:00
