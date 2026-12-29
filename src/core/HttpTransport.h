@@ -25,6 +25,29 @@ class BodyReader {
     ~BodyReader() = default;
 };
 
+/// Reicht höchstens "limit" Bytes weiter. Eine endlose Antwort endet damit wie eine abgerissene.
+class LimitedReader final : public BodyReader {
+  public:
+    LimitedReader(BodyReader & in, size_t limit)
+        : in_(in)
+        , left_(limit) {
+    }
+    int read() override {
+        const int c = left_ ? in_.read() : -1;
+        left_ -= c >= 0;
+        return c;
+    }
+    size_t readBytes(char * buffer, size_t count) override {
+        const size_t n = in_.readBytes(buffer, count < left_ ? count : left_);
+        left_ -= n;
+        return n;
+    }
+
+  private:
+    BodyReader & in_;
+    size_t       left_;
+};
+
 /// HTTP-Schnittstelle. Auf dem ESP32 über den HTTP-Client, in Tests über das simulierte Gateway.
 /// Eine Umsetzung darf Weiterleitungen (3xx) nicht folgen, sonst liefe eine Anfrage am Schreibschutz vorbei.
 class HttpTransport {

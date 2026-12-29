@@ -22,6 +22,8 @@ class ItemList {
 
     /// false, wenn der Speicher nicht reicht oder maxBytes überschritten wäre
     bool   add(const char * device, const core::EntityInfo & entity, size_t maxBytes);
+    /// Übernimmt einen Eintrag aus "source" mit neuem Wert. false, wenn der Speicher nicht reicht; fehlt der Eintrag, geschieht nichts.
+    bool   addUpdated(const ItemList & source, const char * device, const char * name, const char * value, size_t maxBytes);
     void   clear();
     void   swap(ItemList & other);
     size_t size() const {
@@ -37,6 +39,7 @@ class ItemList {
   private:
     struct Node;
     const Node * at(size_t index) const;
+    void         append(Node * node, size_t size);
 
     Node * first_ = nullptr;
     Node * last_  = nullptr;

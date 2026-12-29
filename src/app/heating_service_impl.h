@@ -50,6 +50,11 @@ class HeatingServiceImpl final : public HeatingService {
 
     void tick(uint32_t now, WifiPhase wifi);
 
+    /// Uhrzeit des Gateways bei der letzten Erkennung, 0 = unbekannt. Nur im Netzwerk-Task direkt nach tick() lesen.
+    uint32_t gatewayClock() const {
+        return found_.clock;
+    }
+
     Link       link() override;
     HomeValues home() override;
     bool       system(core::SystemInfo & out) override;
@@ -128,6 +133,7 @@ class HeatingServiceImpl final : public HeatingService {
     void runJobs(uint32_t now);
 
     static void onListEntity(const core::EntityInfo & entity, void * context);
+    static bool onListKnown(const char * name, const char * value, void * context);
 
     // Nur im Netzwerk-Task
     SettingsStore &        store_;

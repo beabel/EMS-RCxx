@@ -106,6 +106,8 @@ struct ListTarget {
     List                           list;
     size_t                         maxBytes;
     bool                           full;
+    std::mutex &                   mutex;
+    const ItemList *               shown; ///< vollständiger Stand derselben Liste, nullptr beim ersten Laden. Nur unter Sperre
 };
 
 } // namespace
@@ -864,31 +866,54 @@ bool HeatingServiceImpl::listSource(List list, uint8_t step, Source & out) const
     return false;
 }
 
-void HeatingServiceImpl::onListEntity(const core::EntityInfo & entity, void * context) {
-    auto &        target = *static_cast<ListTarget *>(context);
-    const uint8_t hc     = circuitOf(entity.name);
+/// Gehört die Entität schon ihrem Namen nach nicht in die Liste?
+static bool isUnwanted(const ListTarget & target, const char * name) {
+    const uint8_t hc = circuitOf(name);
     if (hc != 0 && !target.client.managesCircuit(hc)) {
+        return true;
+    }
+    const bool hotWater = !strncmp(name, "dhw", 3);
+    switch (target.list) {
+    case List::Holiday:
+        return !isHoliday(name);
+    case List::Generator:
+        return hotWater; // steht unter Warmwasser
+    case List::System: // Heizkreise, Warmwasser und Urlaub haben eigene Listen
+        return !strcmp(target.device, "thermostat") && (hc != 0 || hotWater || isHoliday(name));
+    default:
+        return false;
+    }
+}
+
+void HeatingServiceImpl::onListEntity(const core::EntityInfo & entity, void * context) {
+    auto & target = *static_cast<ListTarget *>(context);
+    if (isUnwanted(target, entity.name) || (target.list == List::Info && (entity.writable || entity.value[0] == '\0'))) {
         return;
-    }
-    if (target.list == List::Holiday && !isHoliday(entity.name)) {
-        return;
-    }
-    if (target.list == List::Info && (entity.writable || entity.value[0] == '\0')) {
-        return;
-    }
-    if (target.list == List::Generator && !strncmp(entity.name, "dhw", 3)) {
-        return; // steht unter Warmwasser
-    }
-    if (target.list == List::System && !strcmp(target.device, "thermostat") && (hc != 0 || !strncmp(entity.name, "dhw", 3) || isHoliday(entity.name))) {
-        return; // Heizkreise, Warmwasser und Urlaub haben eigene Listen
     }
     target.full = target.full || !target.items.add(target.device, entity, target.maxBytes);
 }
 
+/// Beim Auffrischen genügt der neue Wert. Bezeichnung, Grenzen und Auswahl einzeln nachzulesen wären bei Anlagen
+/// mit mehreren Reglern Hunderte Anfragen in jeder Runde.
+bool HeatingServiceImpl::onListKnown(const char * name, const char * value, void * context) {
+    auto & target = *static_cast<ListTarget *>(context);
+    if (isUnwanted(target, name)) {
+        return true;
+    }
+    if (target.shown == nullptr) {
+        return false;
+    }
+    Lock lock(target.mutex);
+    target.full = target.full || !target.items.addUpdated(*target.shown, target.device, name, value, target.maxBytes);
+    return true;
+}
+
 /// Liest eine Abfrage der offenen Liste. Der alte Stand bleibt sichtbar, bis der neue vollständig ist.
 void HeatingServiceImpl::stepList(uint32_t now) {
+    bool refresh;
     {
         Lock lock(mutex_);
+        refresh = listState_ == ListState::Ready;
         if (buildStep_ == 0 || buildRequest_ != listRequest_) {
             buildRequest_ = listRequest_;
             buildList_    = list_;
@@ -904,9 +929,9 @@ void HeatingServiceImpl::stepList(uint32_t now) {
     }
     Source source;
     if (!buildFull_ && listSource(buildList_, static_cast<uint8_t>(buildStep_ - 1), source)) {
-        ListTarget      target{building_, client_, source.device, buildList_, kMaxListBytes, false};
-        const ApiStatus status = source.circuit ? readCircuitEntities(client_, source.device, source.circuit, onListEntity, &target)
-                                                : readEntities(client_, source.device, onListEntity, &target);
+        ListTarget      target{building_, client_, source.device, buildList_, kMaxListBytes, false, mutex_, refresh ? &items_ : nullptr};
+        const ApiStatus status = source.circuit ? readCircuitEntities(client_, source.device, source.circuit, onListEntity, &target, onListKnown)
+                                                : readEntities(client_, source.device, onListEntity, &target, onListKnown);
         buildFull_ = target.full;
         if (!isMissing(status) && !check(status, now)) {
             buildStep_ = 0; // von vorn, sobald die Verbindung wieder steht

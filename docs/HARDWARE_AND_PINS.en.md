@@ -24,6 +24,7 @@ None of this has been checked on real hardware yet. Measure the connector before
 | --- | --- | --- | --- |
 | Controller | ESP32 | ESP32-S3 | ESP32-S3 |
 | Flash / PSRAM | 4 MB / none | 16 MB / 8 MB | 16 MB / 8 MB |
+| Space per firmware | 1984 KB (`boards/partitions_4MB.csv`) | 6400 KB | 6400 KB |
 | Display | SPI, ILI9341 or ST7789 | RGB, 16 bit | RGB, 16 bit |
 | Touch | XPT2046, pins 25/32/39, CS 33 | GT911, SDA 19, SCL 20, reset 38 | XPT2046, CLK 12, MISO 13, MOSI 11, CS 38 |
 | Backlight | GPIO 21 | GPIO 2 | GPIO 2 (assumption) |

@@ -20,17 +20,21 @@ EntityType parseType(const char * type) {
     return !strcmp(type, "command") ? EntityType::Command : EntityType::Text;
 }
 
+void valueText(JsonVariantConst value, char (&out)[sizeof(EntityInfo::value)]) {
+    out[0] = '\0';
+    if (value.is<const char *>()) {
+        snprintf(out, sizeof(out), "%s", value.as<const char *>());
+    } else if (!value.isNull()) {
+        serializeJson(value, out, sizeof(out));
+    }
+}
+
 EntityInfo parseEntity(const char * name, JsonObjectConst json) {
     EntityInfo info{};
     snprintf(info.name, sizeof(info.name), "%s", name);
     snprintf(info.label, sizeof(info.label), "%s", json["fullname"] | name);
     snprintf(info.unit, sizeof(info.unit), "%s", json["uom"] | "");
-    const JsonVariantConst value = json["value"];
-    if (value.is<const char *>()) {
-        snprintf(info.value, sizeof(info.value), "%s", value.as<const char *>());
-    } else if (!value.isNull()) {
-        serializeJson(value, info.value, sizeof(info.value));
-    }
+    valueText(json["value"], info.value);
     info.type     = parseType(json["type"] | "");
     info.writable = json["writeable"] | false; // Schreibweise des Gateways
     info.readable = json["readable"] | false;
@@ -48,6 +52,7 @@ struct Scope {
     const char *       circuit;
     EntityHandler      handler;
     void *             context;
+    EntityKnown        known;
     JsonDocument &     missing; ///< Namen mit Wert, die noch nicht gemeldet wurden
     JsonDocument *     circuits; ///< sammelt Kreise, zu denen es bisher gar keinen Wert gibt, sonst nullptr
 
@@ -73,17 +78,29 @@ void onListed(const char * key, JsonObjectConst json, void * context) {
 }
 
 // Setzt eine Entität aus einzelnen Attributen zusammen. Langsam, daher nur für das, was in der Liste fehlt.
-ApiStatus readSingle(const Scope & scope, const char * key) {
+ApiStatus readSingle(const Scope & scope, const char * key, JsonVariantConst value) {
     char name[sizeof(EntityInfo::name)];
     char base[72];
     char path[88];
     char text[80];
     scope.fullName(name, key);
+    if (scope.known) {
+        valueText(value, text);
+        if (scope.known(name, text, scope.context)) {
+            return ApiStatus::Ok;
+        }
+    }
     if (!entityPath(scope.device, name, base, sizeof(base))) {
         return ApiStatus::InvalidArgument;
     }
     JsonDocument json;
-    for (const char * attribute : {"type", "value", "fullname", "uom", "writeable", "readable", "min", "max"}) {
+    json["value"]    = value; // steht schon in der Liste der Werte
+    json["readable"] = true;
+    for (const char * attribute : {"type", "fullname", "writeable", "uom", "min", "max"}) {
+        const bool numeric = !strcmp(attribute, "uom") || !strcmp(attribute, "min") || !strcmp(attribute, "max");
+        if (numeric && strcmp(json["type"] | "", "number") != 0) {
+            continue;
+        }
         snprintf(path, sizeof(path), "%s/%s", base, attribute);
         const ApiStatus status = scope.client.readText(path, text, sizeof(text));
         if (status == ApiStatus::TransportError || status == ApiStatus::Unauthorized) {
@@ -130,7 +147,7 @@ ApiStatus readScope(const Scope & scope) {
         return status;
     }
     for (JsonPairConst value : scope.missing.as<JsonObjectConst>()) {
-        const ApiStatus single = readSingle(scope, value.key().c_str());
+        const ApiStatus single = readSingle(scope, value.key().c_str(), value.value());
         if (single != ApiStatus::Ok) {
             return single;
         }
@@ -140,7 +157,7 @@ ApiStatus readScope(const Scope & scope) {
 
 } // namespace
 
-ApiStatus readCircuitEntities(EmsEspRestClient & client, const char * device, const char * circuit, EntityHandler handler, void * context) {
+ApiStatus readCircuitEntities(EmsEspRestClient & client, const char * device, const char * circuit, EntityHandler handler, void * context, EntityKnown known) {
     char         path[48];
     JsonDocument all;
     JsonDocument values;
@@ -150,10 +167,10 @@ ApiStatus readCircuitEntities(EmsEspRestClient & client, const char * device, co
     if (!usable(status)) {
         return status;
     }
-    return readScope({client, device, circuit, handler, context, values, nullptr});
+    return readScope({client, device, circuit, handler, context, known, values, nullptr});
 }
 
-ApiStatus readEntities(EmsEspRestClient & client, const char * device, EntityHandler handler, void * context) {
+ApiStatus readEntities(EmsEspRestClient & client, const char * device, EntityHandler handler, void * context, EntityKnown known) {
     // Die Gesamtabfrage nennt die Kreise aller Geräte als Unterobjekte. Deren Inhalt filtert der Filter heraus,
     // übrig bleiben die Namen der Kreise und die Werte ohne Kreis.
     JsonDocument values;
@@ -190,12 +207,16 @@ ApiStatus readEntities(EmsEspRestClient & client, const char * device, EntityHan
         values.remove(circuit.key());
     }
 
-    ApiStatus status = readScope({client, device, "", handler, context, values, &circuits});
+    ApiStatus status = readScope({client, device, "", handler, context, known, values, &circuits});
     for (JsonPairConst circuit : circuits.as<JsonObjectConst>()) {
         if (status != ApiStatus::Ok) {
             break;
         }
-        status = readCircuitEntities(client, device, circuit.key().c_str(), handler, context);
+        const char * name = circuit.key().c_str();
+        if (name[0] == 'h' && name[1] == 'c' && !client.managesCircuit(static_cast<uint8_t>(name[2] - '0'))) {
+            continue; // zeigt dieses Display ohnehin nicht
+        }
+        status = readCircuitEntities(client, device, name, handler, context, known);
     }
     return status;
 }

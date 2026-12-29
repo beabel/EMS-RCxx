@@ -53,7 +53,7 @@ There are two ways under "Device":
 - **From GitHub:** The display reads `firmware.json` from the releases of this repository and offers only the file for its own board. It searches only when someone opens the page and installs only on a click. The repository must be public, there is no access token.
 - **Your own file:** Upload a `.bin`, optionally together with its `.md5`. Your own builds are at `.pio/build/<environment>/firmware.bin`.
 
-The display switches over only if size, board identifier, firmware checksum and MD5 checksum are correct. Otherwise the old version stays active. If the new one does not run for at least 30 seconds, the old one starts again on the next restart. The settings are kept.
+The display switches over only if size, board identifier, firmware checksum and MD5 checksum are correct. Otherwise the old version stays active. The new one has to prove itself first: 1 minute of connection to the gateway, 5 minutes of uptime or a restart through the web interface. Before that, every restart brings back the old one, including a crash or a pulled plug. If the screen does not work, the new version does not confirm itself. The settings are kept.
 
 The MD5 checksum detects damaged files, but not forged ones. When updating from GitHub the display therefore checks the HTTPS certificate and downloads only from `github.com` and `*.githubusercontent.com`. The firmware is not signed: whoever may create releases in the repository decides what is offered.
 

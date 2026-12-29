@@ -20,7 +20,7 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 - Ohne Zugangsdaten öffnet das Display den Zugangspunkt `EMS-RCxx-XXXX`. Er ist immer mit WPA2 geschützt, das Passwort (`setupCode`) zeigt nur das Display.
 - Nach neuen Zugangsdaten bleibt er offen, bis 2 Minuten nach der ersten Verbindung.
 - Fehlt das WLAN 3 Minuten lang, geht er wieder auf. Das Display versucht währenddessen weiter, sich zu verbinden, mit 5 bis 60 Sekunden Pause.
-- Die Uhrzeit kommt von `pool.ntp.org`. Ohne Internetzugang bleibt `localTime()` 0.
+- Die Uhrzeit kommt von `pool.ntp.org`. Ohne Internetzugang übernimmt das Display die Uhrzeit des Gateways, wenn dessen Uhr gestellt ist. Sonst bleibt `localTime()` 0.
 
 ## Gateway
 
@@ -35,6 +35,8 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 | `Online` | Werte sind aktuell | |
 
 - Hauptwerte alle 10 s, offene Liste alle 30 s, Zeitprogramme alle 2 Minuten, Anlage alle 5 Minuten. 2 s nach einem Schreibauftrag wird neu gelesen.
+- Beim Auffrischen einer Liste kommen nur die Werte neu. Bezeichnung, Grenzen und Auswahl bleiben, bis die Liste neu geöffnet wird. Das spart bei Anlagen mit mehreren Reglern Hunderte Anfragen je Minute.
+- Eine Antwort darf höchstens 256 KB groß sein und 20 s dauern, sonst gilt sie als unlesbar.
 - Ohne Verbindung sind die Hauptwerte leer. Ein alter Wert soll nicht wie ein aktueller aussehen.
 - Ohne Verbindung wird ein Schreibauftrag sofort abgelehnt und nie später nachgeholt.
 - Meldet ein Auftrag `TransportError`, kann er trotzdem angekommen sein.
@@ -50,6 +52,16 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 | HTTP-Puffer | 1 KB Empfang, 640 Byte Senden, 512 Byte Lesepuffer |
 
 Bei jedem Zustandswechsel stehen freier Heap und Stapelreserve auf der seriellen Schnittstelle, aber keine Adressen oder Zugangsdaten.
+
+## Dauerbetrieb
+
+`src/hal/diagnostics` schreibt beim Start den Grund des letzten Neustarts und jede Minute eine Zeile mit Laufzeit, freiem Heap, dessen Minimum, dem größten freien Block, den Stapelreserven und dem Speicherbedarf der Oberfläche.
+
+Das Display startet neu, wenn
+
+- die Oberfläche 20 s lang nicht weiterläuft,
+- der Netzwerk-Task Kern 0 so lange nicht freigibt,
+- der Netzwerk-Task 3 Minuten lang kein Lebenszeichen gibt.
 
 ## Grenzen
 

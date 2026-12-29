@@ -100,6 +100,16 @@ void onEntity(const EntityInfo & e, void * context) {
     }
 }
 
+bool isNotNeeded(const char * name, const char *, void *) {
+    const char * dot = strchr(name, '.');
+    for (const char * needed : {"designtemp", "offsettemp", "minflowtemp", "maxflowtemp", "targetflowtemp", "seltemp", "currtemp", "curroominfl", "boost", "controlmode", "heatingtype"}) {
+        if (dot && !strcmp(dot + 1, needed)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 ApiStatus readHeatCurve(EmsEspRestClient & client, uint8_t hc, bool fahrenheit, HeatCurveReading & out) {
@@ -110,7 +120,7 @@ ApiStatus readHeatCurve(EmsEspRestClient & client, uint8_t hc, bool fahrenheit, 
     char circuit[4] = "hc1";
     circuit[2]      = static_cast<char>('0' + hc);
     Target    target{out, fahrenheit, false};
-    ApiStatus status = readCircuitEntities(client, "thermostat", circuit, onEntity, &target);
+    ApiStatus status = readCircuitEntities(client, "thermostat", circuit, onEntity, &target, isNotNeeded);
     if (status != ApiStatus::Ok) {
         return status;
     }

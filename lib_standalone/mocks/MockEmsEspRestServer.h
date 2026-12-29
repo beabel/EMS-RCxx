@@ -37,6 +37,8 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
                                                  R"({"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158})";
     std::string                        settings = R"("readonlyMode":false,"fahrenheit":false)";
 
+    std::string ntp; ///< Abschnitt "ntp" in system/info, leer wie bei einem Gateway ohne Zeitserver
+    std::string rawInfo; ///< ersetzt die ganze Antwort auf system/info
     int         offline      = 0; ///< so viele Anfragen schlagen mit Netzwerkfehler fehl, -1 = alle
     bool        loseAnswer   = false; ///< führt den nächsten POST aus, die Antwort geht aber verloren
     int         forcedStatus = 0; ///< fester HTTP-Status für alle POST-Anfragen
@@ -151,8 +153,11 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         if (path == "system/info" && oldFormat) {
             return reply(R"({"System Info":{"version":"3.6.5"},"Settings":{"readonly mode":false},"Devices":[]})");
         }
+        if (path == "system/info" && !rawInfo.empty()) {
+            return reply(rawInfo);
+        }
         if (path == "system/info") {
-            return reply(R"({"system":{"version":"3.10.0","uptime":"000+01:00:00.000"},"settings":{"locale":"de",)" + settings
+            return reply(R"({"system":{"version":"3.10.0","uptime":"000+01:00:00.000"},"ntp":{)" + ntp + R"(},"settings":{"locale":"de",)" + settings
                          + R"(},"devices":[)" + devices + "]}");
         }
         if (path == "system/restart" || path == "system/format" || path.rfind("commands/", 0) == 0 || path.rfind("profiles/", 0) == 0) {

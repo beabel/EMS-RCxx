@@ -69,7 +69,8 @@ ApiStatus EmsEspRestClient::readJson(const char * path, const JsonDocument & fil
     if (status != ApiStatus::Ok) {
         return status;
     }
-    const DeserializationError error = deserializeJson(out, transport_.body(), DeserializationOption::Filter(filter));
+    LimitedReader              in(transport_.body(), kMaxResponse);
+    const DeserializationError error = deserializeJson(out, in, DeserializationOption::Filter(filter));
     transport_.close();
     return error ? ApiStatus::ParseError : ApiStatus::Ok;
 }
@@ -80,8 +81,8 @@ ApiStatus EmsEspRestClient::readMembers(const char * path, const JsonDocument & 
         return status;
     }
     // Nur die äußere Ebene wird hier zerlegt. Jeden Eintrag liest ArduinoJson, es hält genau nach dessen "}" an.
-    BodyReader & in   = transport_.body();
-    const auto   next = [&in]() {
+    LimitedReader in(transport_.body(), kMaxResponse);
+    const auto    next = [&in]() {
         int c;
         do {
             c = in.read();

@@ -1,13 +1,41 @@
 #include "hal/http_transport.h"
 
+#include <esp32-hal.h>
+
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
 namespace hal {
 
+namespace {
+
+constexpr uint32_t kResponseMs = 20 * 1000; // eine Antwort als Ganzes, sonst hielte ein tröpfelndes Gateway alles auf
+constexpr size_t   kYieldBytes = 8 * 1024;
+
+std::atomic<uint32_t> aliveAt{0};
+
+} // namespace
+
+void networkAlive() {
+    aliveAt = millis();
+}
+
+uint32_t networkSilentMs() {
+    const uint32_t at = aliveAt; // zuerst lesen, sonst könnte der Wert neuer sein als millis()
+    return millis() - at;
+}
+
 bool EspHttpTransport::Body::fill() {
     pos    = 0;
     length = 0;
+    if (millis() - startedAt > kResponseMs) {
+        return false;
+    }
+    if (unyielded >= kYieldBytes) { // Bei großen Antworten käme der Leerlauf-Task auf Kern 0 sonst nie dran
+        unyielded = 0;
+        vTaskDelay(1);
+    }
     while (length < sizeof(buffer)) {
         const int n = esp_http_client_read(client, buffer + length, static_cast<int>(sizeof(buffer) - length));
         if (n <= 0) {
@@ -15,6 +43,7 @@ bool EspHttpTransport::Body::fill() {
         }
         length += static_cast<size_t>(n);
     }
+    unyielded += length;
     return length != 0;
 }
 
@@ -40,6 +69,7 @@ size_t EspHttpTransport::Body::readBytes(char * target, size_t count) {
 }
 
 int EspHttpTransport::open(const core::HttpRequest & request) {
+    networkAlive();
     char url[192];
     const int urlLength = snprintf(url, sizeof(url), "http://%s%s", host_, request.path);
     if (host_[0] == '\0' || urlLength < 0 || static_cast<size_t>(urlLength) >= sizeof(url)) {
@@ -87,7 +117,8 @@ int EspHttpTransport::open(const core::HttpRequest & request) {
         close();
         return -1;
     }
-    body_.client = client_;
+    body_.client    = client_;
+    body_.startedAt = millis();
     body_.fill();
     // Reißt die Verbindung ab, würde aus "21.5" sonst unbemerkt "2". Längere Antworten sind JSON, dort fällt es auf.
     if (announced > 0 && announced <= static_cast<int64_t>(sizeof(body_.buffer)) && static_cast<int64_t>(body_.length) < announced) {
@@ -100,6 +131,7 @@ int EspHttpTransport::open(const core::HttpRequest & request) {
 void EspHttpTransport::close() {
     if (client_) {
         esp_http_client_close(client_);
+        esp_http_client_clear_response_buffer(client_); // ungelesene Reste ließen die nächste Anfrage abstürzen
     }
     body_.pos    = 0;
     body_.length = 0;

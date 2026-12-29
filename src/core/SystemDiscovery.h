@@ -21,6 +21,7 @@ struct SystemInfo {
     char       version[24];
     bool       writable;   ///< false im Nur-Lese-Modus oder wenn das Gateway ihn nicht meldet
     bool       fahrenheit; ///< Gateway rechnet in °F
+    uint32_t   clock;      ///< Uhrzeit des Gateways in Sekunden seit 1970 (UTC), 0 wenn sie nicht gestellt ist
     bool       truncated;  ///< mehr als kMaxDevices Geräte gemeldet, "devices" ist unvollständig
     DeviceInfo master;     ///< Hauptthermostat, deviceId 0 = keins
     DeviceInfo devices[kMaxDevices];

@@ -20,7 +20,7 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 - Without credentials the display opens the access point `EMS-RCxx-XXXX`. It is always protected with WPA2, and only the display shows its password (`setupCode`).
 - After new credentials are entered it stays open until 2 minutes after the first connection.
 - If WiFi is missing for 3 minutes, it opens again. Meanwhile the display keeps trying to connect, with pauses of 5 to 60 seconds.
-- The time of day comes from `pool.ntp.org`. Without internet access `localTime()` stays 0.
+- The time of day comes from `pool.ntp.org`. Without internet access the display takes the time from the gateway if its clock is synchronized. Otherwise `localTime()` stays 0.
 
 ## Gateway
 
@@ -35,6 +35,8 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 | `Online` | values are up to date | |
 
 - Main values are read every 10 s, an open list every 30 s, time programs every 2 minutes, the system every 5 minutes. 2 s after a write order the values are read again.
+- Refreshing a list only reads the values again. Names, limits and options stay until the list is reopened. With several thermostats this saves hundreds of requests per minute.
+- An answer may be at most 256 KB in size and take 20 s, otherwise it counts as unreadable.
 - Without a connection the main values are empty. An old value must not look like a current one.
 - Without a connection a write order is rejected immediately and never made up for later.
 - If an order reports `TransportError`, it may still have arrived.
@@ -50,6 +52,16 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 | HTTP buffers | 1 KB receive, 640 bytes send, 512 bytes read buffer |
 
 On every change of state, free heap and stack reserve are printed to the serial port, but no addresses or credentials.
+
+## Continuous operation
+
+`src/hal/diagnostics` prints the reason of the last restart at boot and one line every minute with uptime, free heap, its minimum, the largest free block, the stack reserves and the memory used by the user interface.
+
+The display restarts if
+
+- the user interface does not proceed for 20 s,
+- the network task does not release core 0 for that long,
+- the network task gives no sign of life for 3 minutes.
 
 ## Limitations
 

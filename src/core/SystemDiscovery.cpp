@@ -42,6 +42,8 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
         filter["system"]["version"]        = true;
         filter["settings"]["readonlyMode"] = true;
         filter["settings"]["fahrenheit"]   = true;
+        filter["ntp"]["NTPStatus"]         = true;
+        filter["ntp"]["timestamp"]         = true;
         JsonObject device                  = filter["devices"].add<JsonObject>();
         device["type"]                     = true;
         device["name"]                     = true;
@@ -60,6 +62,9 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
     snprintf(out.version, sizeof(out.version), "%s", doc["system"]["version"] | "");
     out.writable   = !(doc["settings"]["readonlyMode"] | true); // fehlt die Angabe, gilt nur lesen
     out.fahrenheit = doc["settings"]["fahrenheit"] | false;
+    if (!strcmp(doc["ntp"]["NTPStatus"] | "", "connected")) {
+        out.clock = doc["ntp"]["timestamp"] | 0U;
+    }
 
     bool thermostat = false;
     for (JsonObjectConst device : doc["devices"].as<JsonArrayConst>()) {

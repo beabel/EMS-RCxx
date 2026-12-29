@@ -6,8 +6,8 @@
 #include <PBKDF2_HMACBuilder.h>
 #include <SHA2Builder.h>
 #include <WiFi.h>
+#include <esp_heap_caps.h>
 #include <esp_http_server.h>
-#include <esp_ota_ops.h>
 
 #include <algorithm>
 #include <atomic>
@@ -15,14 +15,10 @@
 #include <memory>
 #include <new>
 
-#include "hal/board.h"
 #include "app/firmware_receiver.h"
+#include "hal/board.h"
+#include "hal/diagnostics.h"
 #include "web_page.h" // erzeugt scripts/build_web.py
-
-// Eine neue Firmware gilt erst als gut, wenn loop() sie bestätigt. Stürzt sie vorher ab, startet wieder die alte.
-extern "C" bool verifyRollbackLater() {
-    return true;
-}
 
 namespace web {
 
@@ -30,8 +26,8 @@ namespace {
 
 constexpr uint32_t kStackSize        = 8192;
 constexpr uint32_t kHashRounds       = 2000;
-constexpr uint32_t kConfirmAfterMs   = 30 * 1000;
 constexpr uint32_t kRestartDelayMs   = 1000;
+constexpr size_t   kBlockNeeded      = 12 * 1024; // für eine Antwort samt JSON, Listen und Kopfzeilen
 constexpr size_t   kUploadChunk      = 1024;
 constexpr uint8_t  kUploadTimeouts   = 6; // je 5 s ohne Daten
 
@@ -59,6 +55,7 @@ class Esp32Platform : public Platform {
         return ESP.getFreeHeap();
     }
     void restart() override {
+        hal::confirmFirmware(); // wer hier neu starten kann, hat eine bedienbare Firmware
         restartAt = (millis() + kRestartDelayMs) | 1;
     }
 };
@@ -130,6 +127,9 @@ esp_err_t refuse(httpd_req_t * req, int status, const char * body) {
 esp_err_t handleApi(httpd_req_t * req) {
     if (req->content_len > WebApi::kMaxBody) {
         return refuse(req, 413, R"({"error":"tooLarge"})");
+    }
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kBlockNeeded) {
+        return refuse(req, 503, R"({"error":"memory"})"); // sonst endet ein fehlgeschlagenes new im Neustart
     }
     char   body[WebApi::kMaxBody + 1];
     size_t length = 0;
@@ -286,12 +286,6 @@ bool loop() {
     if (accessPoint != dnsRunning) {
         accessPoint ? static_cast<void>(dns.start()) : dns.stop();
         dnsRunning = accessPoint;
-    }
-
-    static bool confirmed = false;
-    if (!confirmed && now > kConfirmAfterMs) {
-        esp_ota_mark_app_valid_cancel_rollback();
-        confirmed = true;
     }
 
     const uint32_t restart = restartAt;

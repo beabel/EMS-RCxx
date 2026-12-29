@@ -25,6 +25,10 @@ struct EntityInfo {
 
 using EntityHandler = void (*)(const EntityInfo & entity, void * context);
 
+/// Fragt vor dem einzelnen Nachlesen, ob das nötig ist. Jede Entität kostet dann bis zu acht Anfragen.
+/// true = nicht nachlesen, weil der Aufrufer die Beschreibung schon hat (nur der Wert ist neu) oder sie nicht braucht.
+using EntityKnown = bool (*)(const char * name, const char * value, void * context);
+
 /// Liest alle Entitäten eines Gerätetyps, z. B. "thermostat" oder "mixer", und meldet sie einzeln.
 /// Es liegt immer nur eine im RAM, die ganze Liste kann über 50 KB groß sein.
 ///
@@ -33,11 +37,12 @@ using EntityHandler = void (*)(const EntityInfo & entity, void * context);
 /// Was in der Liste fehlt, wird einzeln nachgelesen.
 ///
 /// Daraus entsteht, was das Display anzeigt und ändern lässt: alles, was "writable" ist, auch Urlaub und
-/// Zeitprogramme, auf jedem Heizkreis. Das Fernthermostat spielt dafür keine Rolle, es liefert nur den Messwert.
-[[nodiscard]] ApiStatus readEntities(EmsEspRestClient & client, const char * device, EntityHandler handler, void * context);
+/// Zeitprogramme, auf jedem Heizkreis, den dieses Display verwaltet. Das Fernthermostat spielt dafür keine Rolle, es liefert nur den Messwert.
+[[nodiscard]] ApiStatus readEntities(EmsEspRestClient & client, const char * device, EntityHandler handler, void * context, EntityKnown known = nullptr);
 
 /// Wie readEntities(), aber nur für einen Kreis, z. B. "hc2" oder "dhw". Für das kleine Display.
-[[nodiscard]] ApiStatus readCircuitEntities(EmsEspRestClient & client, const char * device, const char * circuit, EntityHandler handler, void * context);
+[[nodiscard]] ApiStatus readCircuitEntities(EmsEspRestClient & client, const char * device, const char * circuit, EntityHandler handler, void * context,
+                                            EntityKnown known = nullptr);
 
 /// Baut den Schreibpfad, z. B. ("thermostat", "dhw.holidays") -> "/api/thermostat/dhw/holidays".
 bool entityPath(const char * device, const char * name, char * out, size_t size);

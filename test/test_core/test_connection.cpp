@@ -494,6 +494,60 @@ void test_large_display_lists() {
     TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc1.mode"));
 }
 
+void test_refreshing_a_list_spares_the_gateway() {
+    Plant       plant;
+    std::string second = "{";
+    for (int i = 0; i < 40; i++) { // "entities" liefert nur das erste Gerät je Typ, dieses hier fehlt dort
+        const std::string name = "raum" + std::to_string(i);
+        second += (i ? "," : "") + entity(name.c_str(), R"("type":"number","value":20.5,"uom":"°C","writeable":false)");
+    }
+    plant.gateway.deviceEntities.push_back({"thermostat", second + "}"});
+    plant.run(3000);
+    plant.service.openList(List::Info);
+    plant.run(20000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "raum39"));
+    const size_t   size     = plant.service.listSize();
+    const uint32_t revision = plant.service.listRevision();
+
+    plant.gateway.received.clear();
+    plant.run(60000);
+    TEST_ASSERT_LESS_THAN(40, plant.gateway.received.size());
+    TEST_ASSERT_EQUAL(size, plant.service.listSize());
+    TEST_ASSERT_EQUAL(revision, plant.service.listRevision());
+
+    std::string &     text = plant.gateway.deviceEntities.back().second;
+    const std::string old  = "\"value\":20.5";
+    text.replace(text.rfind(old), old.size(), "\"value\":18.75");
+    plant.run(HeatingServiceImpl::kListMs + 5000);
+    Item item;
+    TEST_ASSERT_TRUE(plant.service.item(static_cast<size_t>(plant.find("thermostat", "raum39")), item));
+    TEST_ASSERT_EQUAL_STRING("18.75", item.value);
+    TEST_ASSERT_EQUAL_STRING("°C", item.unit);
+    TEST_ASSERT_EQUAL(size, plant.service.listSize());
+}
+
+void test_huge_or_nested_answer_is_an_error() {
+    for (const std::string & answer : {R"({"system":{"version":")" + std::string(300000, 'x') + "\"}}", std::string(5000, '['), "{" + std::string(300000, ' ') + "}"}) {
+        Plant plant;
+        plant.gateway.rawInfo = answer;
+        plant.run(3000);
+        TEST_ASSERT_TRUE(plant.service.link() == Link::GatewayUnreachable);
+        plant.gateway.rawInfo.clear();
+        plant.run(HeatingServiceImpl::kMaxRetryMs + 1000);
+        TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+    }
+}
+
+void test_clock_only_from_synchronized_gateway() {
+    for (const bool synchronized : {true, false}) {
+        Plant plant;
+        plant.gateway.ntp = std::string("\"NTPStatus\":\"") + (synchronized ? "connected" : "disconnected") + "\",\"timestamp\":1800000000";
+        plant.run(3000);
+        TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
+        TEST_ASSERT_EQUAL_UINT32(synchronized ? 1800000000U : 0U, plant.service.gatewayClock());
+    }
+}
+
 void test_write_is_blocked_in_safe_mode() {
     Plant plant(core::WritePolicy::TestEntitiesOnly);
     plant.run(3000);
@@ -637,6 +691,9 @@ void run_connection_tests() {
     RUN_TEST(test_small_display_reads_only_its_circuit);
     RUN_TEST(test_large_display_week_program_per_circuit);
     RUN_TEST(test_large_display_lists);
+    RUN_TEST(test_refreshing_a_list_spares_the_gateway);
+    RUN_TEST(test_huge_or_nested_answer_is_an_error);
+    RUN_TEST(test_clock_only_from_synchronized_gateway);
     RUN_TEST(test_write_reaches_gateway_once_and_is_read_back);
     RUN_TEST(test_week_program_is_read_when_available);
     RUN_TEST(test_changed_target_is_temporary_only_where_the_controller_can);

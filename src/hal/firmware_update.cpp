@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "hal/diagnostics.h"
+
 namespace hal {
 
 namespace {
@@ -30,6 +32,7 @@ size_t OtaTarget::capacity() {
 }
 
 bool OtaTarget::begin() {
+    confirmFirmware(); // vorher nimmt der ESP32 kein weiteres Update an
     partition_ = esp_ota_get_next_update_partition(nullptr);
     esp_rom_md5_init(&md5_);
     return partition_ && esp_ota_begin(partition_, OTA_WITH_SEQUENTIAL_WRITES, &handle_) == ESP_OK;
@@ -96,6 +99,7 @@ int HttpsDownloader::open(const char * url) {
             return -1;
         }
         esp_http_client_close(client_);
+        esp_http_client_clear_response_buffer(client_); // sonst stünde der Inhalt der Weiterleitung vor der Firmware
         if (esp_http_client_set_url(client_, location_) != ESP_OK) {
             return -1;
         }

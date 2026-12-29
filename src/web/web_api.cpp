@@ -439,6 +439,10 @@ int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocum
         return fail(out, 500, "save");
     }
     toHex(hash, sizeof(hash), settings.webPassword + 2 * kSaltSize);
+    // Das Rechnen dauert. Was inzwischen am Display geändert wurde, darf nicht verloren gehen.
+    app::Settings latest = settings_.load();
+    copyText(latest.webPassword, settings.webPassword);
+    settings = latest;
     if (!settings_.save(settings)) {
         return fail(out, 500, "save");
     }

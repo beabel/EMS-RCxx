@@ -24,6 +24,7 @@ Nichts davon ist bisher an echter Hardware geprüft. Miss den Stecker nach, bevo
 | --- | --- | --- | --- |
 | Controller | ESP32 | ESP32-S3 | ESP32-S3 |
 | Flash / PSRAM | 4 MB / keiner | 16 MB / 8 MB | 16 MB / 8 MB |
+| Platz je Firmware | 1984 KB (`boards/partitions_4MB.csv`) | 6400 KB | 6400 KB |
 | Display | SPI, ILI9341 oder ST7789 | RGB, 16 Bit | RGB, 16 Bit |
 | Touch | XPT2046, Pins 25/32/39, CS 33 | GT911, SDA 19, SCL 20, Reset 38 | XPT2046, CLK 12, MISO 13, MOSI 11, CS 38 |
 | Beleuchtung | GPIO 21 | GPIO 2 | GPIO 2 (Annahme) |

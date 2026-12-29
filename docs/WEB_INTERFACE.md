@@ -53,7 +53,7 @@ Unter „Gerät“ gibt es zwei Wege:
 - **Von GitHub:** Das Display liest `firmware.json` aus den Releases dieses Repositorys und bietet nur die Datei für das eigene Board an. Es sucht erst, wenn jemand die Seite öffnet, und installiert nur auf Klick. Das Repository muss öffentlich sein, ein Zugangstoken gibt es nicht.
 - **Eigene Datei:** `.bin` hochladen, auf Wunsch zusammen mit der `.md5`. Eigene Builds liegen unter `.pio/build/<Umgebung>/firmware.bin`.
 
-Umgeschaltet wird erst, wenn Größe, Board-Kennung, Prüfsumme der Firmware und MD5-Summe stimmen. Sonst bleibt die alte Version aktiv. Läuft die neue nicht mindestens 30 Sekunden, startet beim nächsten Neustart wieder die alte. Die Einstellungen bleiben erhalten.
+Umgeschaltet wird erst, wenn Größe, Board-Kennung, Prüfsumme der Firmware und MD5-Summe stimmen. Sonst bleibt die alte Version aktiv. Die neue muss sich erst bewähren: 1 Minute Verbindung zum Gateway, 5 Minuten Laufzeit oder ein Neustart über die Weboberfläche. Vorher bringt jeder Neustart die alte zurück, auch ein Absturz oder ein gezogener Stecker. Läuft die Anzeige nicht, bestätigt sich die neue Version nicht von selbst. Die Einstellungen bleiben erhalten.
 
 Die MD5-Summe erkennt beschädigte Dateien, aber keine gefälschten. Beim Weg über GitHub prüft das Display deshalb das HTTPS-Zertifikat und lädt nur von `github.com` und `*.githubusercontent.com`. Signiert ist die Firmware nicht: Wer Releases im Repository anlegen darf, bestimmt, was angeboten wird.
 

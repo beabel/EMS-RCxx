@@ -6,6 +6,7 @@
 #include "app/remote_job.h"
 #include "hal/board.h"
 #include "hal/curve_store.h"
+#include "hal/diagnostics.h"
 #include "hal/display.h"
 #include "hal/firmware_update.h"
 #include "hal/http_transport.h"
@@ -49,6 +50,7 @@ app::HeatCurveJob heatCurve(heating, settings, curveStore, roomTemperature);
 
 void setup() {
     Serial.begin(115200);
+    hal::diagnosticsBegin();
     if (!settings.begin()) {
         Serial.println("Einstellungen lassen sich nicht speichern");
     }
@@ -73,10 +75,12 @@ void setup() {
     if (!hal::startNetworkTask(wifi, heating)) {
         Serial.println("Netzwerk-Task startet nicht");
     }
+    hal::watchdogBegin();
 }
 
 void loop() {
     web::loop();
+    hal::diagnosticsUpdate(heating.link() == app::Link::Online, displayReady);
     hal::displayButton();
     if (!displayReady) {
         delay(5);

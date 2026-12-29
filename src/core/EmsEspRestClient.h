@@ -24,6 +24,9 @@ enum class ApiStatus {
 /// Zugriff auf die REST-API des EMS-ESP-Gateways. Jede Anfrage läuft durch den Schreibschutz.
 class EmsEspRestClient {
   public:
+    /// Längere Antworten gelten als unlesbar. Die größte echte ist die Liste eines Gerätes mit gut 60 KB.
+    static constexpr size_t kMaxResponse = 256 * 1024;
+
     /// Normalfall: Der Schreibschutz folgt fest dem Build-Flag TEST_SAFE_MODE und ist zur Laufzeit nicht änderbar.
     EmsEspRestClient(HttpTransport & transport, const char * apiKey)
         : EmsEspRestClient(transport, apiKey, kBuildWritePolicy, kBuildSingleCircuit, 0) {

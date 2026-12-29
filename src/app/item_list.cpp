@@ -67,26 +67,61 @@ bool ItemList::add(const char * device, const core::EntityInfo & e, size_t maxBy
     node->hasRange    = e.hasRange;
 
     char *     out    = node->text();
-    const auto append = [&out](const char * text) {
+    const auto put = [&out](const char * text) {
         const size_t n = strlen(text) + 1;
         memcpy(out, text, n);
         out += n;
     };
     for (const char * text : fixed) {
-        append(text);
+        put(text);
     }
     size_t copied = 0;
     for (JsonVariantConst option : e.options) {
         if (copied++ < options) {
-            append(option | "");
+            put(option | "");
         }
     }
 
+    append(node, size);
+    return true;
+}
+
+bool ItemList::addUpdated(const ItemList & source, const char * device, const char * name, const char * value, size_t maxBytes) {
+    const Node * old = source.first_;
+    while (old && (strcmp(old->text(), device) != 0 || strcmp(following(old->text()), name) != 0)) {
+        old = old->next;
+    }
+    if (old == nullptr) {
+        return true;
+    }
+    const char * oldValue = following(following(following(following(old->text())))); // nach Gerät, Name, Bezeichnung, Einheit
+    const size_t before   = static_cast<size_t>(oldValue - old->text());
+    const size_t oldSize  = strlen(oldValue) + 1;
+    const size_t newSize  = strlen(value) + 1;
+    const size_t length   = old->textSize - oldSize + newSize;
+    const size_t size     = sizeof(Node) + length;
+    if (length > UINT16_MAX || bytes_ + size > maxBytes) {
+        return false;
+    }
+    auto * node = static_cast<Node *>(malloc(size));
+    if (node == nullptr) {
+        return false;
+    }
+    *node          = *old;
+    node->next     = nullptr;
+    node->textSize = static_cast<uint16_t>(length);
+    memcpy(node->text(), old->text(), before);
+    memcpy(node->text() + before, value, newSize);
+    memcpy(node->text() + before + newSize, oldValue + oldSize, old->textSize - before - oldSize);
+    append(node, size);
+    return true;
+}
+
+void ItemList::append(Node * node, size_t size) {
     (last_ ? last_->next : first_) = node;
     last_                          = node;
     count_++;
     bytes_ += size;
-    return true;
 }
 
 void ItemList::clear() {
