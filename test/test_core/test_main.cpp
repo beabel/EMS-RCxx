@@ -2,6 +2,7 @@
 
 void run_safety_guard_tests();
 void run_core_logic_tests();
+void run_heat_curve_tests();
 
 void setUp() {
 }
@@ -12,5 +13,6 @@ int main() {
     UNITY_BEGIN();
     run_safety_guard_tests();
     run_core_logic_tests();
+    run_heat_curve_tests();
     return UNITY_END();
 }
