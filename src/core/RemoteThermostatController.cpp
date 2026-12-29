@@ -111,16 +111,23 @@ RemoteOptions RemoteThermostatController::options(uint8_t hc, uint32_t now) {
         }
         break;
     }
-    out.result = out.count ? RemoteResult::Ok : RemoteResult::UnsupportedMaster;
+    if (out.count == 0) {
+        return fail(RemoteResult::UnsupportedMaster);
+    }
+
+    if (readAssignment(client_, system, hc, out.assignment) != ApiStatus::Ok) {
+        return fail(RemoteResult::GatewayError);
+    }
+    out.result = out.assignment == CircuitAssignment::Free ? RemoteResult::Ok : RemoteResult::ConfirmationRequired;
     return out;
 }
 
-RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile, uint32_t now) {
+RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile, uint32_t now, bool confirmed) {
     if (state_ != State::Off) {
         return RemoteResult::AlreadyRunning;
     }
     const RemoteOptions available = options(hc, now);
-    if (available.result != RemoteResult::Ok) {
+    if (available.result != RemoteResult::Ok && !(confirmed && available.result == RemoteResult::ConfirmationRequired)) {
         return available.result;
     }
     const RemoteProfile * chosen = nullptr;

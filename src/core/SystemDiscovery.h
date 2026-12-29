@@ -39,4 +39,15 @@ struct SystemInfo {
 /// Liest die Anlage aus, ohne Annahmen über Hersteller, Regler oder Zahl der Heizkreise. Sendet ausschließlich GET.
 [[nodiscard]] ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out);
 
+/// Wer im Raum eines Heizkreises misst
+enum class CircuitAssignment {
+    Unknown,    ///< nicht feststellbar, etwa weil das Gateway gerade erst gestartet ist
+    Free,       ///< niemand misst dort
+    Master,     ///< der Hauptregler sitzt in diesem Heizkreis und misst die Raumtemperatur selbst
+    RoomDevice, ///< Raumgerät vorhanden oder eingetragen, auch wenn das Gateway es gerade nicht sieht
+};
+
+/// Erkennt aus den EMS-Werten, wem ein Heizkreis zugeordnet ist. Liest nur.
+[[nodiscard]] ApiStatus readAssignment(EmsEspRestClient & client, const SystemInfo & system, uint8_t hc, CircuitAssignment & out);
+
 } // namespace core

@@ -20,19 +20,38 @@ bool isOneOf(string_view value, const string_view (&list)[N]) {
     return false;
 }
 
-constexpr string_view kHeatingDevices[] = {"boiler", "thermostat", "mixer", "solar", "heatpump", "heatsource", "water", "ventilation", "pool"};
+constexpr string_view kHeatingDevices[] = {"boiler", "thermostat", "mixer", "solar", "heatpump", "heatsource", "water", "ventilation", "pool",
+                                           "controller", "connect", "gateway", "switch", "alert", "extension"};
 constexpr string_view kLists[]          = {"info", "values", "entities"};
 constexpr string_view kReserved[]       = {"info", "values", "entities", "commands", "metrics"};
 
 // Mit angehängtem Attribut sucht EMS-ESP nur nach einem Wert und führt keinen Befehl aus.
-constexpr string_view kAttributes[] = {"value", "enum", "storage"};
+constexpr string_view kAttributes[] = {"value", "enum", "storage", "type", "fullname", "uom", "min", "max", "readable", "writeable"};
 
-// hc1..hc8 oder dhw, dhw1..dhw9
+// Kreise, wie EMS-ESP sie benennt: Heizkreis, Warmwasser, Wärmeerzeuger einer Kaskade und Quellen
+constexpr struct {
+    string_view prefix;
+    int         max;
+} kCircuits[] = {{"hc", 8}, {"dhw", 10}, {"ahs", 1}, {"hs", 16}, {"src", 16}};
+
 bool isCircuit(string_view s) {
-    if (s.size() == 3 && s.substr(0, 2) == "hc") {
-        return s[2] >= '1' && s[2] <= '8';
+    if (s == "dhw") {
+        return true;
     }
-    return s == "dhw" || (s.size() == 4 && s.substr(0, 3) == "dhw" && s[3] >= '1' && s[3] <= '9');
+    for (const auto & circuit : kCircuits) {
+        const size_t length = circuit.prefix.size();
+        if (s.size() <= length || s.size() > length + 2 || s.substr(0, length) != circuit.prefix || s[length] == '0') {
+            continue;
+        }
+        int number = 0;
+        for (const char c : s.substr(length)) {
+            number = c >= '0' && c <= '9' ? number * 10 + (c - '0') : 1000;
+        }
+        if (number <= circuit.max) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool isEntity(string_view s) {
@@ -138,7 +157,8 @@ bool isInSingleCircuitScope(const char * path, uint8_t hc) {
         return false;
     }
     if (count >= 3 && isCircuit(s[1])) {
-        return s[1][0] == 'd' || s[1][2] == '0' + hc; // dhw oder der eigene hc
+        const bool heatingCircuit = s[1].substr(0, 2) == "hc";
+        return heatingCircuit ? s[1][2] == '0' + hc : s[1].substr(0, 3) == "dhw";
     }
     return isSystemWideHoliday(path);
 }

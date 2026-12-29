@@ -29,6 +29,8 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
 
     std::map<std::string, std::string> values;  ///< "thermostat/hc1/control" -> "RC310"
     std::map<std::string, std::string> entityLists; ///< "thermostat/entities" -> JSON
+    /// Mehrere Geräte je Typ: {"thermostat", {"hc1.seltemp":{...}}}, Reihenfolge wie im Gateway erkannt
+    std::vector<std::pair<std::string, std::string>> deviceEntities;
     std::map<std::string, std::string> storage; ///< Custom Entities: Name -> "ram", "nvs" oder "ems"
     std::string                        controlOptions = R"(["RC310","RC200","RC100","RC100H","TC100"])";
     std::string                        devices = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},)"
@@ -160,6 +162,11 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         if (entityLists.count(path)) {
             return reply(entityLists[path]);
         }
+        const size_t end = path.rfind('/');
+        const size_t dev = path.find('/');
+        if (end != std::string::npos && modelled(path.substr(0, dev)) && (path.substr(end) == "/entities" || path.substr(end) == "/values")) {
+            return listing(path.substr(0, dev), end > dev ? path.substr(dev + 1, end - dev - 1) : "", path.substr(end) == "/values");
+        }
         if (path == "thermostat/values") {
             return reply(circuits());
         }
@@ -167,6 +174,68 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
             return read(path);
         }
         return write(path, value);
+    }
+
+    bool modelled(const std::string & type) const {
+        for (const auto & device : deviceEntities) {
+            if (device.first == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Wie EMSESP::get_device_value_info und EMSdevice::export_values: "values" fasst alle Geräte des Typs zusammen,
+    // "entities" liefert nur das erste, das zur Anfrage etwas hat.
+    int listing(const std::string & type, const std::string & circuit, bool merged) {
+        JsonDocument out;
+        out.to<JsonObject>();
+        for (const auto & device : deviceEntities) {
+            if (device.first != type) {
+                continue;
+            }
+            JsonDocument in;
+            deserializeJson(in, device.second);
+            for (JsonPair entity : in.as<JsonObject>()) {
+                const std::string name = entity.key().c_str();
+                const size_t      dot  = name.find('.');
+                const std::string own  = dot == std::string::npos ? "" : name.substr(0, dot);
+                const std::string key  = dot == std::string::npos ? name : name.substr(dot + 1);
+                if (!circuit.empty() && own != circuit) {
+                    continue;
+                }
+                if (!merged) {
+                    out[circuit.empty() ? name : key] = entity.value();
+                } else {
+                    JsonObject target = !circuit.empty() || own.empty() ? out.as<JsonObject>() : (out[own].is<JsonObject>() ? out[own].as<JsonObject>() : out[own].to<JsonObject>());
+                    if (!entity.value()["value"].isNull()) {
+                        target[key] = entity.value()["value"];
+                    }
+                }
+            }
+            if (!merged && out.size()) {
+                break;
+            }
+        }
+        std::string text;
+        serializeJson(out, text);
+        return out.size() ? reply(text) : 400;
+    }
+
+    // Ein Attribut des ersten Geräts, das die Entität kennt
+    int modelledAttribute(const std::string & entity, const std::string & attribute) {
+        std::string name = entity.substr(entity.find('/') + 1);
+        for (char & c : name) {
+            c = c == '/' ? '.' : c;
+        }
+        for (const auto & device : deviceEntities) {
+            JsonDocument in;
+            deserializeJson(in, device.second);
+            if (device.first == entity.substr(0, entity.find('/')) && !in[name].isNull()) {
+                return in[name][attribute].isNull() ? 400 : reply(in[name][attribute].as<std::string>());
+            }
+        }
+        return 404;
     }
 
     std::string circuits() const {
@@ -188,7 +257,7 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         const auto        found     = values.find(entity);
         const bool        hidden    = !remotetempReadable && path.find("/remotetemp/") != std::string::npos;
         if (found == values.end() || hidden) {
-            return 404;
+            return hidden ? 404 : modelledAttribute(entity, attribute);
         }
         if (attribute == "value") {
             return reply(found->second);
@@ -199,7 +268,7 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         if (attribute == "storage" && entity.rfind("custom/", 0) == 0 && !storage[entity.substr(7)].empty()) {
             return reply(storage[entity.substr(7)]);
         }
-        return 404;
+        return modelledAttribute(entity, attribute);
     }
 
     int write(const std::string & path, const std::string & value) {

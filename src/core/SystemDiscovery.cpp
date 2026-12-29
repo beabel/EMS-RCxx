@@ -114,4 +114,70 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
     return ApiStatus::Ok;
 }
 
+ApiStatus readAssignment(EmsEspRestClient & client, const SystemInfo & system, uint8_t hc, CircuitAssignment & out) {
+    out = CircuitAssignment::Unknown;
+    if (system.hasPhysicalRemote(hc)) {
+        out = CircuitAssignment::RoomDevice;
+        return ApiStatus::Ok;
+    }
+
+    char       path[56];
+    char       control[32];
+    char       number[16];
+    const auto read = [&](const char * entity, char * text, size_t size) {
+        snprintf(path, sizeof(path), "/api/thermostat/hc%u/%s/value", static_cast<unsigned>(hc), entity);
+        const ApiStatus status = client.readText(path, text, size);
+        return status == ApiStatus::TransportError || status == ApiStatus::Unauthorized ? status : ApiStatus::Ok; // sonst: kein Wert
+    };
+
+    ApiStatus status = read("control", control, sizeof(control));
+    if (status != ApiStatus::Ok) {
+        return status;
+    }
+
+    // Der erste Eintrag der Auswahl bedeutet "kein Raumgerät", sein Text ist übersetzt ("off", "aus").
+    // Nur beim RC300/RC310 steht dort der Regler selbst. RC30 und einfache Regler haben "control" gar nicht.
+    JsonDocument all;
+    JsonDocument options;
+    all.set(true);
+    snprintf(path, sizeof(path), "/api/thermostat/hc%u/control/enum", static_cast<unsigned>(hc));
+    status = client.readJson(path, all, options);
+    if (status == ApiStatus::TransportError || status == ApiStatus::Unauthorized) {
+        return status;
+    }
+    if (status == ApiStatus::Ok) {
+        const char * name = control;
+        if (control[0] >= '0' && control[0] <= '9') { // Gateway ist auf Zahlen statt Texte eingestellt
+            name = options[atoi(control)] | "";
+        }
+        bool known = false;
+        for (JsonVariantConst option : options.as<JsonArrayConst>()) {
+            known = known || !strcmp(option | "", name);
+        }
+        if (!known || name[0] == '\0' || !strcmp(name, "-")) {
+            return ApiStatus::Ok; // Unknown
+        }
+        if (strcmp(name, "RC310") && strcmp(name, "RC3x") && strcmp(name, options[0] | "")) {
+            out = CircuitAssignment::RoomDevice;
+            return ApiStatus::Ok;
+        }
+    }
+
+    // Kein Raumgerät im Spiel. Eine Raumtemperatur kann dann nur der Hauptregler messen. Sitzt er am Kessel oder in
+    // einem anderen Heizkreis, meldet er hier keine. Die Solltemperatur kommt im selben Telegramm. Fehlt sie auch,
+    // hat das Gateway noch nichts empfangen.
+    status = read("currtemp", number, sizeof(number));
+    if (status == ApiStatus::Ok && strtof(number, nullptr) > 0) {
+        out = CircuitAssignment::Master;
+        return ApiStatus::Ok;
+    }
+    if (status == ApiStatus::Ok) {
+        status = read("seltemp", number, sizeof(number));
+        if (status == ApiStatus::Ok && number[0] != '\0') {
+            out = CircuitAssignment::Free;
+        }
+    }
+    return status;
+}
+
 } // namespace core

@@ -29,12 +29,15 @@ enum class RemoteResult {
     ProfileNotAvailable, ///< passt nicht zu Hauptthermostat und Sensor
     AlreadyRunning,
     UnsupportedFirmware,
+    ConfirmationRequired, ///< möglich, im Kreis misst aber schon jemand, siehe RemoteOptions::assignment
     GatewayError,
 };
 
 struct RemoteOptions {
     static constexpr uint8_t kMax = 4;
-    RemoteResult             result = RemoteResult::GatewayError;
+    /// ConfirmationRequired: profiles ist gefüllt, start() verlangt aber die ausdrückliche Zustimmung
+    RemoteResult             result     = RemoteResult::GatewayError;
+    CircuitAssignment        assignment = CircuitAssignment::Unknown;
     const RemoteProfile *    profiles[kMax] = {}; ///< Vorschlag zuerst
     uint8_t                  count          = 0;
     bool                     fahrenheit     = false;
@@ -84,7 +87,8 @@ class RemoteThermostatController {
     RemoteOptions options(uint8_t hc, uint32_t now);
 
     /// Prüft alles noch einmal frisch und startet. Schlägt ein Schritt fehl, wird zurückgenommen.
-    RemoteResult start(uint8_t hc, const char * profile, uint32_t now);
+    /// confirmed nur setzen, wenn der Benutzer der Übernahme eines schon zugeordneten Kreises zugestimmt hat.
+    RemoteResult start(uint8_t hc, const char * profile, uint32_t now, bool confirmed = false);
 
     /// Führt nach einem Neustart die gespeicherte Sitzung fort.
     void resume(const RemoteSession & session, uint32_t now);

@@ -31,6 +31,10 @@ Lege die Testentitäten im Gateway mit Speicherort **RAM** an.
 
 Angezeigt und änderbar ist alles, was das Gateway als Entität meldet und als änderbar kennzeichnet, auf jedem Heizkreis und beim Warmwasser. Dazu gehören Urlaub, Feiertage und Zeitprogramme. `EntityCatalog` liest das zur Laufzeit aus, es gibt keine feste Liste je Regler. Meldet das Gateway für einen Regler keine änderbare Urlaubs-Entität, kann auch das Display keine anbieten.
 
+Gibt es mehrere Geräte eines Typs, etwa Regler und Raumgeräte oder drei Mischermodule, nennt das Gateway in seinen Listen nur das erste passende Gerät. `readEntities()` liest deshalb jeden Kreis einzeln, vergleicht mit den vorhandenen Werten und holt Fehlendes einzeln nach. Für nur einen Kreis gibt es `readCircuitEntities()`.
+
+Manche Einstellungen sind änderbar, haben aber noch keinen Wert, beim RC300 zum Beispiel `absent`. Sie werden mit leerem `value` gemeldet. Die Oberfläche zeigt dann "unbekannt" und nicht "aus". Auswahltexte kommen in der Sprache des Gateways, also nie im Code mit festen Texten vergleichen.
+
 Ausnahme ist das kleine 2,8"-Display. Mit `-DDEVICE_ROLE_SINGLE_ZONE_RC2XX=1` ändert es nur den einen Heizkreis, der ihm mit `assignCircuit()` zugewiesen ist, dazu Warmwasser (`dhw`) und Urlaub. Andere Heizkreise und Kesseleinstellungen lehnt der Client mit `OutsideCircuit` ab. Lesen darf es alles.
 
 `thermostat/absent` und `thermostat/vacations` gehören zu keinem Heizkreis und können die ganze Anlage betreffen. `isSystemWideHoliday()` erkennt sie, die Oberfläche muss darauf hinweisen. Ihre Wirkung ist an einer echten Anlage noch ungeprüft.
@@ -50,6 +54,15 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
   | FW120 und ähnliche | FB10 | FB10 |
 
 - Bei RC200 ist `restrictsMaster` gesetzt: Der RC300/RC310 schränkt dann seine eigenen Einstellungen für den Heizkreis ein. Die Oberfläche muss darauf hinweisen.
+- `readAssignment()` erkennt aus den EMS-Werten, wer im Raum eines Heizkreises misst. Ein Raumgerät am Bus oder in `control` ergibt `RoomDevice`. Ist keines da und es gibt trotzdem eine gemessene Raumtemperatur (`currtemp`), sitzt der Hauptregler dort: `Master`. Meldet er keine, hängt er am Kessel oder in einem anderen Kreis: `Free`.
+
+  | Hauptregler | Grundlage |
+  | --- | --- |
+  | RC300, RC310 | an einer echten Anlage gesehen (HK2 mit RC300 im Raum); ohne Raumtemperatur nur aus Beispieltelegrammen im EMS-ESP-Quellcode |
+  | RC35 | im EMS-ESP-Quellcode beschrieben ("0x7D00 if thermostat is mounted on boiler") |
+  | BC400, UI800, Junkers/Bosch FW, RC30 | gleiche Regel, aus dem Quellcode abgeleitet, an keiner Anlage geprüft |
+
+- Bei `Master`, `RoomDevice` ohne erreichbares Gerät und `Unknown` liefert `options()` das Ergebnis `ConfirmationRequired`, und `start()` braucht `confirmed = true`. `Unknown` kommt vor, wenn das Gateway noch keine Werte empfangen hat oder eine unbekannte Einstellung meldet. Anzeigen und Bedienen des Kreises ist davon unabhängig.
 - Der Start wird verweigert bei Nur-Lese-Modus, fehlendem Hauptthermostat, echtem Raumgerät im selben Heizkreis oder wenn schon eine andere Quelle `remotetemp` liefert.
 - Der Ausgangswert von `control` wird vor dem ersten Schreiben dauerhaft gesichert.
 - Gesendet wird alle 60 Sekunden. EMS-ESP verwirft gleiche Werte, die innerhalb von 55 Sekunden kommen.
@@ -65,7 +78,8 @@ Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk
 ## Annahmen und Grenzen
 
 - Regler, Heizkreise, Raumgeräte und die Auswahl für `control` werden immer am Gateway abgefragt. Keine bestimmte Anlage wird vorausgesetzt.
-- Pfade und Verhalten sind am Quellcode von EMS-ESP32 3.10.0-dev.41 geprüft, die benutzten Antwortfelder auch an 3.7.0, 3.7.2, 3.8.0 und 3.9.1. An einer echten Anlage lief es noch nicht.
+- Pfade und Verhalten sind am Quellcode von EMS-ESP32 3.10.0-dev.41 geprüft, die benutzten Antwortfelder auch an 3.7.0, 3.7.2, 3.8.0 und 3.9.1. An einer echten Anlage wurden nur die Antworten gelesen (RC300, zwei RC200, drei Mischer). Die Tests bilden diese Anlage nach. Der Code selbst lief dort noch nicht.
+- Hat das Gateway ein Raumgerät vor dem Regler erkannt, stehen Einstellungen ohne Wert für diesen Heizkreis (und die ohne Kreis) nicht in seinen Listen. Sie erscheinen dann erst, wenn sie einen Wert haben. An der gelesenen Anlage war die Reihenfolge richtig.
 - Bis 3.6 ist die Antwort anders aufgebaut. Das wird als `UnsupportedFirmware` gemeldet.
 - Vor 3.10 ist `remotetemp` nicht lesbar. Ob schon eine Hausautomation Werte liefert, lässt sich dann nicht erkennen (`otherSourceUnknown`). Die Oberfläche muss danach fragen.
 - Das Fernthermostat ist nur für die Heizkreise 1 bis 4 möglich, das ist die Grenze von EMS-ESP. Erkannt werden bis zu 8 Heizkreise.
