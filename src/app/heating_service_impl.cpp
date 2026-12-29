@@ -1,5 +1,7 @@
 #include "app/heating_service_impl.h"
 
+#include "EntityCatalog.h"
+
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -60,14 +62,7 @@ bool isOn(JsonVariantConst value) {
     if (value.is<float>()) {
         return value.as<float>() != 0;
     }
-    const char * text = value | "";
-    for (const char * on : {"1", "true", "on", "ON", "an", "AN", "aan", "AAN", "på", "PÅ", "włączono", "wł.", "açık", "AÇIK", "zap", "ZAP", "be", "BE", "开",
-                            "вкл.", "ВКЛ."}) {
-        if (!strcmp(text, on)) {
-            return true;
-        }
-    }
-    return false;
+    return core::isOn(value | "");
 }
 
 void copyFault(JsonVariantConst value, char (&out)[sizeof(HomeValues::fault)]) {

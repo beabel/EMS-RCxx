@@ -67,6 +67,7 @@ constexpr const char * kFire     = "\uf06d";
 constexpr const char * kWarning  = "\uf071";
 constexpr const char * kUp       = "\uf077";
 constexpr const char * kCopy     = "\uf0c5";
+constexpr const char * kLanguage = "\uf1ab";
 constexpr const char * kReset    = "\uf0e2";
 constexpr const char * kPaste    = "\uf0ea";
 constexpr const char * kOffline  = "\uf127";
@@ -166,6 +167,9 @@ void rail(lv_obj_t * root);
 void formatTitle(const app::Item & item, char * out, size_t size);
 void circuitName(uint8_t hc, char * out, size_t size);
 
+/// Passt die Beschriftung nicht in die Breite, erscheint sie in der kleinen Schrift und zur Not gekürzt.
+void fit(lv_obj_t * label, int32_t width);
+
 /// Kopfzeile mit Zurück-Taste. Liefert den Bereich darunter, von oben nach unten angeordnet.
 lv_obj_t * frame(lv_obj_t * root, const char * title);
 /// Waagerechte Reihe, in der sich die Kinder die Breite teilen
@@ -181,7 +185,7 @@ class RowsPage : public Page {
     struct Row {
         const char * icon      = nullptr;
         uint32_t     iconColor = color::kMuted;
-        char         label[80] = {};
+        char         label[120] = {};
         char         value[80] = {};
         bool         tappable  = true;
         bool         selected  = false;
@@ -236,7 +240,7 @@ class OptionsPage : public RowsPage {
 
   private:
     char      title_[80];
-    char      note_[160];
+    char      note_[400];
     app::List list_;
     Handler   handler_;
     char      options_[kMax][40];
@@ -259,6 +263,7 @@ Page * makeDateRangePage(const app::Item & item, app::List list);
 Page * makeKeyboardPage(const char * title, const char * text, size_t maxLength, bool secret, std::function<void(const char *)> done);
 Page * makePinPage(const char * title, std::function<bool(const char *)> done); ///< done liefert false bei falscher PIN
 Page * makeConfirmPage(const char * title, const char * text, const char * action, std::function<void()> done, uint32_t color = color::kHeat);
+Page * makeLanguagePage();
 Page * makeSettingsPage();
 Page * makeSetupPage();
 Page * makeCircuitPage();

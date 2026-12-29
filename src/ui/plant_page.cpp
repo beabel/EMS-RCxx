@@ -2,7 +2,7 @@
 #include <cstring>
 
 #include "ui/logic/view_rules.h"
-#include "ui/texts.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -23,9 +23,9 @@ class PlantPage : public Page {
         heating.system(info);
         const uint8_t parts = visibleParts(info, heating.plant().hasHotWater, services().settings.load()) & (PartGenerator | PartSolar | PartSystem);
 
-        lv_obj_t * content = frame(root, text::kPlant);
+        lv_obj_t * content = frame(root, tr(Text::Plant));
         if (heating.link() != app::Link::Online || !parts) {
-            paragraph(content, parts || heating.link() != app::Link::Online ? linkText(heating.link()) : text::kNoParts);
+            paragraph(content, parts || heating.link() != app::Link::Online ? linkText(heating.link()) : tr(Text::NoParts));
             return;
         }
         lv_obj_set_flex_flow(content, LV_FLEX_FLOW_ROW);
@@ -35,9 +35,9 @@ class PlantPage : public Page {
             const char * title;
             const char * icon;
             uint32_t     color;
-        } cards[] = {{PartGenerator, app::List::Generator, info.hasDevice("heatpump") ? text::kHeatPump : text::kGenerator, info.hasDevice("heatpump") ? icon::kPump : icon::kFire, color::kHeat},
-                     {PartSolar, app::List::Solar, text::kSolar, icon::kSolar, color::kWarning},
-                     {PartSystem, app::List::System, text::kSystem, icon::kSliders, color::kGood}};
+        } cards[] = {{PartGenerator, app::List::Generator, info.hasDevice("heatpump") ? tr(Text::HeatPump) : tr(Text::Generator), info.hasDevice("heatpump") ? icon::kPump : icon::kFire, color::kHeat},
+                     {PartSolar, app::List::Solar, tr(Text::Solar), icon::kSolar, color::kWarning},
+                     {PartSystem, app::List::System, tr(Text::System), icon::kSliders, color::kGood}};
         for (const auto & entry : cards) {
             if (parts & entry.part) {
                 addCard(content, entry.part, entry.title, entry.icon, entry.color);
@@ -74,11 +74,11 @@ class PlantPage : public Page {
             [](lv_event_t * event) {
                 switch (reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target_obj(event)))) {
                 case PartGenerator:
-                    return push(makeEntityListPage(app::List::Generator, text::kGenerator));
+                    return push(makeEntityListPage(app::List::Generator, tr(Text::Generator)));
                 case PartSolar:
-                    return push(makeEntityListPage(app::List::Solar, text::kSolar));
+                    return push(makeEntityListPage(app::List::Solar, tr(Text::Solar)));
                 default:
-                    return push(makeEntityListPage(app::List::System, text::kSystem));
+                    return push(makeEntityListPage(app::List::System, tr(Text::System)));
                 }
             },
             LV_EVENT_CLICKED,
@@ -90,7 +90,8 @@ class PlantPage : public Page {
         lv_obj_t * name = label(head, title);
         lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_set_size(name, LV_PCT(100), lv_font_get_line_height(m.text));
-        lv_obj_align(name, LV_ALIGN_LEFT_MID, 30, 0);
+        lv_obj_set_style_pad_left(name, 30, 0);
+        lv_obj_align(name, LV_ALIGN_LEFT_MID, 0, 0);
 
         // Zuerst, was im Alltag hilft, dann die Werte der nächsten Menü-Tiefe
         app::HeatingService & heating = services().heating;
@@ -105,7 +106,7 @@ class PlantPage : public Page {
             }
         }
         if (count == 0) {
-            paragraph(box, state_ == app::ListState::Loading ? text::kReading : text::kNoValues, color::kMuted);
+            paragraph(box, state_ == app::ListState::Loading ? tr(Text::Reading) : tr(Text::NoValues), color::kMuted);
         }
     }
 
@@ -153,11 +154,11 @@ class ViewPage : public RowsPage {
 
   protected:
     void title(char * out, size_t size) override {
-        snprintf(out, size, "%s", text::kViewTitle);
+        snprintf(out, size, "%s", tr(Text::ViewTitle));
     }
     void emptyText(char * out, size_t size) override {
         const app::Link link = services().heating.link();
-        snprintf(out, size, "%s", link == app::Link::Online ? text::kReading : linkText(link));
+        snprintf(out, size, "%s", link == app::Link::Online ? tr(Text::Reading) : linkText(link));
     }
     uint8_t columns() override {
         return 2;
@@ -181,12 +182,12 @@ class ViewPage : public RowsPage {
         } else {
             out.icon      = icon::kOk;
             out.iconColor = color::kGood;
-            snprintf(out.label, sizeof(out.label), "%s", text::kDone);
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::Done));
             return;
         }
         out.icon      = hidden ? icon::kHidden : icon::kVisible;
         out.iconColor = hidden ? color::kMuted : color::kHeat;
-        snprintf(out.value, sizeof(out.value), "%s", hidden ? text::kHidden : "");
+        snprintf(out.value, sizeof(out.value), "%s", hidden ? tr(Text::Hidden) : "");
     }
     void tapped(size_t index) override {
         app::Settings settings = services().settings.load();
@@ -225,17 +226,17 @@ class ViewPage : public RowsPage {
     const char * partName(uint8_t part) const {
         switch (part) {
         case PartHotWater:
-            return text::kWarmWater;
+            return tr(Text::WarmWater);
         case PartCirculation:
-            return text::kCirculation;
+            return tr(Text::Circulation);
         case PartHoliday:
-            return text::kHoliday;
+            return tr(Text::Holiday);
         case PartGenerator:
-            return heatPump_ ? text::kHeatPump : text::kGenerator;
+            return heatPump_ ? tr(Text::HeatPump) : tr(Text::Generator);
         case PartSolar:
-            return text::kSolar;
+            return tr(Text::Solar);
         default:
-            return text::kSystem;
+            return tr(Text::System);
         }
     }
 
@@ -249,11 +250,11 @@ class ViewPage : public RowsPage {
 class NamesPage : public RowsPage {
   protected:
     void title(char * out, size_t size) override {
-        snprintf(out, size, "%s", text::kNames);
+        snprintf(out, size, "%s", tr(Text::Names));
     }
     void emptyText(char * out, size_t size) override {
         const app::Link link = services().heating.link();
-        snprintf(out, size, "%s", link == app::Link::Online ? text::kReading : linkText(link));
+        snprintf(out, size, "%s", link == app::Link::Online ? tr(Text::Reading) : linkText(link));
     }
     size_t count() override {
         core::SystemInfo info;
@@ -262,13 +263,13 @@ class NamesPage : public RowsPage {
     }
     void row(size_t index, Row & out) override {
         const uint8_t hc = circuitAt(circuits_, index);
-        snprintf(out.label, sizeof(out.label), text::kCircuit, static_cast<unsigned>(hc));
+        snprintf(out.label, sizeof(out.label), tr(Text::Circuit), static_cast<unsigned>(hc));
         snprintf(out.value, sizeof(out.value), "%s", ownCircuitName(services().settings.load(), hc));
     }
     void tapped(size_t index) override {
         const uint8_t hc = circuitAt(circuits_, index);
         char          title[24];
-        snprintf(title, sizeof(title), text::kCircuit, static_cast<unsigned>(hc));
+        snprintf(title, sizeof(title), tr(Text::Circuit), static_cast<unsigned>(hc));
         const app::Settings now = services().settings.load();
         push(makeKeyboardPage(title, ownCircuitName(now, hc), sizeof(now.circuitNames[0]) - 1, false, [hc](const char * name) {
             app::Settings settings = services().settings.load();

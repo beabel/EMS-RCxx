@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -15,33 +16,33 @@ const char * resultText(RemoteResult result) {
     case RemoteResult::ConfirmationRequired:
         return "";
     case RemoteResult::NoSensor:
-        return "Am Display ist kein Raumsensor angeschlossen, oder er liefert keine Werte.";
+        return tr(Text::RemoteNoSensor);
     case RemoteResult::NoMasterThermostat:
-        return "Das Gateway hat keinen Hauptregler gefunden.";
+        return tr(Text::RemoteNoMaster);
     case RemoteResult::UnsupportedMaster:
-        return "Für deinen Hauptregler kann EMS-ESP kein Raumgerät nachbilden.";
+        return tr(Text::RemoteUnsupported);
     case RemoteResult::GatewayReadOnly:
-        return "Das Gateway steht auf \"nur lesen\". Dort zuerst das Schreiben erlauben.";
+        return tr(Text::RemoteGatewayReadOnly);
     case RemoteResult::CircuitMissing:
-        return "Diesen Heizkreis gibt es an der Anlage nicht.";
+        return tr(Text::RemoteNoCircuit);
     case RemoteResult::CircuitNotAssigned:
-        return "Das Display ist einem anderen Heizkreis zugeordnet.";
+        return tr(Text::RemoteOtherCircuit);
     case RemoteResult::CircuitNotSupported:
-        return "EMS-ESP kann Raumgeräte nur für die Heizkreise 1 bis 4 nachbilden.";
+        return tr(Text::RemoteCircuitLimit);
     case RemoteResult::CircuitOccupied:
-        return "In diesem Heizkreis misst schon ein echtes Raumgerät. Du kannst trotzdem alles bedienen, nur der Sensor bleibt Anzeige.";
+        return tr(Text::RemoteOccupied);
     case RemoteResult::ProfileNotAvailable:
-        return "Dieses Raumgerät passt nicht zu Hauptregler und Sensor.";
+        return tr(Text::RemoteNoProfile);
     case RemoteResult::AlreadyRunning:
-        return "Der Raumsensor ist schon aktiv.";
+        return tr(Text::RemoteRunning);
     case RemoteResult::UnsupportedFirmware:
-        return "EMS-ESP ist zu alt, nötig ist Version 3.7.";
+        return tr(Text::RemoteOldFirmware);
     case RemoteResult::BlockedBySafetyGuard:
-        return "Testbetrieb: An die Heizung wurde nichts gesendet. Deshalb bleibt der Raumsensor vorerst nur Anzeige.";
+        return tr(Text::RemoteTestMode);
     case RemoteResult::GatewayError:
         break;
     }
-    return "Das Gateway hat nicht wie erwartet geantwortet. Bitte später noch einmal versuchen.";
+    return tr(Text::RemoteError);
 }
 
 /// Meldet die Messwerte des eigenen Sensors als Raumgerät an den Hauptregler.
@@ -66,9 +67,9 @@ class RemotePage : public RowsPage {
             started_                  = false;
             const RemoteResult result = remote.result();
             if (result == RemoteResult::Ok) {
-                toast("Der Raumsensor ist aktiv", color::kGood);
+                toast(tr(Text::RemoteActive), color::kGood);
             } else {
-                push(makeConfirmPage("Nicht gestartet", resultText(result), "Verstanden", pop, color::kCard));
+                push(makeConfirmPage(tr(Text::RemoteNotStarted), resultText(result), tr(Text::Understood), pop, color::kCard));
             }
         }
         if (remote.busy() != busy_ || remote.state() != state_ || remote.options(options) != ready_) {
@@ -82,7 +83,7 @@ class RemotePage : public RowsPage {
 
   protected:
     void title(char * out, size_t size) override {
-        snprintf(out, size, "Raumsensor nutzen");
+        snprintf(out, size, "%s", tr(Text::RemoteTitle));
     }
 
     bool selectable() const {
@@ -95,16 +96,16 @@ class RemotePage : public RowsPage {
                  size,
                  "%s",
                  busy_                    ? ""
-                 : state_ == State::Active ? "Der Hauptregler bekommt die Raumtemperatur von diesem Display."
-                 : running                 ? "Wird beendet. Das Display wiederholt es, bis der Regler wieder im Ausgangszustand ist."
-                 : selectable()            ? "Als welches Raumgerät soll sich das Display melden? Der erste Eintrag passt am besten."
+                 : state_ == State::Active ? tr(Text::RemoteNoteActive)
+                 : running                 ? tr(Text::RemoteNoteStopping)
+                 : selectable()            ? tr(Text::RemoteNoteChoose)
                                            : "");
     }
 
     void emptyText(char * out, size_t size) override {
-        const char * text = "Wird geprüft ...";
+        const char * text = tr(Text::RemoteChecking);
         if (busy_) {
-            text = "Einen Moment bitte ...";
+            text = tr(Text::Moment);
         } else if (state_ == State::Stopping) {
             text = "";
         } else if (services().heating.link() != app::Link::Online) {
@@ -125,12 +126,12 @@ class RemotePage : public RowsPage {
     void row(size_t index, Row & out) override {
         if (state_ == State::Active) {
             out.icon = icon::kClose;
-            snprintf(out.label, sizeof(out.label), "Beenden");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::Finish));
             return;
         }
         const core::RemoteProfile & profile = *options_.profiles[index];
         snprintf(out.label, sizeof(out.label), "%s", profile.name);
-        snprintf(out.value, sizeof(out.value), "%s", profile.humidity ? "mit Feuchte" : "nur Temperatur");
+        snprintf(out.value, sizeof(out.value), "%s", profile.humidity ? tr(Text::WithHumidity) : tr(Text::OnlyTemperature));
     }
 
     void tapped(size_t index) override {
@@ -140,28 +141,30 @@ class RemotePage : public RowsPage {
             return;
         }
         const core::RemoteProfile * profile = options_.profiles[index];
-        char                        text[300];
+        char                        text[720];
         const char *                assigned = "";
         if (options_.assignment == core::CircuitAssignment::Master) {
-            assigned = "Der Hauptregler misst selbst in diesem Raum. Danach zählt der Sensor des Displays. ";
+            assigned = tr(Text::RemoteMasterHere);
         } else if (options_.assignment != core::CircuitAssignment::Free) {
-            assigned = "Es ist nicht sicher, ob hier schon ein Raumgerät misst. ";
+            assigned = tr(Text::RemoteMaybeOccupied);
         }
         snprintf(text,
                  sizeof(text),
-                 "%s%s%s",
+                 "%s%s%s%s%s",
                  assigned,
-                 profile->restrictsMaster ? "Mit RC200 schränkt der Hauptregler seine eigenen Einstellungen für diesen Heizkreis ein. " : "",
-                 options_.otherSourceUnknown ? "Bitte nur starten, wenn keine Hausautomation schon eine Raumtemperatur sendet." : "");
+                 *assigned ? " " : "",
+                 profile->restrictsMaster ? tr(Text::RemoteRestricts) : "",
+                 profile->restrictsMaster ? " " : "",
+                 options_.otherSourceUnknown ? tr(Text::RemoteOtherSource) : "");
         const auto start = [this, profile] {
             // Die Rückfrage unten ist die ausdrückliche Zustimmung, die der Regler verlangt.
             started_ = services().remote->start(profile->name, true);
             if (!started_) {
-                toast("Bitte kurz warten, der letzte Auftrag läuft noch", color::kWarning);
+                toast(tr(Text::RemoteBusy), color::kWarning);
             }
             rebuild();
         };
-        push(makeConfirmPage(profile->name, text[0] ? text : "Der Hauptregler regelt danach mit der Temperatur dieses Displays.", "Starten", start));
+        push(makeConfirmPage(profile->name, text[0] ? text : tr(Text::RemoteConfirm), tr(Text::Begin), start));
     }
 
   private:

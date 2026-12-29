@@ -3,7 +3,7 @@
 
 #include "ui/circuit_panel.h"
 #include "ui/logic/view_rules.h"
-#include "ui/texts.h"
+#include "ui/logic/texts.h"
 
 namespace ui {
 namespace {
@@ -44,6 +44,7 @@ class OverviewPage : public Page {
     };
     struct Tile {
         Part       part;
+        lv_obj_t * title;
         lv_obj_t * value;
         lv_obj_t * detail;
     };
@@ -144,7 +145,7 @@ void OverviewPage::build(lv_obj_t * root) {
     if (layout_.circuits) {
         buildCircuits(root, top, high);
     } else {
-        lv_obj_t * hint = paragraph(root, layout_.known ? text::kNoCircuits : text::kReading, color::kMuted);
+        lv_obj_t * hint = paragraph(root, layout_.known ? tr(Text::NoCircuits) : tr(Text::Reading), color::kMuted);
         lv_obj_set_width(hint, space.width - 4 * m.pad);
         lv_obj_set_pos(hint, space.x + 2 * m.pad, top + 2 * m.pad);
     }
@@ -200,9 +201,9 @@ void OverviewPage::buildTiles(lv_obj_t * root) {
         const char * icon;
         const char * text;
         uint32_t     color;
-    } items[kMaxTiles] = {{PartHotWater, icon::kWater, text::kWarmWater, color::kWater},
-                          {PartGenerator, layout_.heatPump ? icon::kPump : icon::kFire, layout_.heatPump ? text::kHeatPump : text::kHeating, color::kHeat},
-                          {PartSolar, icon::kSolar, text::kSolar, color::kWarning}};
+    } items[kMaxTiles] = {{PartHotWater, icon::kWater, tr(Text::WarmWater), color::kWater},
+                          {PartGenerator, layout_.heatPump ? icon::kPump : icon::kFire, layout_.heatPump ? tr(Text::HeatPump) : tr(Text::Heating), color::kHeat},
+                          {PartSolar, icon::kSolar, tr(Text::Solar), color::kWarning}};
     lv_obj_t * row = bar(root);
     lv_obj_set_size(row, space.width - 2 * m.pad, kTileHigh);
     lv_obj_set_pos(row, space.x + m.pad, space.height - kTileHigh - m.pad);
@@ -214,9 +215,10 @@ void OverviewPage::buildTiles(lv_obj_t * root) {
         lv_obj_set_flex_grow(tile, 1);
         lv_obj_set_height(tile, LV_PCT(100));
         lv_obj_align(label(tile, item.icon, item.color, &ui_font_28), LV_ALIGN_LEFT_MID, 0, 0);
-        lv_obj_align(label(tile, item.text, color::kMuted, &ui_font_14), LV_ALIGN_TOP_LEFT, 42, 0);
         Tile & entry = tiles_[tileCount_++];
         entry.part   = item.part;
+        entry.title  = label(tile, item.text, color::kMuted, &ui_font_14);
+        lv_obj_align(entry.title, LV_ALIGN_TOP_LEFT, 42, 0);
         entry.value  = label(tile, "");
         entry.detail = label(tile, "", color::kMuted, &ui_font_14);
         lv_obj_align(entry.value, LV_ALIGN_BOTTOM_LEFT, 42, 0);
@@ -230,9 +232,9 @@ void OverviewPage::buildTiles(lv_obj_t * root) {
                 case PartHotWater:
                     return openSection(Section::HotWater);
                 case PartGenerator:
-                    return push(makeEntityListPage(app::List::Generator, text::kGenerator));
+                    return push(makeEntityListPage(app::List::Generator, tr(Text::Generator)));
                 default:
-                    return push(makeEntityListPage(app::List::Solar, text::kSolar));
+                    return push(makeEntityListPage(app::List::Solar, tr(Text::Solar)));
                 }
             },
             LV_EVENT_CLICKED,
@@ -242,47 +244,58 @@ void OverviewPage::buildTiles(lv_obj_t * root) {
 
 void OverviewPage::fillTile(Tile & tile, const app::PlantValues & plant, float hotWater) {
     char degrees[16];
-    char value[48]  = "";
-    char detail[48] = "";
+    char value[80]  = "";
+    char detail[80] = "";
     switch (tile.part) {
     case PartHotWater:
         formatDegrees(hotWater, value, sizeof(value));
         if (plant.charging) {
-            snprintf(detail, sizeof(detail), "%s", text::kWaterHeating);
+            snprintf(detail, sizeof(detail), "%s", tr(Text::WaterHeating));
         } else if (!std::isnan(plant.hotWaterTarget)) {
             formatDegrees(plant.hotWaterTarget, degrees, sizeof(degrees));
-            snprintf(detail, sizeof(detail), text::kWaterTarget, degrees);
+            snprintf(detail, sizeof(detail), tr(Text::WaterTarget), degrees);
         }
         break;
     case PartGenerator:
         formatDegrees(plant.flow, degrees, sizeof(degrees));
-        snprintf(value, sizeof(value), text::kFlow, degrees);
+        snprintf(value, sizeof(value), tr(Text::Flow), degrees);
         if (!std::isnan(plant.pressure)) {
             formatNumber(plant.pressure, 0.1f, "bar", detail, sizeof(detail));
         }
         break;
     default:
         formatDegrees(plant.collector, degrees, sizeof(degrees));
-        snprintf(value, sizeof(value), text::kCollector, degrees);
+        snprintf(value, sizeof(value), tr(Text::Collector), degrees);
         if (!std::isnan(plant.solarToday)) {
             formatNumber(plant.solarToday / 1000, 0.1f, "kWh", degrees, sizeof(degrees));
-            snprintf(detail, sizeof(detail), text::kSolarToday, degrees);
+            snprintf(detail, sizeof(detail), tr(Text::SolarToday), degrees);
         } else {
-            snprintf(detail, sizeof(detail), "%s", plant.solarPump ? text::kSolarRunning : text::kSolarIdle);
+            snprintf(detail, sizeof(detail), "%s", plant.solarPump ? tr(Text::SolarRunning) : tr(Text::SolarIdle));
         }
         break;
     }
-    setText(tile.value, value);
+    if (!strcmp(lv_label_get_text(tile.value), value) && !strcmp(lv_label_get_text(tile.detail), detail)) {
+        return;
+    }
+    // Manche Sprachen brauchen mehr Platz. Dann wird der Wert kleiner, oder die Überschrift entfällt, das Symbol genügt.
     setText(tile.detail, detail);
+    lv_label_set_text(tile.value, value);
+    lv_obj_set_style_text_font(tile.value, metrics().text, 0);
+    lv_obj_set_hidden(tile.title, false);
+    lv_obj_update_layout(tile.title);
+    const int32_t room = lv_obj_get_content_width(lv_obj_get_parent(tile.title)) - 42;
+    const int32_t side = lv_obj_get_width(tile.detail) + 6;
+    fit(tile.value, tile.part == PartHotWater ? room - side : room);
+    lv_obj_set_hidden(tile.title, tile.part != PartHotWater && lv_obj_get_width(tile.title) + side > room);
 }
 
 void OverviewPage::openStatus() {
     if (services().heating.link() != app::Link::Online) {
         push(makeSetupPage());
     } else if (common_.fault[0]) {
-        push(makeConfirmPage("Störung", common_.fault, "Verstanden", pop, color::kCard));
+        push(makeConfirmPage(tr(Text::Fault), common_.fault, tr(Text::Understood), pop, color::kCard));
     } else if (layout_.parts & PartGenerator) {
-        push(makeEntityListPage(app::List::Generator, text::kGenerator));
+        push(makeEntityListPage(app::List::Generator, tr(Text::Generator)));
     }
 }
 
@@ -295,7 +308,7 @@ void OverviewPage::tick() {
     }
     common_ = heating.home();
 
-    char           line[48] = "";
+    char           line[80] = "";
     const uint32_t time     = heating.localTime();
     if (time) {
         const unsigned minutes = time / 60 % 1440;
@@ -305,7 +318,9 @@ void OverviewPage::tick() {
     line[0] = '\0';
     if (time) {
         const Date date = dateFromTime(time);
-        snprintf(line, sizeof(line), text::kDate, text::kWeekdays[weekday(time)], date.day, date.month, static_cast<unsigned>(date.year));
+        char       day[16];
+        formatDate(date, tr(Text::FormatDate), day, sizeof(day));
+        snprintf(line, sizeof(line), tr(Text::WeekdayDate), tr(Text::ShortMonday, weekday(time)), day);
     }
     setText(date_, line);
 
@@ -317,7 +332,7 @@ void OverviewPage::tick() {
     if (!std::isnan(common_.outdoor)) {
         char degrees[16];
         formatDegrees(common_.outdoor, degrees, sizeof(degrees));
-        snprintf(line, sizeof(line), text::kOutdoor, degrees);
+        snprintf(line, sizeof(line), tr(Text::Outdoor), degrees);
     }
     setText(outdoor_, line);
 

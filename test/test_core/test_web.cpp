@@ -412,6 +412,14 @@ void test_view_and_names_on_large_display() {
         TEST_ASSERT_EQUAL_MESSAGE(400, f.post("/api/settings", body), body);
     }
     TEST_ASSERT_EQUAL_STRING("Küche", f.store.value.circuitNames[0]);
+
+    // Kyrillisch nur, wenn die Firmware die Schrift dafür enthält
+#if LOCALE_CYRILLIC
+    constexpr int cyrillic = 200;
+#else
+    constexpr int cyrillic = 400;
+#endif
+    TEST_ASSERT_EQUAL(cyrillic, f.post("/api/settings", R"({"circuitNames":["Кухня","","","","","","",""]})"));
 }
 
 void test_small_display_has_no_view() {

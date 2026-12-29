@@ -6,8 +6,8 @@ The page served by the display is for setup, status and maintenance. Heating val
 
 | Part | Purpose |
 | --- | --- |
-| `interface/` | page in React and TypeScript, German or English depending on the browser language |
-| `scripts/build_web.py` | builds the page before the firmware and stores it compressed in `.pio/web/web_page.h`, needs npm |
+| `interface/` | page in React and TypeScript, language according to the browser, otherwise English. Texts in `locales/`, see [Languages](USER_INTERFACE.en.md#languages) |
+| `scripts/build_web.py` | builds the page before the firmware and stores it compressed in `.pio/web/<languages>/web_page.h`, needs npm |
 | `src/web/web_api.*` | endpoints and sign-in, without Arduino code |
 | `src/web/web_server.*` | HTTP server on the ESP32, redirect in setup mode, firmware update |
 | `src/app/firmware_check.*`, `firmware_receiver.*` | check whether a firmware is complete and fits the board |

@@ -2,7 +2,7 @@ Deutsch | [English](USER_INTERFACE.en.md)
 
 # Bedienoberfläche
 
-Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutzen denselben Code: Das 2,8"-Display (320×240) zeigt einen Heizkreis, die 5"-Displays (800×480) verwalten die ganze Anlage. Die Maße stehen in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` unterscheidet die Aufgaben. Die eigenen Texte des Displays sind bisher nur auf Deutsch vorhanden, Bezeichnungen vom Gateway kommen in dessen Sprache.
+Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutzen denselben Code: Das 2,8"-Display (320×240) zeigt einen Heizkreis, die 5"-Displays (800×480) verwalten die ganze Anlage. Die Maße stehen in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` unterscheidet die Aufgaben. Die Texte gibt es in 14 Sprachen, siehe [Sprachen](#sprachen).
 
 ## Seiten auf 320×240
 
@@ -10,8 +10,8 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutze
 | --- | --- |
 | Hauptseite | Raum- und Wunschtemperatur, Zustand, Störung, Sprung zu den übrigen Seiten |
 | Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
-| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Helligkeit, Raumsensor, Handy, WLAN und Gateway, Fachmann-PIN, Zurücksetzen |
-| Einrichtung | erscheint beim ersten Start: am Handy oder direkt am Display |
+| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Raumsensor, Handy, WLAN und Gateway, Fachmann-PIN, Zurücksetzen |
+| Einrichtung | erscheint beim ersten Start nach der Wahl der Sprache: am Handy oder direkt am Display |
 
 ## Seiten auf 800×480
 
@@ -54,7 +54,7 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 
 - `ui::begin()` einmal aus `setup()`, `ui::update()` in jedem Durchlauf von `loop()` vor `lv_timer_handler()`. Nichts in `src/ui/` wartet auf das Netz.
 - Nur die oberste Seite besteht aus Widgets. Listen werden geblättert, das hält den Speicher klein.
-- Neue Texte stehen in `src/ui/texts.h`, damit weitere Sprachen dazukommen können.
+- Feste Texte stehen nie im Code, sondern in `locales/`. `tr(Text::Save)` liefert den Text zum Schlüssel `save`.
 - `HeatingService::circuit()`, `plant()` und `circuitProgram()` liefern die Werte der ganzen Anlage. Das 2,8"-Board liest weiterhin nur seinen Heizkreis.
 - `src/ui/logic/` kommt ohne LVGL aus und wird in `test/test_ui/` geprüft.
 
@@ -65,8 +65,23 @@ Der Simulator bringt neun erfundene Anlagen mit (`--plant 0` bis `--plant 8`), s
 .pio/build/simulator_320x240/program --plant 1 --script lib_standalone/simulator/scripts/rc35.txt --out bilder
 ```
 
-`--new` startet ohne Einrichtung, `--locked` mit Schreibschutz. Die Skripte in `lib_standalone/simulator/scripts/` sind für 320×240 geschrieben, die mit `gross_` am Anfang für 800×480. Welche Anlage sie brauchen, steht am Anfang oder im Namen.
+`--new` startet ohne Einrichtung, `--locked` mit Schreibschutz, `--lang fr` in einer anderen Sprache. Die Skripte sind auf Deutsch geschrieben und laufen in jeder Sprache. Bei jedem Bild meldet der Simulator abgeschnittene oder überlappende Texte und Zeichen, die in den Schriften fehlen. Die Skripte in `lib_standalone/simulator/scripts/` sind für 320×240 geschrieben, die mit `gross_` am Anfang für 800×480. Welche Anlage sie brauchen, steht am Anfang oder im Namen.
+
+## Sprachen
+
+Deutsch, Englisch, Niederländisch, Schwedisch, Polnisch, Norwegisch, Französisch, Türkisch, Italienisch, Slowakisch, Tschechisch, Ungarisch, Bulgarisch und Chinesisch, also dieselben wie bei EMS-ESP. Welche davon in der Firmware stecken, bestimmt `custom_locales` in `platformio.ini`. Die erste ist die Vorgabe.
+
+| Board | Sprachen ab Werk | Grund |
+| --- | --- | --- |
+| 5"-Displays | alle | genug Flash |
+| 2,8"-Display | Deutsch und Englisch | Flash fast voll. Andere Auswahl zum Beispiel `custom_locales = pl,en` |
+
+- Das Display fragt beim ersten Start nach der Sprache, später steht sie unter „Mehr“ > „Sprache“. Datum, Dezimaltrennzeichen und Tastatur richten sich danach.
+- Namen und Auswahltexte der Heizungswerte kommen vom Gateway in dessen Sprache. Damit alles zusammenpasst, dort dieselbe Sprache einstellen. Ein und Aus zeigt das Display immer in der eigenen Sprache.
+- `locales/<Kürzel>.json` enthält die Texte des Displays (`display`) und der Weboberfläche (`web`). Maßgeblich ist `de.json`: Was dort steht, muss in jeder Sprache vorhanden sein, mit denselben Platzhaltern. `python scripts/generate_locales.py` prüft das, der Build ebenfalls.
+- Eine neue Sprache braucht nur eine weitere Datei in `locales/` und ihr Kürzel in `custom_locales`. Andere Schriftzeichen als Latein, Kyrillisch und Chinesisch brauchen eine zusätzliche Schrift.
+- Die Übersetzungen sind eigene Texte. Korrekturen sind willkommen.
 
 ## Schriften
 
-`scripts/build_fonts.sh` erzeugt die Dateien in `src/ui/fonts/` aus Montserrat und Font Awesome Free Solid. `ui_font_20_ext` ergänzt Buchstaben anderer europäischer Sprachen, `ui_font_28` nutzen nur die 5"-Displays. Beide Schriften stehen unter der SIL Open Font License 1.1.
+`scripts/build_fonts.sh` erzeugt die Dateien in `src/ui/fonts/` aus Montserrat, Font Awesome Free Solid und Noto Sans SC. `ui_font_20_ext` ergänzt Buchstaben anderer europäischer Sprachen, `ui_font_28` nutzen nur die 5"-Displays. Kyrillisch und Chinesisch kommen nur in die Firmware, wenn die Sprache enthalten ist (`fallback.h`). Chinesisch umfasst die Zeichen der eigenen Texte und die in `locales/gateway_letters_zh.txt` für Texte des Gateways. Nach neuen chinesischen Texten die Schriften deshalb neu erzeugen. Alle drei Schriften stehen unter der SIL Open Font License 1.1.

@@ -3,6 +3,7 @@
 
 #include "hal/board.h"
 #include "ui/circuit_panel.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -10,19 +11,19 @@ namespace ui {
 const char * linkText(app::Link link) {
     switch (link) {
     case app::Link::NotConfigured:
-        return "Noch nicht eingerichtet";
+        return tr(Text::LinkNotConfigured);
     case app::Link::WifiConnecting:
-        return "Verbindung wird aufgebaut ...";
+        return tr(Text::LinkConnecting);
     case app::Link::WifiFailed:
-        return "Kein WLAN. Name und Passwort prüfen";
+        return tr(Text::LinkNoWifi);
     case app::Link::GatewayUnreachable:
-        return "Gateway nicht erreichbar";
+        return tr(Text::LinkNoGateway);
     case app::Link::Unauthorized:
-        return "API-Schlüssel fehlt oder ist falsch";
+        return tr(Text::LinkUnauthorized);
     case app::Link::UnsupportedFirmware:
-        return "EMS-ESP zu alt, nötig ist 3.7";
+        return tr(Text::LinkOldFirmware);
     case app::Link::Online:
-        return "Verbunden";
+        return tr(Text::LinkOnline);
     }
     return "";
 }
@@ -94,7 +95,7 @@ void HomePage::build(lv_obj_t * root) {
         const char * icon;
         const char * text;
         uint32_t     color;
-    } items[] = {{icon::kFire, "Heizung", color::kHeat}, {icon::kWater, "Wasser", color::kWater}, {icon::kHoliday, "Urlaub", color::kGood}, {icon::kSettings, "Mehr", color::kMuted}};
+    } items[] = {{icon::kFire, tr(Text::Heating), color::kHeat}, {icon::kWater, tr(Text::HotWater), color::kWater}, {icon::kHoliday, tr(Text::Holiday), color::kGood}, {icon::kSettings, tr(Text::More), color::kMuted}};
     lv_obj_t * row = bar(root);
     lv_obj_set_size(row, width - 2 * m.pad, tiles);
     lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, -m.pad);
@@ -110,11 +111,11 @@ void HomePage::build(lv_obj_t * root) {
             [](lv_event_t * event) {
                 switch (lv_obj_get_index(lv_event_get_current_target_obj(event))) {
                 case 0:
-                    return push(makeEntityListPage(app::List::Circuit, "Heizung"));
+                    return push(makeEntityListPage(app::List::Circuit, tr(Text::Heating)));
                 case 1:
-                    return push(makeEntityListPage(app::List::HotWater, "Warmwasser"));
+                    return push(makeEntityListPage(app::List::HotWater, tr(Text::WarmWater)));
                 case 2:
-                    return push(makeEntityListPage(app::List::Holiday, "Urlaub"));
+                    return push(makeEntityListPage(app::List::Holiday, tr(Text::Holiday)));
                 default:
                     return push(makeSettingsPage());
                 }
@@ -132,9 +133,9 @@ void HomePage::openStatus() {
     } else if (settings.circuit == 0) {
         push(makeCircuitPage());
     } else if (values_.fault[0]) {
-        push(makeConfirmPage("Störung", values_.fault, "Verstanden", pop, color::kCard));
+        push(makeConfirmPage(tr(Text::Fault), values_.fault, tr(Text::Understood), pop, color::kCard));
     } else {
-        push(makeEntityListPage(app::List::Circuit, "Heizung"));
+        push(makeEntityListPage(app::List::Circuit, tr(Text::Heating)));
     }
 }
 
@@ -153,14 +154,14 @@ void HomePage::tick() {
     }
     setText(clock_, text);
     if (settings.circuit) {
-        snprintf(text, sizeof(text), "Heizkreis %u", settings.circuit);
+        snprintf(text, sizeof(text), tr(Text::Circuit), settings.circuit);
     }
     setText(name_, settings.circuit ? text : "");
     setText(link_, link == app::Link::Online ? icon::kWifi : icon::kOffline);
 
     Status status = statusOf(link, values_);
     if (link == app::Link::Online && settings.circuit == 0) {
-        status = {icon::kInfo, color::kWarning, "Bitte Heizkreis wählen", false};
+        status = {icon::kInfo, color::kWarning, tr(Text::ChooseCircuitFirst), false};
     }
     setText(statusIcon_, status.icon);
     lv_obj_set_style_text_color(statusIcon_, lv_color_hex(status.color), 0);
@@ -170,7 +171,7 @@ void HomePage::tick() {
     if (status.normal && !std::isnan(values_.outdoor)) {
         char degrees[12];
         formatDegrees(values_.outdoor, degrees, sizeof(degrees));
-        snprintf(text, sizeof(text), "Außen %s", degrees);
+        snprintf(text, sizeof(text), tr(Text::Outdoor), degrees);
     }
     setText(outdoor_, text);
 }

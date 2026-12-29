@@ -54,7 +54,8 @@ The script `gateway_auslesen.py` in the same folder uses them to read the real g
 | `src/ui/` | user interface with LVGL |
 | `src/web/` | web server, setup and firmware update |
 | `interface/` | web interface with React and TypeScript |
-| `scripts/` | builds the web interface before the firmware, generates the fonts, collects the files for a release |
+| `locales/` | texts of all languages for display and web interface, see [docs/USER_INTERFACE.en.md](docs/USER_INTERFACE.en.md#languages) |
+| `scripts/` | builds the web interface and the texts of all languages before the firmware, generates the fonts, collects the files for a release |
 | `lib_standalone/` | simulator and mocks for the PC |
 | `test/` | unit tests and live test |
 

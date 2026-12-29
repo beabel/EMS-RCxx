@@ -1,8 +1,10 @@
 #include <cstdio>
 #include <cstring>
 
+#include "EntityCatalog.h"
 #include "SafetyGuard.h"
 #include "ui/logic/schedule.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -13,11 +15,11 @@ void hintFor(const app::Item & item, char * out, size_t size) {
     char path[72];
     out[0] = '\0';
     if (core::entityPath(item.device, item.name, path, sizeof(path)) && core::isSystemWideHoliday(path)) {
-        snprintf(out, size, "Kann die ganze Anlage betreffen, auch andere Heizkreise und Warmwasser.");
+        snprintf(out, size, "%s", tr(Text::HintWholePlant));
     } else if (!strcmp(entityKey(item), "tempautotemp")) {
-        snprintf(out, size, "Gilt nur bis zur nächsten Schaltzeit.");
+        snprintf(out, size, "%s", tr(Text::HintUntilNext));
     } else if (!strcmp(entityKey(item), "controlmode")) {
-        snprintf(out, size, "Bestimmt, ob Außen- oder Raumtemperatur den Vorlauf führt.");
+        snprintf(out, size, "%s", tr(Text::HintControlMode));
     }
 }
 
@@ -43,7 +45,7 @@ class NumberPage : public Page {
 
     void build(lv_obj_t * root) override {
         const Metrics & m = metrics();
-        char            text[160];
+        char            text[400];
         formatTitle(item_, text, sizeof(text));
         lv_obj_t * content = frame(root, text);
         hintFor(item_, text, sizeof(text));
@@ -71,7 +73,7 @@ class NumberPage : public Page {
         if (offValue(item_, off)) {
             lv_obj_set_flex_grow(button(
                                      actions,
-                                     "Aus",
+                                     tr(Text::Off),
                                      [](lv_event_t * event) {
                                          auto * self = static_cast<NumberPage *>(lv_event_get_user_data(event));
                                          offValue(self->item_, self->value_);
@@ -81,7 +83,7 @@ class NumberPage : public Page {
                                  1);
         }
         lv_obj_set_flex_grow(
-            button(actions, "Speichern", [](lv_event_t * e) { static_cast<NumberPage *>(lv_event_get_user_data(e))->finish(); }, this, color::kHeat), 2);
+            button(actions, tr(Text::Save), [](lv_event_t * e) { static_cast<NumberPage *>(lv_event_get_user_data(e))->finish(); }, this, color::kHeat), 2);
         show();
     }
 
@@ -125,13 +127,13 @@ class NumberPage : public Page {
         const float celsius = strcmp(item_.unit, "°F") ? value_ : (value_ - 32) / 1.8f;
         const bool  scald   = !strncmp(item_.name, "dhw", 3) && degree && celsius > 60;
         if (scald) {
-            setText(warning_, "Über 60 °C droht Verbrühung am Hahn.");
+            setText(warning_, tr(Text::Scald));
         } else {
             char low[16];
             char high[16];
             formatNumber(range_.low, range_.step, item_.unit, low, sizeof(low));
             formatNumber(range_.high, range_.step, item_.unit, high, sizeof(high));
-            lv_label_set_text_fmt(warning_, "%s bis %s", low, high);
+            lv_label_set_text_fmt(warning_, tr(Text::Range), low, high);
         }
         lv_obj_set_style_text_color(warning_, lv_color_hex(scald ? color::kWarning : color::kMuted), 0);
     }
@@ -173,15 +175,15 @@ class DateRangePage : public Page {
     }
 
     void build(lv_obj_t * root) override {
-        char text[160];
+        char text[400];
         formatTitle(item_, text, sizeof(text));
         lv_obj_t * content = frame(root, text);
         hintFor(item_, text, sizeof(text));
         if (text[0]) {
             paragraph(content, text, color::kMuted);
         }
-        fromLabel_ = dateRow(content, "Von", 0);
-        toLabel_   = dateRow(content, "Bis", 1);
+        fromLabel_ = dateRow(content, tr(Text::From), 0);
+        toLabel_   = dateRow(content, tr(Text::Until), 1);
         length_    = paragraph(content, "", color::kMuted);
         lv_obj_set_style_text_align(length_, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_flex_grow(length_, 1);
@@ -191,7 +193,7 @@ class DateRangePage : public Page {
             // Löschen kennt das Gateway nicht. Ein Zeitraum in der Vergangenheit wirkt genauso.
             lv_obj_set_flex_grow(button(
                                      actions,
-                                     "Beenden",
+                                     tr(Text::Finish),
                                      [](lv_event_t * event) {
                                          auto * self = static_cast<DateRangePage *>(lv_event_get_user_data(event));
                                          self->from_ = addDays(self->today_, -2);
@@ -202,7 +204,7 @@ class DateRangePage : public Page {
                                  1);
         }
         lv_obj_set_flex_grow(
-            button(actions, "Speichern", [](lv_event_t * e) { static_cast<DateRangePage *>(lv_event_get_user_data(e))->save(); }, this, color::kHeat), 2);
+            button(actions, tr(Text::Save), [](lv_event_t * e) { static_cast<DateRangePage *>(lv_event_get_user_data(e))->save(); }, this, color::kHeat), 2);
         show();
     }
 
@@ -216,7 +218,14 @@ class DateRangePage : public Page {
             const size_t row  = reinterpret_cast<size_t>(lv_obj_get_user_data(lv_obj_get_parent(key)));
             self->move(row == 0, lv_obj_get_index(key) == 1 ? -1 : 1);
         };
-        lv_obj_set_width(label(line, name, color::kMuted), lv_font_get_line_height(metrics().title) * 3 / 2);
+        // Beide Zeilen gleich breit, damit die Tasten untereinander stehen
+        int32_t width = lv_font_get_line_height(metrics().title) * 3 / 2;
+        for (const Text word : {Text::From, Text::Until}) {
+            lv_point_t size;
+            lv_text_get_size(&size, tr(word), metrics().text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            width = size.x > width ? size.x : width;
+        }
+        lv_obj_set_width(label(line, name, color::kMuted), width);
         lv_obj_t * less = repeatButton(line, icon::kMinus, change, this);
         lv_obj_t * date = label(line, "", color::kText, metrics().title);
         lv_obj_set_flex_grow(date, 1);
@@ -239,13 +248,20 @@ class DateRangePage : public Page {
     }
 
     void show() {
-        lv_label_set_text_fmt(fromLabel_, "%02u.%02u.%u", from_.day, from_.month, from_.year);
-        lv_label_set_text_fmt(toLabel_, "%02u.%02u.%u", to_.day, to_.month, to_.year);
+        char text[16];
+        formatDate(from_, tr(Text::FormatDate), text, sizeof(text));
+        lv_label_set_text(fromLabel_, text);
+        formatDate(to_, tr(Text::FormatDate), text, sizeof(text));
+        lv_label_set_text(toLabel_, text);
         int nights = 0;
         for (Date date = from_; date < to_ && nights < 1000; date = addDays(date, 1)) {
             nights++;
         }
-        lv_label_set_text_fmt(length_, "%d %s", nights + 1, nights ? "Tage" : "Tag");
+        if (nights) {
+            lv_label_set_text_fmt(length_, tr(Text::Days), nights + 1);
+        } else {
+            lv_label_set_text(length_, tr(Text::OneDay));
+        }
     }
 
     void save() {
@@ -268,8 +284,8 @@ class DateRangePage : public Page {
 };
 
 Page * makeChoicePage(const app::Item & item, size_t index, app::List list) {
-    char title[80];
-    char hint[160];
+    char title[160];
+    char hint[400];
     formatTitle(item, title, sizeof(title));
     hintFor(item, hint, sizeof(hint));
     const bool toggle = item.type == core::EntityType::Boolean;
@@ -280,8 +296,8 @@ Page * makeChoicePage(const app::Item & item, size_t index, app::List list) {
         }
     });
     if (toggle) {
-        page->add("An", item.value[0] && isOn(item.value));
-        page->add("Aus", item.value[0] && !isOn(item.value));
+        page->add(tr(Text::On), item.value[0] && core::isOn(item.value));
+        page->add(tr(Text::Off), item.value[0] && !core::isOn(item.value));
         return page;
     }
     float number;
@@ -317,7 +333,7 @@ Page * makeEditor(const app::Item & item, size_t index, app::List list) {
     case Editor::Schedule:
         return makeSchedulePage(item, list);
     case Editor::Text: {
-        char title[80];
+        char title[160];
         formatTitle(item, title, sizeof(title));
         return makeKeyboardPage(title, item.value, 60, false, [item](const char * text) { send(item, text); });
     }

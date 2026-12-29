@@ -47,4 +47,9 @@ using EntityKnown = bool (*)(const char * name, const char * value, void * conte
 /// Baut den Schreibpfad, z. B. ("thermostat", "dhw.holidays") -> "/api/thermostat/dhw/holidays".
 bool entityPath(const char * device, const char * name, char * out, size_t size);
 
+/// Ein- und Ausschalter meldet das Gateway je nach Einstellung als true, 1, "on" oder "ON", die beiden letzten in
+/// seiner Sprache. isOff() gilt auch für die Betriebsart "aus". Ein unbekannter Text ist keines von beiden.
+bool isOn(const char * value);
+bool isOff(const char * value);
+
 } // namespace core

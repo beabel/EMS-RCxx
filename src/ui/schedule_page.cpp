@@ -3,7 +3,7 @@
 
 #include "ui/logic/schedule.h"
 #include "ui/logic/view_rules.h"
-#include "ui/texts.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -17,8 +17,6 @@ uint32_t modeColor(const char * mode) {
 }
 
 namespace {
-
-constexpr const char * kDayNames[] = {"Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"};
 
 Schedule clipboard; // kopierter Tag, bleibt über Seiten hinweg erhalten
 char     clipboardOwner[sizeof(app::Item::name)]; // nur im selben Programm einfügen, Stufen und Plätze unterscheiden sich
@@ -113,10 +111,10 @@ void SchedulePage::build(lv_obj_t * root) {
     formatTitle(item_, text, sizeof(text));
     lv_obj_t * content = frame(root, text);
     if (plan_.format == Schedule::Format::Unknown) {
-        paragraph(content, "Das Gateway hat dieses Zeitprogramm noch nicht gelesen oder meldet es in einem unbekannten Aufbau.");
+        paragraph(content, tr(Text::ScheduleUnknown));
         paragraph(content, item_.value, color::kMuted);
     } else if (busy_ != Busy::No) {
-        paragraph(content, busy_ == Busy::Saving ? "Wird gespeichert ..." : "Wird gelesen ...");
+        paragraph(content, busy_ == Busy::Saving ? tr(Text::ScheduleSaving) : tr(Text::ScheduleReading));
     } else if (!isDay() || editing_ >= 0) {
         buildPoint(content);
     } else {
@@ -180,7 +178,7 @@ void SchedulePage::buildDay(lv_obj_t * content) {
 
     lv_obj_t * days = bar(content);
     lv_obj_t * back = button(days, icon::kLeft, [](lv_event_t * e) { self(e)->select(-1); }, this);
-    lv_obj_t * name = label(days, kDayNames[plan_.day], color::kText, m.title);
+    lv_obj_t * name = label(days, tr(Text::DayMonday, plan_.day), color::kText, m.title);
     lv_obj_t * next = button(days, icon::kRight, [](lv_event_t * e) { self(e)->select(1); }, this);
     lv_obj_set_width(back, m.button * 3 / 2);
     lv_obj_set_flex_grow(name, 1);
@@ -205,7 +203,7 @@ void SchedulePage::buildDay(lv_obj_t * content) {
             },
             this);
         if (point.minutes == Schedule::kEmpty) {
-            lv_label_set_text_fmt(lv_obj_get_child(chip, 0), "frei  %s", modeName(point.mode));
+            lv_label_set_text_fmt(lv_obj_get_child(chip, 0), tr(Text::SlotFree), modeName(point.mode));
             lv_obj_set_style_text_color(lv_obj_get_child(chip, 0), lv_color_hex(color::kMuted), 0);
         } else {
             lv_label_set_text_fmt(lv_obj_get_child(chip, 0), "%02u:%02u  %s", point.minutes / 60, point.minutes % 60, modeName(point.mode));
@@ -217,17 +215,17 @@ void SchedulePage::buildDay(lv_obj_t * content) {
     }
     if (!locked() && plan_.count < Schedule::kMaxPoints) {
         lv_obj_t * add = button(grid, "", [](lv_event_t * e) { self(e)->addPoint(); }, this);
-        lv_label_set_text_fmt(lv_obj_get_child(add, 0), "+ Zeit (%u von %u)", plan_.count, Schedule::kMaxPoints);
+        lv_label_set_text_fmt(lv_obj_get_child(add, 0), tr(Text::AddTime), plan_.count, Schedule::kMaxPoints);
         lv_obj_set_size(add, width, high);
     }
     if (locked()) {
-        paragraph(content, "Dieses Programm lässt sich über EMS-ESP nur ansehen.", color::kMuted);
+        paragraph(content, tr(Text::ScheduleReadOnly), color::kMuted);
         return;
     }
     if (plan_.fixedSlots) {
-        paragraph(content, "Der Regler gibt die Stufen fest vor.", color::kMuted);
+        paragraph(content, tr(Text::ScheduleFixedModes), color::kMuted);
     } else if (plan_.count == Schedule::kMaxPoints) {
-        paragraph(content, "Höchstens 6 Zeiten je Tag möglich", color::kMuted);
+        paragraph(content, tr(Text::ScheduleFull), color::kMuted);
     }
 
     lv_obj_t * actions = bar(outer);
@@ -237,7 +235,7 @@ void SchedulePage::buildDay(lv_obj_t * content) {
         [](lv_event_t * e) {
             clipboard = self(e)->plan_;
             snprintf(clipboardOwner, sizeof(clipboardOwner), "%s", self(e)->item_.name);
-            toast("Tag kopiert. Anderen Tag wählen und einfügen", color::kGood);
+            toast(tr(Text::DayCopied), color::kGood);
             rebuild();
         },
         this);
@@ -256,7 +254,7 @@ void SchedulePage::buildDay(lv_obj_t * content) {
             this);
         lv_obj_set_width(paste, m.button * 3 / 2);
     }
-    lv_obj_t * store = button(actions, "Speichern", [](lv_event_t * e) { self(e)->save(); }, this, dirty_ ? color::kHeat : color::kCard);
+    lv_obj_t * store = button(actions, tr(Text::Save), [](lv_event_t * e) { self(e)->save(); }, this, dirty_ ? color::kHeat : color::kCard);
     lv_obj_set_flex_grow(store, 1);
 }
 
@@ -280,7 +278,7 @@ void SchedulePage::buildWeek(lv_obj_t * parent, int32_t width) {
             lv_obj_set_style_border_width(row, 2, 0);
             lv_obj_set_style_border_color(row, lv_color_hex(color::kHeat), 0);
         }
-        lv_obj_set_width(label(row, text::kWeekdays[day]), kName);
+        lv_obj_set_width(label(row, tr(Text::ShortMonday, day)), kName);
         timeline(row, day == plan_.day ? plan_ : fromWeek(week_, day), inner);
         lv_obj_add_event_cb(row, [](lv_event_t * e) { self(e)->selectDay(static_cast<uint8_t>(lv_obj_get_index(lv_event_get_current_target_obj(e)))); }, LV_EVENT_CLICKED, this);
     }
@@ -313,18 +311,18 @@ void SchedulePage::buildPoint(lv_obj_t * content) {
     };
     char text[32];
     if (!isDay()) {
-        snprintf(text, sizeof(text), "Punkt %u von %u", plan_.number + 1, Schedule::kMaxNumbers);
+        snprintf(text, sizeof(text), tr(Text::PointOf), plan_.number + 1, Schedule::kMaxNumbers);
         stepper(text, [](lv_event_t * e) {
             if (lv_event_get_code(e) == LV_EVENT_CLICKED) {
                 self(e)->select(direction(e));
             }
         });
         if (plan_.count == 0) {
-            paragraph(content, "Dieser Platz ist frei.", color::kMuted);
+            paragraph(content, tr(Text::PointFree), color::kMuted);
             lv_obj_t * line = bar(content);
             lv_obj_set_flex_grow(button(
                                      line,
-                                     "Schaltpunkt anlegen",
+                                     tr(Text::PointCreate),
                                      [](lv_event_t * e) {
                                          self(e)->plan_.count     = 1;
                                          self(e)->plan_.points[0] = {6 * 60, "on"};
@@ -335,14 +333,14 @@ void SchedulePage::buildPoint(lv_obj_t * content) {
                                  1);
             return;
         }
-        stepper(kDayNames[plan_.day], [](lv_event_t * e) {
+        stepper(tr(Text::DayMonday, plan_.day), [](lv_event_t * e) {
             self(e)->plan_.day = static_cast<uint8_t>((self(e)->plan_.day + 7 + direction(e)) % 7);
             self(e)->dirty_    = true;
-            lv_label_set_text(lv_obj_get_child(lv_obj_get_parent(lv_event_get_current_target_obj(e)), 1), kDayNames[self(e)->plan_.day]);
+            lv_label_set_text(lv_obj_get_child(lv_obj_get_parent(lv_event_get_current_target_obj(e)), 1), tr(Text::DayMonday, self(e)->plan_.day));
         });
     }
 
-    snprintf(text, sizeof(text), "%02u:%02u Uhr", point.minutes / 60, point.minutes % 60);
+    snprintf(text, sizeof(text), tr(Text::FormatTime), point.minutes / 60, point.minutes % 60);
     stepper(text, [](lv_event_t * e) {
         SchedulePage * page = self(e);
         SwitchPoint &  edit = page->plan_.points[page->editing_ >= 0 ? page->editing_ : 0];
@@ -351,19 +349,19 @@ void SchedulePage::buildPoint(lv_obj_t * content) {
         uint16_t       low;
         uint16_t       high;
         if (page->plan_.fixedSlots && (!fixedRange(page->plan_, static_cast<uint8_t>(page->editing_), low, high) || next < low || next > high)) {
-            toast("Die Uhrzeiten müssen aufsteigen", color::kWarning);
+            toast(tr(Text::TimesAscending), color::kWarning);
             return;
         }
         edit.minutes        = static_cast<uint16_t>(next);
         page->dirty_        = true;
-        lv_label_set_text_fmt(lv_obj_get_child(lv_obj_get_parent(lv_event_get_current_target_obj(e)), 1), "%02u:%02u Uhr", edit.minutes / 60, edit.minutes % 60);
+        lv_label_set_text_fmt(lv_obj_get_child(lv_obj_get_parent(lv_event_get_current_target_obj(e)), 1), tr(Text::FormatTime), edit.minutes / 60, edit.minutes % 60);
     });
 
     lv_obj_t * line = bar(content);
     lv_obj_t * mode = button(line, modeName(point.mode), [](lv_event_t * e) { self(e)->changeMode(); }, this, modeColor(point.mode));
     lv_obj_set_flex_grow(mode, 1);
     if (isDay()) {
-        paragraph(content, plan_.fixedSlots ? "Die Stufe liegt bei diesem Regler fest." : "Antippen wechselt die Stufe.", color::kMuted);
+        paragraph(content, plan_.fixedSlots ? tr(Text::ModeFixed) : tr(Text::ModeTap), color::kMuted);
     }
 
     lv_obj_t * spacer = box(content);
@@ -396,7 +394,7 @@ void SchedulePage::buildPoint(lv_obj_t * content) {
     lv_obj_set_width(remove, m.button * 3 / 2);
     lv_obj_t * done = button(
         actions,
-        isDay() ? "Übernehmen" : "Speichern",
+        isDay() ? tr(Text::Apply) : tr(Text::Save),
         [](lv_event_t * e) {
             SchedulePage * page = self(e);
             if (page->isDay()) {
@@ -421,7 +419,7 @@ void SchedulePage::edit(uint8_t index) {
         uint16_t low;
         uint16_t high;
         if (!fixedRange(plan_, index, low, high)) {
-            toast("Zwischen den Nachbarzeiten ist kein Platz", color::kWarning);
+            toast(tr(Text::TimesNoRoom), color::kWarning);
             return;
         }
         point.minutes = low + 45 < high ? static_cast<uint16_t>(low + 45) : low;
@@ -479,7 +477,7 @@ void SchedulePage::changeMode() {
 /// Nur mit bekannter Woche
 void SchedulePage::selectDay(uint8_t day) {
     if (dirty_ && day != plan_.day) {
-        toast("Bitte zuerst speichern oder mit Zurück verwerfen", color::kWarning);
+        toast(tr(Text::SaveFirst), color::kWarning);
         return;
     }
     if (day != plan_.day) {
@@ -494,7 +492,7 @@ void SchedulePage::select(int direction) {
         return;
     }
     if (dirty_) {
-        toast("Bitte zuerst speichern oder mit Zurück verwerfen", color::kWarning);
+        toast(tr(Text::SaveFirst), color::kWarning);
         return;
     }
     wanted_ = plan_;
@@ -515,7 +513,7 @@ void SchedulePage::select(int direction) {
 
 void SchedulePage::save() {
     if (hasDuplicateTimes(plan_)) {
-        toast("Zwei Schaltzeiten liegen auf derselben Uhrzeit", color::kWarning);
+        toast(tr(Text::TimesDuplicate), color::kWarning);
         return;
     }
     if (!dirty_ || locked()) {
@@ -544,7 +542,7 @@ void SchedulePage::sendSlot() {
 void SchedulePage::written(bool ok) {
     if (!ok) {
         if (busy_ == Busy::Saving && step_ > 0) {
-            toast("Nur ein Teil wurde gespeichert. Bitte erneut speichern", color::kError);
+            toast(tr(Text::SavedPartly), color::kError);
         }
         busy_ = Busy::No;
         rebuild();
@@ -564,7 +562,7 @@ void SchedulePage::written(bool ok) {
         toWeek(plan_, week_);
         stored_ = plan_;
     }
-    toast("Gespeichert", color::kGood);
+    toast(tr(Text::Saved), color::kGood);
     rebuild();
 }
 
@@ -591,7 +589,7 @@ void SchedulePage::tick() {
     } else if (lv_tick_get() - busySince_ < kReadTimeoutMs) {
         return;
     } else {
-        toast("Nicht gelesen. Bitte noch einmal versuchen", color::kWarning);
+        toast(tr(Text::NotRead), color::kWarning);
     }
     revision_  = services().heating.listRevision();
     busySince_ = 0;

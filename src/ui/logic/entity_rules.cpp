@@ -5,7 +5,9 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "EntityCatalog.h"
 #include "ui/logic/schedule.h"
+#include "ui/logic/texts.h"
 
 namespace ui {
 namespace {
@@ -316,19 +318,12 @@ bool parseNumber(const char * text, float & out) {
     return true;
 }
 
-bool isOn(const char * value) {
-    // "on" in allen Sprachen von EMS-ESP
-    constexpr const char * words[] = {"1",  "true", "on", "ON", "an", "AN",       "aan",      "AAN",  "på",   "PÅ",
-                                      "zap", "ZAP",  "be", "BE", "włączono", "WŁĄCZONO", "açık", "AÇIK", "开", "вкл."};
-    return oneOf(value, words);
-}
-
 void formatNumber(float value, float step, const char * unit, char * out, size_t size) {
     const float rounded  = roundf(value * 10) / 10;
     const bool  decimals = fmodf(step, 1) != 0 || rounded != roundf(rounded);
     snprintf(out, size, decimals ? "%.1f" : "%.0f", static_cast<double>(rounded == 0 ? 0 : rounded)); // kein "-0"
     if (char * point = strchr(out, '.')) {
-        *point = ',';
+        *point = *tr(Text::DecimalPoint);
     }
     if (*unit) {
         const size_t length = strlen(out);
@@ -337,12 +332,28 @@ void formatNumber(float value, float step, const char * unit, char * out, size_t
 }
 
 void capitalize(char * text) {
-    unsigned char * first = reinterpret_cast<unsigned char *>(text);
-    if (first[0] >= 'a' && first[0] <= 'z') {
-        first[0] = static_cast<unsigned char>(first[0] - 0x20);
-    } else if (first[0] == 0xC3 && first[1] >= 0xA0 && first[1] <= 0xBE && first[1] != 0xB7) { // ä, ö, ü, é ...
-        first[1] = static_cast<unsigned char>(first[1] - 0x20);
+    auto * bytes = reinterpret_cast<unsigned char *>(text);
+    if (bytes[0] >= 'a' && bytes[0] <= 'z') {
+        bytes[0] = static_cast<unsigned char>(bytes[0] - 0x20);
+        return;
     }
+    if (bytes[0] < 0xC3 || bytes[0] > 0xD1 || bytes[1] == '\0') {
+        return;
+    }
+    unsigned code = (bytes[0] & 0x1Fu) << 6 | (bytes[1] & 0x3Fu);
+    if ((code >= 0xE0 && code <= 0xFE && code != 0xF7) || (code >= 0x430 && code <= 0x44F)) { // ä, ö, é und Kyrillisch
+        code -= 0x20;
+    } else if (code == 0x131) { // ı
+        text[0] = 'I';
+        memmove(text + 1, text + 2, strlen(text + 2) + 1);
+        return;
+    } else if ((code >= 0x139 && code <= 0x148) || (code >= 0x179 && code <= 0x17E)) { // ľ, ň, ź, ż, ž: klein ist gerade
+        code -= code % 2 == 0;
+    } else if (code >= 0x100 && code <= 0x177) { // ą, č, ś, š: klein ist ungerade
+        code -= code % 2;
+    }
+    bytes[0] = static_cast<unsigned char>(0xC0 | code >> 6);
+    bytes[1] = static_cast<unsigned char>(0x80 | (code & 0x3F));
 }
 
 void formatLabel(const app::Item & item, char * out, size_t size) {
@@ -364,22 +375,26 @@ void formatValue(const app::Item & item, char * out, size_t size) {
         Date from;
         Date to;
         if (parseDateRange(item.value, from, to)) {
-            snprintf(out, size, "%02u.%02u. bis %02u.%02u.%02u", from.day, from.month, to.day, to.month, to.year % 100);
+            char first[12];
+            char last[16];
+            formatDate(from, tr(Text::FormatDateShort), first, sizeof(first));
+            formatDate(to, tr(Text::FormatDateYear), last, sizeof(last));
+            snprintf(out, size, tr(Text::Range), first, last);
         } else {
-            snprintf(out, size, "keine");
+            snprintf(out, size, "%s", tr(Text::None));
         }
     } else if (editorFor(item) == Editor::Schedule) {
         out[0] = '\0'; // Der Text zeigt nur einen Tag, die Seite dahinter alle.
     } else if (item.value[0] == '\0') {
-        snprintf(out, size, "unbekannt");
+        snprintf(out, size, "%s", tr(Text::Unknown));
     } else if (item.type == core::EntityType::Boolean) {
-        snprintf(out, size, "%s", isOn(item.value) ? "An" : "Aus");
+        snprintf(out, size, "%s", core::isOn(item.value) ? tr(Text::On) : tr(Text::Off));
     } else if (item.type == core::EntityType::Number && parseNumber(item.value, number)) {
         if (offValue(item, off) && number <= off) {
-            snprintf(out, size, "Aus");
+            snprintf(out, size, "%s", tr(Text::Off));
         } else if (isClock(item)) {
             const int minutes = static_cast<int>(number);
-            snprintf(out, size, "%02d:%02d Uhr", minutes / 60 % 100, minutes % 60);
+            snprintf(out, size, tr(Text::FormatTime), static_cast<unsigned>(minutes / 60 % 100), static_cast<unsigned>(minutes % 60));
         } else {
             formatNumber(number, 1, item.unit, out, size);
         }

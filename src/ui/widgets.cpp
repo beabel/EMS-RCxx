@@ -3,7 +3,7 @@
 
 #include "hal/board.h"
 #include "ui/logic/view_rules.h"
-#include "ui/texts.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -60,7 +60,7 @@ void circuitName(uint8_t hc, char * out, size_t size) {
     if (*own) {
         snprintf(out, size, "%s", own);
     } else {
-        snprintf(out, size, text::kCircuit, static_cast<unsigned>(hc));
+        snprintf(out, size, tr(Text::Circuit), static_cast<unsigned>(hc));
     }
 }
 
@@ -71,7 +71,7 @@ void formatTitle(const app::Item & item, char * out, size_t size) {
         char label[80];
         circuitName(hc, name, sizeof(name));
         formatLabel(item, label, sizeof(label));
-        snprintf(out, size, text::kOfCircuit, name, label);
+        snprintf(out, size, tr(Text::OfCircuit), name, label);
     } else {
         formatLabel(item, out, size);
     }
@@ -90,11 +90,11 @@ void rail(lv_obj_t * root) {
         const char * text;
         uint32_t     color;
         uint8_t      needs; ///< einer dieser Teile muss sichtbar sein, 0 = immer
-    } items[] = {{Section::Overview, icon::kHome, text::kOverview, color::kHeat, 0},
-                 {Section::HotWater, icon::kWater, text::kHotWater, color::kWater, PartHotWater},
-                 {Section::Holiday, icon::kHoliday, text::kHoliday, color::kGood, PartHoliday},
-                 {Section::Plant, icon::kGauge, text::kPlant, color::kWarning, PartGenerator | PartSolar | PartSystem},
-                 {Section::More, icon::kSettings, text::kMore, color::kMuted, 0}};
+    } items[] = {{Section::Overview, icon::kHome, tr(Text::Overview), color::kHeat, 0},
+                 {Section::HotWater, icon::kWater, tr(Text::HotWater), color::kWater, PartHotWater},
+                 {Section::Holiday, icon::kHoliday, tr(Text::Holiday), color::kGood, PartHoliday},
+                 {Section::Plant, icon::kGauge, tr(Text::Plant), color::kWarning, PartGenerator | PartSolar | PartSystem},
+                 {Section::More, icon::kSettings, tr(Text::More), color::kMuted, 0}};
     lv_obj_t * strip = box(root);
     lv_obj_set_size(strip, kRailWidth, hal::BOARD.height);
     lv_obj_set_pos(strip, 0, 0);
@@ -115,7 +115,9 @@ void rail(lv_obj_t * root) {
             lv_obj_set_style_bg_opa(key, LV_OPA_COVER, LV_STATE_PRESSED);
         }
         lv_obj_align(label(key, item.icon, item.color, &ui_font_28), LV_ALIGN_CENTER, 0, -14);
-        lv_obj_align(label(key, item.text, item.section == section() ? color::kText : color::kMuted), LV_ALIGN_CENTER, 0, 20);
+        lv_obj_t * name = label(key, item.text, item.section == section() ? color::kText : color::kMuted);
+        fit(name, kRailWidth - 2 * 6);
+        lv_obj_align(name, LV_ALIGN_CENTER, 0, 20);
         lv_obj_set_user_data(key, reinterpret_cast<void *>(static_cast<uintptr_t>(item.section)));
         lv_obj_add_event_cb(
             key,
@@ -168,6 +170,21 @@ void setText(lv_obj_t * obj, const char * text) {
     }
 }
 
+void fit(lv_obj_t * obj, int32_t width) {
+    const char * text = lv_label_get_text(obj);
+    lv_point_t   size;
+    lv_text_get_size(&size, text, lv_obj_get_style_text_font(obj, LV_PART_MAIN), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (size.x <= width) {
+        return;
+    }
+    lv_obj_set_style_text_font(obj, &ui_font_14, 0);
+    lv_text_get_size(&size, text, &ui_font_14, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (size.x > width) {
+        lv_label_set_long_mode(obj, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_size(obj, width, lv_font_get_line_height(&ui_font_14));
+    }
+}
+
 lv_obj_t * button(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context, uint32_t background) {
     lv_obj_t * obj = card(parent);
     lv_obj_set_height(obj, kMetrics.button);
@@ -217,7 +234,7 @@ lv_obj_t * bar(lv_obj_t * parent) {
 // --- RowsPage ---
 
 void RowsPage::build(lv_obj_t * root) {
-    char text[160];
+    char text[400];
     title(text, sizeof(text));
     lv_obj_t * content = frame(root, text);
 
@@ -279,7 +296,7 @@ void RowsPage::addPager(lv_obj_t * root, size_t pages) {
     };
     lv_obj_t * previous = button(pager, icon::kLeft, turn, this);
     lv_obj_t * position = label(pager, "", color::kMuted);
-    lv_label_set_text_fmt(position, "%u von %u", static_cast<unsigned>(page_ + 1), static_cast<unsigned>(pages));
+    lv_label_set_text_fmt(position, tr(Text::PageOf), static_cast<unsigned>(page_ + 1), static_cast<unsigned>(pages));
     lv_obj_t * next = button(pager, icon::kRight, turn, this);
     lv_obj_set_style_text_align(position, LV_TEXT_ALIGN_CENTER, 0);
     for (lv_obj_t * part : {previous, position, next}) {

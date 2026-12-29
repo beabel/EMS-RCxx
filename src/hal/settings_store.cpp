@@ -27,6 +27,7 @@ constexpr struct {
     {"setupCode", sizeof(Settings::setupCode), [](Settings & s) -> char * { return s.setupCode; }},
     {"webPassword", sizeof(Settings::webPassword), [](Settings & s) -> char * { return s.webPassword; }},
     {"timezone", sizeof(Settings::timezone), [](Settings & s) -> char * { return s.timezone; }},
+    {"language", sizeof(Settings::language), [](Settings & s) -> char * { return s.language; }},
     {"pin", sizeof(Settings::pin), [](Settings & s) -> char * { return s.pin; }},
 };
 

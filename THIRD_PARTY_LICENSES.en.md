@@ -15,7 +15,7 @@ The firmware and the web interface contain third-party software and fonts. Their
 | [Preact](https://github.com/preactjs/preact), in the web interface | MIT | [Preact.txt](licenses/Preact.txt) |
 | [Arduino core for the ESP32](https://github.com/espressif/arduino-esp32) | LGPL 2.1 or later | [LGPL-2.1.txt](licenses/LGPL-2.1.txt) |
 | [ESP-IDF](https://github.com/espressif/esp-idf) and the libraries it contains | mostly Apache 2.0, see the [overview by Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/COPYRIGHT.html) | [Apache-2.0.txt](licenses/Apache-2.0.txt) |
-| Fonts [Montserrat](https://github.com/JulietaUla/Montserrat) and [Font Awesome Free](https://fontawesome.com), converted to `src/ui/fonts/*.c` | SIL OFL 1.1 | [OFL.txt](src/ui/fonts/OFL.txt) |
+| Fonts [Montserrat](https://github.com/JulietaUla/Montserrat), [Font Awesome Free](https://fontawesome.com) and [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC), converted to `src/ui/fonts/*.c` | SIL OFL 1.1 | [OFL.txt](src/ui/fonts/OFL.txt) |
 
 The Arduino core and the other libraries are downloaded unmodified during the build. Their versions are listed in `platformio.ini`.
 

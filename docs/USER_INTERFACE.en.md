@@ -2,7 +2,7 @@
 
 # User interface
 
-The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the same code: the 2.8" display (320×240) shows one heating circuit, the 5" displays (800×480) manage the whole heating system. The dimensions are in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` tells the two roles apart. The display's own texts exist only in German so far, names from the gateway appear in the gateway's language. On-screen texts are therefore quoted in German here, with a translation.
+The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the same code: the 2.8" display (320×240) shows one heating circuit, the 5" displays (800×480) manage the whole heating system. The dimensions are in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` tells the two roles apart. The texts are available in 14 languages, see [Languages](#languages). On-screen texts are quoted in German here, with a translation.
 
 ## Pages on 320×240
 
@@ -10,8 +10,8 @@ The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the 
 | --- | --- |
 | Main page | room temperature and selected room temperature, state, fault, access to the other pages |
 | Heizung, Wasser, Urlaub (heating, hot water, vacation) | everything the gateway reports for the heating circuit, domestic hot water (DHW) and vacations |
-| Mehr (more) | heating curve, readings, menu depth, brightness, room sensor, phone, WiFi and gateway, installer PIN, reset |
-| Einrichtung (setup) | appears on first start: on the phone or directly on the display |
+| Mehr (more) | heating curve, readings, menu depth, language, brightness, room sensor, phone, WiFi and gateway, installer PIN, reset |
+| Einrichtung (setup) | appears on first start after the choice of language: on the phone or directly on the display |
 
 ## Pages on 800×480
 
@@ -54,7 +54,7 @@ The bar on the left always shows the sections Start (home), Wasser (hot water), 
 
 - Call `ui::begin()` once from `setup()`, and `ui::update()` in every pass of `loop()` before `lv_timer_handler()`. Nothing in `src/ui/` waits for the network.
 - Only the topmost page consists of widgets. Lists are paged, which keeps memory use low.
-- New texts are in `src/ui/texts.h` so that further languages can be added.
+- Fixed texts are never in the code but in `locales/`. `tr(Text::Save)` returns the text for the key `save`.
 - `HeatingService::circuit()`, `plant()` and `circuitProgram()` provide the values of the whole heating system. The 2.8" board still reads only its own heating circuit.
 - `src/ui/logic/` does not need LVGL and is checked in `test/test_ui/`.
 
@@ -65,8 +65,23 @@ The simulator comes with nine invented heating systems (`--plant 0` to `--plant 
 .pio/build/simulator_320x240/program --plant 1 --script lib_standalone/simulator/scripts/rc35.txt --out bilder
 ```
 
-`--new` starts without a completed setup, `--locked` starts with write protection. The scripts in `lib_standalone/simulator/scripts/` are written for 320×240, those starting with `gross_` for 800×480. The system they need is given at the top or in the name.
+`--new` starts without a completed setup, `--locked` starts with write protection, `--lang fr` uses another language. The scripts are written in German and run in every language. For each picture the simulator reports cut-off or overlapping texts and characters missing from the fonts. The scripts in `lib_standalone/simulator/scripts/` are written for 320×240, those starting with `gross_` for 800×480. The system they need is given at the top or in the name.
+
+## Languages
+
+German, English, Dutch, Swedish, Polish, Norwegian, French, Turkish, Italian, Slovak, Czech, Hungarian, Bulgarian and Chinese, the same as in EMS-ESP. `custom_locales` in `platformio.ini` determines which of them are included in the firmware. The first one is the default.
+
+| Board | Languages by default | Reason |
+| --- | --- | --- |
+| 5" displays | all | enough flash |
+| 2.8" display | German and English | flash almost full. A different selection is for example `custom_locales = pl,en` |
+
+- The display asks for the language on first start, later it is under „Mehr“ (more) > „Sprache“ (language). Date, decimal separator and keyboard follow it.
+- Names and option texts of the heating values come from the gateway in its own language. Set the same language there so that everything matches. The display always shows on and off in its own language.
+- `locales/<code>.json` contains the texts of the display (`display`) and of the web interface (`web`). `de.json` is the reference: whatever it contains must exist in every language, with the same placeholders. `python scripts/generate_locales.py` checks this, and so does the build.
+- A new language only needs another file in `locales/` and its code in `custom_locales`. Scripts other than Latin, Cyrillic and Chinese need an additional font.
+- The translations are our own texts. Corrections are welcome.
 
 ## Fonts
 
-`scripts/build_fonts.sh` generates the files in `src/ui/fonts/` from Montserrat and Font Awesome Free Solid. `ui_font_20_ext` adds letters of other European languages, `ui_font_28` is only used by the 5" displays. Both fonts are licensed under the SIL Open Font License 1.1.
+`scripts/build_fonts.sh` generates the files in `src/ui/fonts/` from Montserrat, Font Awesome Free Solid and Noto Sans SC. `ui_font_20_ext` adds letters of other European languages, `ui_font_28` is only used by the 5" displays. Cyrillic and Chinese are only included in the firmware if the language is (`fallback.h`). Chinese covers the characters of our own texts and those in `locales/gateway_letters_zh.txt` for texts from the gateway. Generate the fonts again after adding Chinese texts. All three fonts are licensed under the SIL Open Font License 1.1.

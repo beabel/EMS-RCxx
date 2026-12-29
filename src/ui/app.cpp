@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "ui/logic/view_rules.h"
-#include "ui/texts.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -60,7 +60,7 @@ void applyChange() {
         return;
     }
     if ((change == Change::Pop || change == Change::Home) && !top()->leavable()) {
-        toast(text::kStillSaving, color::kWarning);
+        toast(tr(Text::StillSaving), color::kWarning);
         change = Change::None;
         incoming.clear();
         return;
@@ -84,19 +84,19 @@ void applyChange() {
 const char * writeError(core::ApiStatus status) {
     switch (status) {
     case core::ApiStatus::BlockedBySafetyGuard:
-        return "Testbetrieb: nichts an die Heizung gesendet";
+        return tr(Text::ErrorTestMode);
     case core::ApiStatus::OutsideCircuit:
-        return "Gehört nicht zum Heizkreis dieses Displays";
+        return tr(Text::ErrorOtherCircuit);
     case core::ApiStatus::TransportError:
-        return "Gateway antwortet nicht. Bitte prüfen, ob der neue Wert übernommen wurde";
+        return tr(Text::ErrorNoAnswer);
     case core::ApiStatus::Unauthorized:
-        return "Der API-Schlüssel erlaubt keine Änderungen";
+        return tr(Text::ErrorReadOnlyKey);
     case core::ApiStatus::NotFound:
-        return "Diese Einstellung gibt es am Gateway nicht";
+        return tr(Text::ErrorNotFound);
     case core::ApiStatus::TooManyWrites:
-        return "Zu viele Änderungen. Bitte eine Minute warten";
+        return tr(Text::ErrorTooMany);
     default:
-        return "Der Regler hat den Wert abgelehnt";
+        return tr(Text::ErrorRejected);
     }
 }
 
@@ -115,7 +115,7 @@ void checkWrite() {
         const core::ApiStatus status = heating.writeResult();
         toast(writeError(status), status == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
     } else if (!writeQuiet) {
-        toast("Gespeichert", color::kGood);
+        toast(tr(Text::Saved), color::kGood);
     }
     if (top() == writer) {
         writer->written(ok);
@@ -148,7 +148,7 @@ void checkScreenOff(const app::Settings & settings) {
 
 bool startWrite(bool accepted, bool quiet) {
     if (!accepted) {
-        toast(services().heating.link() == app::Link::Online ? "Bitte kurz warten, die letzte Änderung läuft noch" : "Keine Verbindung, nichts gesendet",
+        toast(services().heating.link() == app::Link::Online ? tr(Text::ErrorBusy) : tr(Text::ErrorOffline),
               color::kWarning);
         return false;
     }
@@ -164,6 +164,8 @@ void begin(const Services & value) {
     static Services copy = value;
     active               = &copy;
 
+    setLanguage(copy.settings.load().language);
+
     lv_obj_t * screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, lv_color_hex(color::kBackground), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
@@ -175,6 +177,9 @@ void begin(const Services & value) {
     stack.emplace_back(kLarge ? makeOverviewPage() : makeHomePage());
     if (needsSetup(copy.settings.load())) {
         stack.emplace_back(makeSetupPage());
+        if (kLanguageCount > 1 && !copy.settings.load().language[0]) {
+            stack.emplace_back(makeLanguagePage());
+        }
     }
     showTop();
 }
@@ -226,7 +231,7 @@ uint8_t level() {
 
 bool saveSettings(const app::Settings & settings, bool reconnect) {
     if (!services().settings.save(settings)) {
-        toast("Speichern hat nicht geklappt", color::kError);
+        toast(tr(Text::ErrorSave), color::kError);
         return false;
     }
     if (reconnect) {
@@ -240,7 +245,7 @@ void withPin(std::function<void()> action) {
         action();
         return;
     }
-    push(makePinPage("Fachmann-PIN", [action](const char * input) {
+    push(makePinPage(tr(Text::ExpertPin), [action](const char * input) {
         const app::Settings settings = services().settings.load();
         if (!guard.tryUnlock(settings.pin, input, lv_tick_get())) {
             return false;
@@ -271,7 +276,7 @@ void rebuild() {
 
 void openSection(Section section) {
     if (!top()->leavable()) {
-        toast(text::kStillSaving, color::kWarning);
+        toast(tr(Text::StillSaving), color::kWarning);
         return;
     }
     incoming.clear();
@@ -281,10 +286,10 @@ void openSection(Section section) {
     case Section::Overview:
         break;
     case Section::HotWater:
-        push(makeEntityListPage(app::List::HotWater, text::kWarmWater));
+        push(makeEntityListPage(app::List::HotWater, tr(Text::WarmWater)));
         break;
     case Section::Holiday:
-        push(makeEntityListPage(app::List::Holiday, text::kHoliday));
+        push(makeEntityListPage(app::List::Holiday, tr(Text::Holiday)));
         break;
     case Section::Plant:
         push(makePlantPage());

@@ -1,10 +1,12 @@
 /**
  * Bedienoberfläche am PC mit simulierter Heizungsanlage. Öffnet keine Netzwerkverbindung.
  *
- *   program [--plant 0..8] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
+ *   program [--plant 0..8] [--lang de] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
  *   program --script datei --out ordner [...]                  ohne Fenster, spielt ein Skript ab
  *
  * --new startet ohne Einrichtung, --locked mit dem Schreibschutz der Testfirmware.
+ * --lang wählt die Sprache. Skripte sind deutsch geschrieben: Texte des Displays übersetzt der Simulator dabei
+ * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
  * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten",
  * "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen).
@@ -17,6 +19,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -30,6 +33,7 @@
 #include "app/remote_job.h"
 #include "hal/board.h"
 #include "plants.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace {
@@ -198,15 +202,167 @@ lv_obj_t * findText(lv_obj_t * parent, const std::string & text, bool exact) {
     return nullptr;
 }
 
-lv_obj_t * findText(const std::string & text) {
-    for (lv_obj_t * root : {lv_layer_top(), lv_screen_active()}) {
-        for (bool exact : {true, false}) {
-            if (lv_obj_t * found = findText(root, text, exact)) {
-                return found;
+const char * germanText(size_t index) {
+    for (const ui::Language & language : ui::kLanguages) {
+        if (!strcmp(language.code, "de")) {
+            return language.texts[index];
+        }
+    }
+    return "";
+}
+
+/// "Heizkreis 2" passt zu "Heizkreis %u". Die Werte kommen in derselben Reihenfolge in den übersetzten Text.
+bool fillIn(const std::string & text, const std::string & german, const std::string & other, bool translateValues, std::string & out) {
+    static const std::regex placeholder("%[0-9]*[a-z]");
+    static const std::regex special(R"([.+()?*\[\]^$|{}\\])");
+    const std::string       pattern = std::regex_replace(std::regex_replace(german, special, "\\$&"), placeholder, "(\\S+)");
+    std::smatch             values;
+    if (!std::regex_match(text, values, std::regex(pattern))) {
+        return false;
+    }
+    out = other;
+    for (size_t i = 1; i < values.size(); i++) {
+        std::smatch place;
+        std::string value = values[i].str();
+        for (size_t t = 0; translateValues && t < static_cast<size_t>(ui::Text::Count); t++) {
+            if (value == germanText(t)) {
+                value = ui::tr(static_cast<ui::Text>(t));
+                break;
+            }
+        }
+        if (std::regex_search(out, place, placeholder)) {
+            out = place.prefix().str() + value + place.suffix().str();
+        }
+    }
+    return true;
+}
+
+/// Mögliche Texte auf dem Display für einen deutschen Text aus einem Skript. "whole": nur, wenn der ganze Text bekannt ist.
+/// Der deutsche Text selbst gehört dazu, denn die Namen und Werte der Beispielanlagen kommen auf Deutsch vom Gateway.
+std::vector<std::string> translations(const std::string & text, bool whole) {
+    constexpr size_t         count = static_cast<size_t>(ui::Text::Count);
+    const auto               other = [](size_t i) { return ui::tr(static_cast<ui::Text>(i)); };
+    std::vector<std::string> found;
+    for (size_t i = 0; i < count; i++) {
+        if (text == germanText(i)) {
+            found.push_back(other(i));
+        }
+    }
+    found.push_back(text);
+    found.push_back(std::regex_replace(text, std::regex("([0-9]),([0-9])"), std::string("$1") + ui::tr(ui::Text::DecimalPoint) + "$2"));
+    std::string filled;
+    for (size_t i = 0; i < count; i++) {
+        const std::string german = germanText(i);
+        const size_t      value  = german.find('%');
+        for (const bool translateValues : {true, false}) {
+            if (value != std::string::npos && german.size() > 4 && fillIn(text, german, other(i), translateValues, filled)) {
+                found.push_back(filled);
+            }
+        }
+    }
+    if (whole) {
+        return found;
+    }
+    if (text.size() > 3) { // Teil eines Textes: dafür das längste Stück der Übersetzung ohne Platzhalter
+        for (size_t i = 0; i < count; i++) {
+            if (std::string(germanText(i)).find(text) == std::string::npos) {
+                continue;
+            }
+            const std::string full = other(i);
+            std::string       best;
+            for (size_t from = 0; from < full.size();) {
+                const size_t      to    = std::min(full.find('%', from), full.size());
+                const std::string piece = full.substr(from, to - from);
+                best                    = piece.size() > best.size() ? piece : best;
+                from                    = to + 2;
+            }
+            if (best.size() > 2) {
+                found.push_back(best);
+            }
+        }
+    }
+    const size_t space = text.find(' ');
+    if (space != std::string::npos) { // "Komfort bis 22:00" setzt das Display aus zwei Texten zusammen
+        for (const std::string & left : translations(text.substr(0, space), true)) {
+            for (const std::string & right : translations(text.substr(space + 1), true)) {
+                found.push_back(left + " " + right);
+            }
+        }
+    }
+    return found;
+}
+
+/// Zuerst ein Text, der genau passt. Sonst trifft "Speichern" auch einen Hinweis, der das Wort enthält.
+lv_obj_t * findTranslated(const std::string & text, bool whole) {
+    const std::vector<std::string> candidates = translations(text, whole);
+    for (const bool exact : {true, false}) {
+        for (const std::string & candidate : candidates) {
+            for (lv_obj_t * root : {lv_layer_top(), lv_screen_active()}) {
+                if (lv_obj_t * label = findText(root, candidate, exact)) {
+                    return label;
+                }
             }
         }
     }
     return nullptr;
+}
+
+/// Meldet abgeschnittene Texte, Texte außerhalb ihrer Fläche oder übereinander und Zeichen ohne Schrift.
+void checkTexts(lv_obj_t * parent, const std::string & page) {
+    const int32_t           count = static_cast<int32_t>(lv_obj_get_child_count(parent));
+    std::vector<lv_area_t>  areas;
+    std::vector<lv_obj_t *> labels;
+    lv_area_t               outer;
+    lv_obj_get_coords(parent, &outer);
+    for (int32_t i = 0; i < count; i++) {
+        lv_obj_t * child = lv_obj_get_child(parent, i);
+        if (lv_obj_is_hidden(child)) {
+            continue;
+        }
+        checkTexts(child, page);
+        if (!lv_obj_check_type(child, &lv_label_class) || !*lv_label_get_text(child)) {
+            continue;
+        }
+        const char *      text   = lv_label_get_text(child);
+        const lv_font_t * font   = lv_obj_get_style_text_font(child, LV_PART_MAIN);
+        const auto        report = [&](const char * what) { printf("  %s: %s: %s\n", page.c_str(), what, text); };
+        lv_point_t        size;
+        lv_area_t         area;
+        lv_obj_get_coords(child, &area);
+        const int32_t width = lv_area_get_width(&area);
+        const bool    dots  = lv_label_get_long_mode(child) == LV_LABEL_LONG_MODE_DOTS;
+        lv_text_get_size(&size, text, font, 0, 0, dots ? width : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (dots && (size.y > lv_area_get_height(&area) + 1 || size.x > width)) {
+            report("gekürzt");
+        }
+        if (area.x1 < outer.x1 || area.x2 > outer.x2 || area.y1 < outer.y1 - 1 || area.y2 > outer.y2 + 1) {
+            report("ragt heraus");
+        }
+        for (size_t other = 0; other < areas.size(); other++) {
+            const lv_area_t & o = areas[other];
+            const auto        symbol = [](const char * t) { return static_cast<unsigned char>(*t) == 0xEF; };
+            if (symbol(text) || symbol(lv_label_get_text(labels[other]))) {
+                continue; // Symbole haben oben und unten viel leeren Rand
+            }
+            if (area.x1 <= o.x2 && o.x1 <= area.x2 && area.y1 + 2 <= o.y2 && o.y1 + 2 <= area.y2) {
+                report((std::string("liegt über \"") + lv_label_get_text(labels[other]) + '"').c_str());
+            }
+        }
+        areas.push_back(area);
+        labels.push_back(child);
+        for (const char * at = text; *at;) {
+            const auto first  = static_cast<unsigned char>(*at++);
+            uint32_t   letter = first < 0x80 ? first : first < 0xE0 ? first & 0x1F : first < 0xF0 ? first & 0x0F : first & 0x07;
+            while ((*at & 0xC0) == 0x80) {
+                letter = letter << 6 | (*at++ & 0x3F);
+            }
+            lv_font_glyph_dsc_t glyph;
+            if (letter > ' ' && (!lv_font_get_glyph_dsc(font, &glyph, letter, 0) || glyph.is_placeholder)) {
+                report("Zeichen fehlt");
+                break;
+            }
+        }
+    }
 }
 
 lv_obj_t * findMatrix(lv_obj_t * parent) {
@@ -249,7 +405,7 @@ struct Runner {
         errors++;
     }
     void tap(int line, const std::string & text, uint32_t ms) {
-        lv_obj_t * label = findText(text);
+        lv_obj_t * label = findTranslated(text, false);
         if (!label) {
             fail(line, "nicht gefunden: " + text);
             return;
@@ -293,6 +449,8 @@ struct Runner {
     void shot(const std::string & name) {
         lv_obj_invalidate(lv_screen_active());
         wait(50);
+        checkTexts(lv_screen_active(), name);
+        checkTexts(lv_layer_top(), name);
         std::ofstream file(out + "/" + name + ".ppm", std::ios::binary);
         file << "P6\n" << hal::BOARD.width << " " << hal::BOARD.height << "\n255\n";
         for (const uint16_t pixel : screen) {
@@ -331,11 +489,11 @@ struct Runner {
             } else if (command == "shot") {
                 shot(rest);
             } else if (command == "expect") {
-                if (!findText(rest)) {
+                if (!findTranslated(rest, false)) {
                     fail(line, "erwartet, aber nicht zu sehen: " + rest);
                 }
             } else if (command == "absent") {
-                if (findText(rest)) {
+                if (findTranslated(rest, true)) {
                     fail(line, "sollte nicht zu sehen sein: " + rest);
                 }
             } else if (command == "written") {
@@ -406,11 +564,14 @@ int main(int argc, char ** argv) {
     bool         locked     = false;
     const char * script     = nullptr;
     const char * out        = ".";
+    const char * lang       = "";
     long         frames     = -1;
     for (int i = 1; i < argc; i++) {
         const bool more = i + 1 < argc;
         if (!strcmp(argv[i], "--plant") && more) {
             plant = atoi(argv[++i]);
+        } else if (!strcmp(argv[i], "--lang") && more) {
+            lang = argv[++i];
         } else if (!strcmp(argv[i], "--new")) {
             configured = false;
         } else if (!strcmp(argv[i], "--locked")) {
@@ -430,6 +591,7 @@ int main(int argc, char ** argv) {
     lv_init();
     static Simulation  sim(plant, configured, locked);
     const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }};
+    snprintf(sim.store.value.language, sizeof(sim.store.value.language), "%s", lang);
     if (script) {
         return runScript(sim, services, script, out);
     }

@@ -1,9 +1,10 @@
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
 
 #include "ui/logic/view_rules.h"
-#include "ui/texts.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -11,25 +12,25 @@ namespace ui {
 const char * groupName(Group group) {
     switch (group) {
     case Group::Operation:
-        return "Betrieb";
+        return tr(Text::GroupOperation);
     case Group::Temperatures:
-        return "Temperaturen";
+        return tr(Text::GroupTemperatures);
     case Group::Schedule:
-        return "Zeitprogramm";
+        return tr(Text::GroupSchedule);
     case Group::Curve:
-        return "Heizkurve";
+        return tr(Text::GroupCurve);
     case Group::Summer:
-        return "Sommer und Absenkung";
+        return tr(Text::GroupSummer);
     case Group::Cooling:
-        return "Kühlung";
+        return tr(Text::GroupCooling);
     case Group::Circulation:
-        return "Zirkulation";
+        return tr(Text::GroupCirculation);
     case Group::Disinfection:
-        return "Hygiene";
+        return tr(Text::GroupDisinfection);
     case Group::Values:
-        return "Messwerte";
+        return tr(Text::GroupValues);
     case Group::Other:
-        return "Weitere";
+        return tr(Text::GroupOther);
     }
     return "";
 }
@@ -108,7 +109,7 @@ class EntityListPage : public RowsPage {
     void note(char * out, size_t size) override {
         out[0] = '\0';
         if (list_ == app::List::Holiday && systemWide_) {
-            snprintf(out, size, "%s", kLarge ? text::kWholePlant : "Gilt möglicherweise für die ganze Anlage, nicht nur für deinen Heizkreis.");
+            snprintf(out, size, "%s", kLarge ? tr(Text::WholePlant) : tr(Text::WholePlantMaybe));
         }
     }
 
@@ -118,15 +119,15 @@ class EntityListPage : public RowsPage {
         if (link != app::Link::Online) {
             text = linkText(link);
         } else if (state_ == app::ListState::Failed) {
-            text = "Die Werte konnten nicht gelesen werden. Neuer Versuch läuft.";
+            text = tr(Text::ListFailed);
         } else if (state_ != app::ListState::Ready) {
-            text = "Werte werden gelesen ...";
+            text = tr(Text::ListLoading);
         } else if (list_ == app::List::Holiday) {
-            text = "Dein Regler lässt über das Gateway keine Urlaubseinstellung zu. Bitte am Regler selbst einstellen.";
+            text = tr(Text::ListNoHoliday);
         } else if (list_ == app::List::HotWater) {
-            text = "Das Gateway meldet kein Warmwasser.";
+            text = tr(Text::ListNoWater);
         } else {
-            text = level_ < Expert ? "Hier gibt es in dieser Menü-Tiefe nichts einzustellen. Mehr zeigt Mehr > Menü-Tiefe." : "Das Gateway meldet hier nichts.";
+            text = level_ < Expert ? tr(Text::ListLevel) : tr(Text::ListEmpty);
         }
         snprintf(out, size, "%s", text);
     }
@@ -214,7 +215,8 @@ class EntityListPage : public RowsPage {
             const lv_font_t * font = two ? &ui_font_14 : m.text;
             lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
             lv_obj_set_style_text_font(name, font, 0);
-            lv_obj_set_size(name, room, lv_font_get_line_height(font) * (two ? 2 : 1));
+            lv_text_get_size(&size, groupName(group), font, 0, 0, room, LV_TEXT_FLAG_NONE);
+            lv_obj_set_size(name, room, std::min(size.y, lv_font_get_line_height(font) * (two ? 2 : 1)));
             lv_obj_align(name, LV_ALIGN_LEFT_MID, 34, 0);
             lv_obj_set_user_data(tab, reinterpret_cast<void *>(static_cast<uintptr_t>(i)));
             lv_obj_add_event_cb(

@@ -5,9 +5,11 @@
 #include <cstring>
 #include <string>
 
+#include "EntityCatalog.h"
 #include "ui/logic/entity_rules.h"
 #include "ui/logic/pin_guard.h"
 #include "ui/logic/schedule.h"
+#include "ui/logic/texts.h"
 #include "ui/logic/view_rules.h"
 
 using namespace ui;
@@ -125,12 +127,97 @@ void test_values_are_readable() {
 }
 
 void test_switches_are_read_in_any_format() {
-    for (const char * word : {"1", "true", "on", "AN", "aan", "zap"}) {
-        TEST_ASSERT_TRUE_MESSAGE(isOn(word), word);
+    for (const char * word : {"1", "true", "on", "AN", "aan", "zap", "włączono", "wł.", "AÇIK", "开", "ВКЛ."}) {
+        TEST_ASSERT_TRUE_MESSAGE(core::isOn(word), word);
+        TEST_ASSERT_FALSE_MESSAGE(core::isOff(word), word);
     }
-    for (const char * word : {"0", "false", "off", "aus", ""}) {
-        TEST_ASSERT_FALSE_MESSAGE(isOn(word), word);
+    for (const char * word : {"0", "false", "off", "aus", "uit", "wyłączono", "KAPALI", "关", "изкл."}) {
+        TEST_ASSERT_FALSE_MESSAGE(core::isOn(word), word);
+        TEST_ASSERT_TRUE_MESSAGE(core::isOff(word), word);
     }
+    TEST_ASSERT_FALSE(core::isOn(""));
+    TEST_ASSERT_FALSE(core::isOff(""));
+}
+
+void expectCapital(const char * expected, const char * word) {
+    char text[40];
+    snprintf(text, sizeof(text), "%s", word);
+    capitalize(text);
+    TEST_ASSERT_EQUAL_STRING(expected, text);
+}
+
+void test_first_letter_becomes_a_capital_in_every_language() {
+    expectCapital("Śnieg", "śnieg");
+    expectCapital("Žádné", "žádné");
+    expectCapital("Ľad", "ľad");
+    expectCapital("Štart", "štart");
+    expectCapital("Isıtma", "ısıtma");
+    expectCapital("Éco", "éco");
+    expectCapital("Őr", "őr");
+    expectCapital("Ръчен", "ръчен");
+    expectCapital("Нощен", "нощен");
+    for (const char * word : {"Žádné", "Őr", "Нощен", "关", "÷", "8", ""}) {
+        expectCapital(word, word);
+    }
+}
+
+// --- Sprache des Displays ---
+
+void test_language_changes_texts_and_formats() {
+    setLanguage("en");
+    expectValue("21.5 °C", make("hc1.seltemp", "21.5", core::EntityType::Number, "°C"));
+    expectValue("02:00", make("dhw.disinfecttime", "120", core::EntityType::Number, "min"));
+    expectValue("On", make("dhw.onetime", "an", core::EntityType::Boolean)); // Gateway deutsch, Display englisch
+    expectValue("24/12 to 01/01/27", make("hc1.holidays", "24.12.2026-01.01.2027", core::EntityType::Text));
+    expectValue("Manuell", make("hc1.mode", "manuell", core::EntityType::Enum)); // Auswahltexte bleiben, wie das Gateway sie nennt
+    TEST_ASSERT_EQUAL_STRING("Comfort", modeName("comfort"));
+    setLanguage("");
+    TEST_ASSERT_EQUAL_STRING("Komfort", modeName("comfort"));
+    setLanguage("xx");
+    TEST_ASSERT_EQUAL_STRING("Komfort", modeName("comfort"));
+}
+
+void test_every_language_is_complete() {
+    for (const Language & entry : kLanguages) {
+        setLanguage(entry.code);
+        for (size_t i = 0; i < static_cast<size_t>(Text::Count); i++) {
+            TEST_ASSERT_NOT_NULL(tr(static_cast<Text>(i)));
+            TEST_ASSERT_TRUE_MESSAGE(*tr(static_cast<Text>(i)), entry.code);
+        }
+        // Eine Speicherung in app::Settings darf nichts abschneiden.
+        TEST_ASSERT_LESS_THAN(sizeof(app::Settings::language), strlen(entry.code));
+        char line[96];
+        app::HomeValues values;
+        snprintf(values.mode, sizeof(values.mode), "auto");
+        values.roomTarget     = 22.5f;
+        values.untilNextPoint = values.overridden = true;
+        programLine(values, nullptr, 0, NAN, line, sizeof(line));
+        TEST_ASSERT_NOT_NULL_MESSAGE(strstr(line, tr(Text::UntilNext)), entry.code);
+        expectValue(tr(Text::Off), make("dhw.onetime", "0", core::EntityType::Boolean));
+    }
+    setLanguage("");
+}
+
+void test_mode_off_is_known_in_the_language_of_the_gateway() {
+    for (const char * off : {"off", "aus", "uit", "wyłączono", "vyp", "изкл."}) {
+        app::HomeValues values;
+        snprintf(values.mode, sizeof(values.mode), "%s", off);
+        values.roomTarget = 20;
+        char line[96];
+        programLine(values, nullptr, 0, 21, line, sizeof(line));
+        TEST_ASSERT_EQUAL_STRING_MESSAGE("", line, off); // sonst stünde dort "gilt dauerhaft"
+    }
+}
+
+void test_dates_follow_the_pattern() {
+    char text[16];
+    formatDate({5, 1, 2027}, "Y.m.d.", text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("2027.01.05.", text);
+    formatDate({5, 1, 2027}, "d/m/y", text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("05/01/27", text);
+    char small[6];
+    formatDate({5, 1, 2027}, "d.m.Y", small, sizeof(small)); // zu klein: gekürzt, nie über das Ende
+    TEST_ASSERT_LESS_THAN(sizeof(small), strlen(small));
 }
 
 void test_labels_lose_the_circuit_prefix() {
@@ -467,6 +554,11 @@ int main() {
     RUN_TEST(test_off_value_differs_between_controllers);
     RUN_TEST(test_values_are_readable);
     RUN_TEST(test_switches_are_read_in_any_format);
+    RUN_TEST(test_first_letter_becomes_a_capital_in_every_language);
+    RUN_TEST(test_language_changes_texts_and_formats);
+    RUN_TEST(test_every_language_is_complete);
+    RUN_TEST(test_mode_off_is_known_in_the_language_of_the_gateway);
+    RUN_TEST(test_dates_follow_the_pattern);
     RUN_TEST(test_labels_lose_the_circuit_prefix);
     RUN_TEST(test_day_schedule_is_read);
     RUN_TEST(test_short_and_absolute_forms_are_read);

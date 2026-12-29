@@ -24,6 +24,9 @@
 #define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(ui_font_14)
 #define LV_FONT_DEFAULT &ui_font_14
 
+/* Ohne Doppelpunkt, sonst bricht "22:00" in zwei Zeilen um. */
+#define LV_TXT_BREAK_CHARS " ,.;-_)]}"
+
 /* Farben und Formen setzt src/ui/widgets.cpp. */
 #define LV_USE_THEME_DEFAULT 0
 #define LV_USE_THEME_SIMPLE 0

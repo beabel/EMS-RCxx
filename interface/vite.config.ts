@@ -1,4 +1,25 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+
+/** Stellt die Texte aus locales/ bereit. LOCALES=de,en wählt Sprachen aus, sonst sind alle dabei. */
+function localeTexts(): Plugin {
+  const id = 'virtual:locales';
+  const folder = fileURLToPath(new URL('../locales/', import.meta.url));
+  return {
+    name: 'locale-texts',
+    resolveId: (source) => (source === id ? `\0${id}` : undefined),
+    load(source) {
+      if (source !== `\0${id}`) return;
+      const all = readdirSync(folder).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5));
+      const texts = (process.env.LOCALES?.split(',') ?? all).map((code) => {
+        this.addWatchFile(`${folder}${code}.json`);
+        return [code, JSON.parse(readFileSync(`${folder}${code}.json`, 'utf8')).web];
+      });
+      return `export default ${JSON.stringify(Object.fromEntries(texts))}`;
+    }
+  };
+}
 
 /** Packt Skript und Stil in die HTML-Datei. Das Display liefert so eine einzige Datei aus. */
 function singleFile(): Plugin {
@@ -25,7 +46,7 @@ function singleFile(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [singleFile()],
+  plugins: [localeTexts(), singleFile()],
   // Der Quellcode ist React. Im Bündel steckt Preact, das spart auf dem Display rund 45 KB Flash.
   resolve: {
     alias: {

@@ -1,6 +1,8 @@
 #include "ui/logic/schedule.h"
 
+#include "EntityCatalog.h"
 #include "ui/logic/entity_rules.h"
+#include "ui/logic/texts.h"
 
 #include <algorithm>
 #include <cmath>
@@ -228,10 +230,13 @@ bool fixedRange(const Schedule & schedule, uint8_t slot, uint16_t & low, uint16_
 }
 
 const char * modeName(const char * mode) {
-    constexpr const char * names[][2] = {{"comfort", "Komfort"}, {"eco", "Absenken"}, {"eco+", "Eco+"}, {"off", "Aus"}, {"on", "An"}};
+    constexpr struct {
+        const char * mode;
+        Text         text;
+    } names[] = {{"comfort", Text::ModeComfort}, {"eco", Text::ModeEco}, {"eco+", Text::ModeEcoPlus}, {"off", Text::Off}, {"on", Text::On}};
     for (const auto & name : names) {
-        if (!strcmp(mode, name[0])) {
-            return name[1];
+        if (!strcmp(mode, name.mode)) {
+            return tr(name.text);
         }
     }
     return mode;
@@ -242,13 +247,12 @@ uint8_t weekday(uint32_t localTime) {
 }
 
 void programLine(const app::HomeValues & values, const app::WeekProgram * week, uint32_t localTime, float changed, char * out, size_t size) {
-    constexpr const char * shortDays[] = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
-    out[0]                             = '\0';
+    out[0] = '\0';
     if (values.mode[0] == '\0') {
         return;
     }
     if (values.vacation) {
-        snprintf(out, size, "Urlaub, Programm ruht");
+        snprintf(out, size, "%s", tr(Text::ProgramVacation));
         return;
     }
     const bool  pending     = !std::isnan(changed);
@@ -260,24 +264,27 @@ void programLine(const app::HomeValues & values, const app::WeekProgram * week, 
     }
 
     if (strcmp(values.mode, "auto") != 0) { // die Übersetzungen von EMS-ESP lassen dieses Wort überall gleich
-        const bool off = !strcmp(values.mode, "off") || !strcmp(values.mode, "aus");
+        const bool off = core::isOff(values.mode);
         if (pending && !off) {
-            snprintf(out, size, "%s gilt dauerhaft", what);
+            snprintf(out, size, tr(Text::ProgramPermanent), what);
         } else if (week) {
-            snprintf(out, size, "Programm ruht");
+            snprintf(out, size, "%s", tr(Text::ProgramResting));
         }
         return;
     }
 
-    char                   until[32] = "bis zum nächsten Schaltpunkt";
+    char                   until[80];
+    snprintf(until, sizeof(until), "%s", tr(Text::UntilNext));
     app::WeekProgram::Slot slot;
     const uint8_t          day     = weekday(localTime);
     const auto             minutes = static_cast<uint16_t>(localTime / 60 % 1440);
     uint8_t                ahead   = 0;
     const bool             known   = week && localTime && week->next(day, minutes, ahead, slot);
     if (known) {
-        const char * when = ahead == 0 ? "" : shortDays[(day + ahead) % 7];
-        snprintf(until, sizeof(until), "bis %s%s%02u:%02u", when, ahead ? " " : "", slot.minutes / 60, slot.minutes % 60);
+        const char * when = ahead == 0 ? "" : tr(Text::ShortMonday, (day + ahead) % 7u);
+        char         time[24];
+        snprintf(time, sizeof(time), "%s%s%02u:%02u", when, ahead ? " " : "", slot.minutes / 60, slot.minutes % 60);
+        snprintf(until, sizeof(until), tr(Text::UntilTime), time);
     }
     if (what[0]) {
         if (values.untilNextPoint) {
@@ -359,6 +366,16 @@ bool parseDateRange(const char * text, Date & from, Date & to) {
 
 void formatDateRange(const Date & from, const Date & to, char * out, size_t size) {
     snprintf(out, size, "%02u.%02u.%04u-%02u.%02u.%04u", from.day, from.month, from.year, to.day, to.month, to.year);
+}
+
+void formatDate(const Date & date, const char * pattern, char * out, size_t size) {
+    size_t length = 0;
+    out[0]        = '\0';
+    for (; *pattern && length + 1 < size; pattern++) {
+        const char * format = *pattern == 'd' || *pattern == 'm' || *pattern == 'y' ? "%02u" : *pattern == 'Y' ? "%04u" : "%c";
+        const unsigned value = *pattern == 'd' ? date.day : *pattern == 'm' ? date.month : *pattern == 'y' ? date.year % 100u : *pattern == 'Y' ? date.year : static_cast<unsigned char>(*pattern);
+        length += static_cast<size_t>(snprintf(out + length, size - length, format, value));
+    }
 }
 
 } // namespace ui

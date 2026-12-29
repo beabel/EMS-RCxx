@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "ui/logic/schedule.h"
+#include "ui/logic/texts.h"
 #include "ui/logic/view_rules.h"
 
 namespace ui {
@@ -35,9 +36,9 @@ Status statusOf(app::Link link, const app::HomeValues & values) {
         return {icon::kWarning, color::kError, values.fault, false};
     }
     if (values.heating) {
-        return {icon::kFire, color::kHeat, "Heizt gerade", true};
+        return {icon::kFire, color::kHeat, tr(Text::StatusHeating), true};
     }
-    return {icon::kOk, color::kMuted, "Heizung ruht", true};
+    return {icon::kOk, color::kMuted, tr(Text::StatusIdle), true};
 }
 
 int32_t CircuitPanel::programHeight() {
@@ -87,7 +88,7 @@ void CircuitPanel::buildWide(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     lv_obj_t * right = box(parent);
     lv_obj_set_pos(right, x + width / 2, y);
     lv_obj_set_size(right, width / 2 - m.pad, middle);
-    lv_obj_t * caption = label(right, "Wunsch", color::kMuted);
+    lv_obj_t * caption = label(right, tr(Text::Target), color::kMuted);
     lv_obj_align(caption, LV_ALIGN_TOP_LEFT, 2, 0);
     target_ = label(right, "", color::kHeat, kLarge ? &ui_font_48 : m.title);
     minus_  = key(right, icon::kMinus, -1);
@@ -201,7 +202,7 @@ void CircuitPanel::buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
 
 void CircuitPanel::change(int direction) {
     if (!values_.roomTargetWritable || (std::isnan(wanted_) && std::isnan(values_.roomTarget))) {
-        toast("Die Temperatur lässt sich gerade nicht ändern", color::kWarning);
+        toast(tr(Text::TargetLocked), color::kWarning);
         return;
     }
     const float step = targetStep();
@@ -265,7 +266,7 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
     }
     const bool own = std::isnan(values_.room) && !std::isnan(sensor.temperature);
     if (roomCaption_) {
-        setText(roomCaption_, own ? "Raumsensor" : "Im Raum");
+        setText(roomCaption_, own ? tr(Text::RoomSensor) : tr(Text::InRoom));
     }
     formatDegrees(own ? (targetStep() == 1 ? sensor.temperature * 1.8f + 32 : sensor.temperature) : values_.room, text, sizeof(text));
     setText(room_, text);
@@ -295,7 +296,7 @@ void CircuitPanel::showProgram(bool normal) {
     char mode[sizeof(values_.mode)];
     snprintf(mode, sizeof(mode), "%s", normal && values_.mode[0] ? values_.mode : "–");
     capitalize(mode);
-    snprintf(text, sizeof(text), shape_ == Shape::Wide ? "Betriebsart: %s" : "%s", mode);
+    snprintf(text, sizeof(text), shape_ == Shape::Wide ? tr(Text::Mode) : "%s", mode);
     setText(mode_, text);
     text[0] = '\0';
     if (normal) {

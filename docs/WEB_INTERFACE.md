@@ -6,8 +6,8 @@ Die Seite im Display dient der Einrichtung, dem Status und der Wartung. Heizungs
 
 | Teil | Aufgabe |
 | --- | --- |
-| `interface/` | Seite in React und TypeScript, Deutsch und Englisch nach Browsersprache |
-| `scripts/build_web.py` | baut die Seite vor der Firmware und legt sie komprimiert in `.pio/web/web_page.h` ab, braucht npm |
+| `interface/` | Seite in React und TypeScript, Sprache nach dem Browser, sonst Englisch. Texte in `locales/`, siehe [Sprachen](USER_INTERFACE.md#sprachen) |
+| `scripts/build_web.py` | baut die Seite vor der Firmware und legt sie komprimiert in `.pio/web/<Sprachen>/web_page.h` ab, braucht npm |
 | `src/web/web_api.*` | Endpunkte und Anmeldung, ohne Arduino-Code |
 | `src/web/web_server.*` | HTTP-Server auf dem ESP32, Umleitung im Einrichtungsmodus, Firmware-Update |
 | `src/app/firmware_check.*`, `firmware_receiver.*` | prüfen, ob eine Firmware vollständig ist und zum Board passt |

@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "hal/board.h"
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -10,10 +11,10 @@ namespace {
 #define KEY(width) (static_cast<lv_buttonmatrix_ctrl_t>(LV_KEYBOARD_CTRL_BUTTON_FLAGS | (width)))
 #define CHAR(width) (static_cast<lv_buttonmatrix_ctrl_t>(LV_BUTTONMATRIX_CTRL_POPOVER | (width)))
 
-// Zehn Tasten je Reihe, deutsche Anordnung. "abc", "ABC" und "1#" wertet LVGL als Umschalter.
-const char * const kLower[] = {"q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "\n", "a", "s", "d", "f", "g", "h", "j", "k", "l", "\n",
+// Zehn Tasten je Reihe. Y und Z tauschen je nach Sprache den Platz, siehe arrangeKeys(). "abc", "ABC" und "1#" wertet LVGL als Umschalter.
+const char * kLower[] = {"q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "\n", "a", "s", "d", "f", "g", "h", "j", "k", "l", "\n",
                                "ABC", "y", "x", "c", "v", "b", "n", "m", LV_SYMBOL_BACKSPACE, "\n", "1#", "-", " ", ".", LV_SYMBOL_OK, ""};
-const char * const kUpper[] = {"Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "\n", "A", "S", "D", "F", "G", "H", "J", "K", "L", "\n",
+const char * kUpper[] = {"Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "\n", "A", "S", "D", "F", "G", "H", "J", "K", "L", "\n",
                                "abc", "Y", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n", "1#", "_", " ", ".", LV_SYMBOL_OK, ""};
 const char * const kSymbols[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n", "@", "#", "$", "%", "&", "*", "+", "=", "/", "\n",
                                  "!", "?", "\"", "'", "(", ")", ":", ";", LV_SYMBOL_BACKSPACE, "\n", "abc", "_", ",", "<", ">", "[", "]", "~", LV_SYMBOL_OK, ""};
@@ -27,6 +28,16 @@ const lv_buttonmatrix_ctrl_t kSymbolKeys[] = {CHAR(2), CHAR(2), CHAR(2), CHAR(2)
                                               KEY(3),  CHAR(2), CHAR(2), CHAR(2), CHAR(2), CHAR(2), CHAR(2), CHAR(2), KEY(4)};
 #undef KEY
 #undef CHAR
+
+void arrangeKeys() {
+    constexpr size_t kTop    = 5;  // hinter "t"
+    constexpr size_t kBottom = 22; // vor "x"
+    const bool       german  = !strcmp(tr(Text::Keyboard), "qwertz");
+    kLower[kTop]             = german ? "z" : "y";
+    kLower[kBottom]          = german ? "y" : "z";
+    kUpper[kTop]             = german ? "Z" : "Y";
+    kUpper[kBottom]          = german ? "Y" : "Z";
+}
 
 void styleKeys(lv_obj_t * keys) {
     lv_obj_set_style_pad_all(keys, 2, 0);
@@ -86,6 +97,7 @@ class KeyboardPage : public Page {
             lv_obj_set_width(show, m.button * 5 / 4);
         }
 
+        arrangeKeys();
         lv_obj_t * keys = lv_keyboard_create(root);
         lv_keyboard_set_map(keys, LV_KEYBOARD_MODE_TEXT_LOWER, kLower, kLetterKeys);
         lv_keyboard_set_map(keys, LV_KEYBOARD_MODE_TEXT_UPPER, kUpper, kLetterKeys);
@@ -104,7 +116,7 @@ class KeyboardPage : public Page {
         done_(text_);
     }
 
-    char                              title_[80];
+    char                              title_[160];
     char                              text_[200];
     size_t                            maxLength_;
     bool                              secret_;
@@ -166,11 +178,11 @@ class PinPage : public Page {
 
     void show() {
         if (pinGuard().isLockedOut(lv_tick_get())) {
-            setText(dots_, "Zu oft falsch, bitte 1 Minute warten");
+            setText(dots_, tr(Text::PinLocked));
             return;
         }
         if (wrong_) {
-            setText(dots_, "Falsche PIN");
+            setText(dots_, tr(Text::PinWrong));
             return;
         }
         char text[32] = "";
@@ -204,7 +216,7 @@ class ConfirmPage : public Page {
         lv_obj_set_flex_grow(text, 1);
         lv_obj_t * actions = bar(content);
         if (color_ != color::kCard) { // sonst nur eine Mitteilung
-            lv_obj_set_flex_grow(button(actions, "Abbrechen", [](lv_event_t *) { pop(); }, nullptr), 1);
+            lv_obj_set_flex_grow(button(actions, tr(Text::Cancel), [](lv_event_t *) { pop(); }, nullptr), 1);
         }
         lv_obj_set_flex_grow(
             button(
@@ -220,8 +232,8 @@ class ConfirmPage : public Page {
     }
 
   private:
-    char                  title_[48];
-    char                  text_[300];
+    char                  title_[80];
+    char                  text_[720];
     const char *          action_;
     uint32_t              color_;
     std::function<void()> done_;

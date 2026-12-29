@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "ui/logic/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -9,8 +10,8 @@ namespace {
 using app::SensorHealth;
 using app::SensorType;
 
-// Gleiche Reihenfolge wie SensorType
-const char * const kTypes[] = {"Kein Sensor", "DHT11", "DHT22", "DS18B20", "SHT3x", "BME280", "Automatisch"};
+// Gleiche Reihenfolge wie SensorType, die erste und die letzte Bezeichnung hängen von der Sprache ab
+const char * const kTypes[] = {nullptr, "DHT11", "DHT22", "DS18B20", "SHT3x", "BME280"};
 
 /// Werte, Bauart und Abgleich des Sensors am Display.
 class SensorPage : public RowsPage {
@@ -33,7 +34,7 @@ class SensorPage : public RowsPage {
     enum class Entry : uint8_t { Temperature, Humidity, Type, TemperatureOffset, HumidityOffset, Remote };
 
     void title(char * out, size_t size) override {
-        snprintf(out, size, "Raumsensor");
+        snprintf(out, size, "%s", tr(Text::RoomSensor));
     }
 
     void note(char * out, size_t size) override {
@@ -42,16 +43,16 @@ class SensorPage : public RowsPage {
         case SensorHealth::Ok:
             break;
         case SensorHealth::Off:
-            text = "Der Sensor ist abgeschaltet.";
+            text = tr(Text::SensorOff);
             break;
         case SensorHealth::NotFound:
-            text = "Kein Sensor gefunden. Bitte Anschluss und Bauart prüfen.";
+            text = tr(Text::SensorNotFound);
             break;
         case SensorHealth::Failed:
-            text = "Der Sensor antwortet nicht mehr. Bitte den Anschluss prüfen.";
+            text = tr(Text::SensorFailed);
             break;
         case SensorHealth::Implausible:
-            text = "Der Sensor liefert unglaubwürdige Werte.";
+            text = tr(Text::SensorImplausible);
             break;
         }
         snprintf(out, size, "%s", text);
@@ -78,31 +79,31 @@ class SensorPage : public RowsPage {
         const app::Settings settings = services().settings.load();
         switch (entries_[index]) {
         case Entry::Temperature:
-            snprintf(out.label, sizeof(out.label), "Temperatur");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::Temperature));
             formatNumber(state_.temperature, 0.5f, "°C", out.value, sizeof(out.value));
             out.tappable = false;
             break;
         case Entry::Humidity:
-            snprintf(out.label, sizeof(out.label), "Luftfeuchte");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::Humidity));
             formatNumber(roundf(state_.humidity), 1, "%", out.value, sizeof(out.value));
             out.tappable = false;
             break;
         case Entry::Remote:
-            snprintf(out.label, sizeof(out.label), "Für die Heizung nutzen");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::SensorUse));
             break;
         case Entry::Type: {
             const char * model = core::sensorModelName(state_.model);
             const bool   found = settings.sensor == SensorType::Auto && *model;
-            snprintf(out.label, sizeof(out.label), "Bauart");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::SensorType));
             snprintf(out.value, sizeof(out.value), "%s", found ? model : typeName(settings.sensor));
             break;
         }
         case Entry::TemperatureOffset:
-            snprintf(out.label, sizeof(out.label), "Abgleich Temperatur");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::OffsetTemperature));
             formatNumber(settings.temperatureOffset, 0.1f, "K", out.value, sizeof(out.value));
             break;
         case Entry::HumidityOffset:
-            snprintf(out.label, sizeof(out.label), "Abgleich Feuchte");
+            snprintf(out.label, sizeof(out.label), "%s", tr(Text::OffsetHumidity));
             formatNumber(settings.humidityOffset, 1, "%", out.value, sizeof(out.value));
             break;
         }
@@ -118,9 +119,9 @@ class SensorPage : public RowsPage {
         case Entry::Type:
             return chooseType();
         case Entry::TemperatureOffset:
-            return chooseOffset("Abgleich Temperatur", "K", core::SensorManager::kMaxTemperatureOffset, 0.1f, &app::Settings::temperatureOffset);
+            return chooseOffset(tr(Text::OffsetTemperature), "K", core::SensorManager::kMaxTemperatureOffset, 0.1f, &app::Settings::temperatureOffset);
         case Entry::HumidityOffset:
-            return chooseOffset("Abgleich Feuchte", "%", core::SensorManager::kMaxHumidityOffset, 1, &app::Settings::humidityOffset);
+            return chooseOffset(tr(Text::OffsetHumidity), "%", core::SensorManager::kMaxHumidityOffset, 1, &app::Settings::humidityOffset);
         }
     }
 
@@ -131,11 +132,14 @@ class SensorPage : public RowsPage {
 
     static const char * typeName(SensorType type) {
         const auto index = static_cast<uint8_t>(type);
-        return index < sizeof(kTypes) / sizeof(kTypes[0]) ? kTypes[index] : "";
+        if (type == SensorType::None) {
+            return tr(Text::SensorNone);
+        }
+        return index < sizeof(kTypes) / sizeof(kTypes[0]) ? kTypes[index] : tr(Text::SensorAuto);
     }
 
     static void chooseType() {
-        auto * page = new OptionsPage("Bauart", "", app::List::None, [](uint8_t option, const char *) {
+        auto * page = new OptionsPage(tr(Text::SensorType), "", app::List::None, [](uint8_t option, const char *) {
             app::Settings settings = services().settings.load();
             settings.sensor        = kOrder[option];
             saveSettings(settings);

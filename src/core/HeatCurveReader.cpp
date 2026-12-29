@@ -90,7 +90,7 @@ void onEntity(const EntityInfo & e, void * context) {
     } else if (is("curroominfl")) {
         out.roomControl = toKelvin(value, f);
     } else if (is("boost")) {
-        out.boost = value == 1 || !strcmp(e.value, "true") || !strcmp(e.value, "on") || !strcmp(e.value, "ON");
+        out.boost = isOn(e.value);
     } else if (is("controlmode")) {
         out.mode = parseMode(e);
     } else if (is("heatingtype")) { // "aus" steht überall vorn, Fußboden an 4. Stelle, bei Junkers an 5.

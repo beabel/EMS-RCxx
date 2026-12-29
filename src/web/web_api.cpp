@@ -74,9 +74,15 @@ bool isPrintable(char c) {
     return static_cast<unsigned char>(c) >= ' ' && c != 127;
 }
 
-/// Zeichen, die das Display darstellen kann: Latein mit Akzenten, in UTF-8 bis U+017F
+/// Zeichen, die das Display darstellen kann: Latein mit Akzenten, in UTF-8 bis U+017F, mit Bulgarisch auch Kyrillisch
 bool isNameChar(char c) {
-    return isPrintable(c) && static_cast<unsigned char>(c) <= 0xc5;
+    const auto byte = static_cast<unsigned char>(c);
+#if LOCALE_CYRILLIC
+    if (byte == 0xd0 || byte == 0xd1) {
+        return true;
+    }
+#endif
+    return isPrintable(c) && byte <= 0xc5;
 }
 
 /// Liest ein Textfeld. Fehlt es, bleibt "text" nullptr. false, wenn es kein Text oder zu lang ist.

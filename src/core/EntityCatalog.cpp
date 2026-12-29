@@ -237,4 +237,25 @@ bool entityPath(const char * device, const char * name, char * out, size_t size)
     return true;
 }
 
+// "on", "off", "ON" und "OFF" aus locale_translations.h von EMS-ESP, alle 14 Sprachen
+bool isOn(const char * value) {
+    for (const char * word : {"1",        "true", "on",   "ON",  "an",  "AN",  "aan", "AAN", "på", "PÅ",
+                              "włączono", "wł.",  "açık", "AÇIK", "zap", "ZAP", "be",  "BE",  "开", "вкл.", "ВКЛ."}) {
+        if (!strcmp(value, word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool isOff(const char * value) {
+    for (const char * word : {"0",         "false", "off",    "OFF",    "aus", "AUS", "uit", "UIT", "av", "AV",
+                              "wyłączono", "wył.",  "kapalı", "KAPALI", "vyp", "VYP", "ki",  "KI",  "关", "изкл.", "ИЗКЛ."}) {
+        if (!strcmp(value, word)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace core

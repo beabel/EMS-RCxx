@@ -1,0 +1,21 @@
+# nur 320x240, Anlage 0 mit --new und ohne --lang: Sprachwahl beim ersten Start und später unter "Mehr"
+expect Language / Sprache
+shot sprache_start
+tap English
+wait 300
+expect Setup
+expect Easier with your phone
+shot sprache_einrichtung
+back
+wait 300
+tap More
+wait 300
+tap Language
+wait 300
+shot sprache_wechsel
+tap Deutsch
+wait 300
+expect Sprache
+back
+wait 300
+expect Urlaub
