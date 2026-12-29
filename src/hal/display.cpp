@@ -60,8 +60,8 @@ uint32_t readRegister(uint8_t command, uint8_t skip, uint8_t bits) {
     digitalWrite(Panel::kDc, HIGH);
     uint32_t value = 0;
     for (uint8_t i = 0; i < skip + bits; i++) {
+        value = value << 1 | static_cast<uint32_t>(digitalRead(Panel::kMiso)); // vor der steigenden Flanke, danach gibt manches Display die Leitung frei
         clock(true);
-        value = value << 1 | static_cast<uint32_t>(digitalRead(Panel::kMiso));
         clock(false);
     }
     digitalWrite(Panel::kCs, HIGH);
