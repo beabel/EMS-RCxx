@@ -24,6 +24,11 @@ struct Settings {
     int8_t     sensorSclPin      = -1; ///< -1 = Vorgabe aus hal::BOARD, nur für I2C
     float      temperatureOffset = 0;  ///< K
     float      humidityOffset    = 0;  ///< Prozentpunkte
+
+    uint8_t menuLevel        = 0;  ///< 0 Standard, 1 Erweitert, 2 Fachmann
+    char    pin[5]           = {}; ///< Fachmann-PIN, geheim wie wifiPassword. Leer = keine PIN
+    uint8_t brightness       = 80; ///< %
+    uint8_t screenOffMinutes = 5;  ///< 0 = nie
 };
 
 /// Auf dem ESP32 im NVS, in Tests im RAM. Aufrufe sind aus jedem Task erlaubt.

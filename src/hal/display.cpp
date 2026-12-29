@@ -47,7 +47,7 @@ bool displayBegin() {
     if (panel.width() < panel.height()) {
         panel.setRotation(1); // das 2,8"-Panel startet im Hochformat
     }
-    panel.setBrightness(200);
+    displayBrightness(80);
 
     // Puffer einmal beim Start anlegen und behalten; internes RAM ist deutlich schneller als PSRAM.
     void * buffer = heap_caps_malloc(BUFFER_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
@@ -66,6 +66,10 @@ bool displayBegin() {
     lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(touch, readTouch);
     return true;
+}
+
+void displayBrightness(uint8_t percent) {
+    panel.setBrightness(percent >= 100 ? 255 : percent * 255 / 100);
 }
 
 } // namespace hal

@@ -14,6 +14,7 @@
 
 #include "EmsEspRestClient.h"
 #include "EntityCatalog.h"
+#include "HeatCurveLearner.h"
 #include "SystemDiscovery.h"
 
 namespace app {
@@ -32,10 +33,20 @@ enum class Link : uint8_t {
 struct HomeValues {
     float room       = NAN; ///< °C
     float roomTarget = NAN;
+    float targetMin  = NAN; ///< Grenzen für roomTarget, NAN = nicht änderbar
+    float targetMax  = NAN;
     float outdoor    = NAN;
+    float hotWater   = NAN;
+    float humidity   = NAN; ///< %
     char  mode[24]   = {}; ///< Betriebsart in der Sprache des Gateways
     char  fault[80]  = {}; ///< Störung im Klartext, leer = keine
     bool  heating    = false;
+};
+
+struct WifiNetwork {
+    char   ssid[33];
+    int8_t rssi; ///< dBm
+    bool   secured;
 };
 
 /// Ein Eintrag der geöffneten Liste, Aufbau wie core::EntityInfo.
@@ -78,6 +89,16 @@ class HeatingService {
     virtual bool            write(const char * device, const char * name, float value)       = 0;
     virtual WriteState      writeState()                                                     = 0;
     virtual core::ApiStatus writeResult()                                                    = 0; ///< Grund bei Failed
+
+    /// WLAN-Suche im Hintergrund, auch bei Link::NotConfigured.
+    virtual void      scanWifi()                             = 0;
+    virtual ListState wifiState()                            = 0;
+    virtual size_t    wifiCount()                            = 0;
+    virtual bool      wifi(size_t index, WifiNetwork & out) = 0;
+
+    virtual uint32_t                localTime()            = 0; ///< Ortszeit in Sekunden seit 1970, 0 = Uhr nicht gestellt
+    virtual core::CurveAdvice       curveAdvice()          = 0; ///< Vorschlag der lernenden Heizkurve
+    virtual core::CircuitAssignment assignment(uint8_t hc) = 0; ///< Unknown, solange nicht gelesen
 
     /// Nach geänderten Einstellungen aufrufen: verbindet neu und liest die Anlage neu ein.
     virtual void settingsChanged() = 0;

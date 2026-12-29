@@ -1,0 +1,27 @@
+/**
+ * @file remote_service.h
+ * Fernthermostat für die Oberfläche. Wie bei HeatingService wartet keine Methode auf das Netz.
+ */
+#pragma once
+
+#include "RemoteThermostatController.h"
+
+namespace app {
+
+class RemoteService {
+  public:
+    virtual ~RemoteService() = default;
+
+    /// Ermittelt im Hintergrund, was für den eingestellten Heizkreis möglich ist.
+    virtual void requestOptions()                   = 0;
+    virtual bool options(core::RemoteOptions & out) = 0; ///< false, solange kein Ergebnis vorliegt
+
+    /// Startet nur auf ausdrückliche Wahl. confirmed siehe RemoteThermostatController::start().
+    virtual bool start(const char * profile, bool confirmed) = 0; ///< false, wenn noch ein Auftrag läuft
+    virtual void stop()                                      = 0;
+
+    virtual core::RemoteThermostatController::State state()  = 0;
+    virtual core::RemoteResult                      result() = 0; ///< Ergebnis des letzten Starts
+};
+
+} // namespace app

@@ -4,6 +4,8 @@
  */
 #pragma once
 
+#include <cstdint>
+
 namespace hal {
 
 /**
@@ -11,5 +13,8 @@ namespace hal {
  * @return false, wenn das Display nicht startet oder der Speicher nicht reicht
  */
 bool displayBegin();
+
+/// Helligkeit in Prozent, 0 schaltet die Beleuchtung aus.
+void displayBrightness(uint8_t percent);
 
 } // namespace hal
