@@ -44,7 +44,7 @@ class NumberPage : public Page {
     void build(lv_obj_t * root) override {
         const Metrics & m = metrics();
         char            text[160];
-        formatLabel(item_, text, sizeof(text));
+        formatTitle(item_, text, sizeof(text));
         lv_obj_t * content = frame(root, text);
         hintFor(item_, text, sizeof(text));
         if (text[0]) {
@@ -174,7 +174,7 @@ class DateRangePage : public Page {
 
     void build(lv_obj_t * root) override {
         char text[160];
-        formatLabel(item_, text, sizeof(text));
+        formatTitle(item_, text, sizeof(text));
         lv_obj_t * content = frame(root, text);
         hintFor(item_, text, sizeof(text));
         if (text[0]) {
@@ -270,7 +270,7 @@ class DateRangePage : public Page {
 Page * makeChoicePage(const app::Item & item, size_t index, app::List list) {
     char title[80];
     char hint[160];
-    formatLabel(item, title, sizeof(title));
+    formatTitle(item, title, sizeof(title));
     hintFor(item, hint, sizeof(hint));
     const bool toggle = item.type == core::EntityType::Boolean;
     auto *     page   = new OptionsPage(title, hint, list, [item, toggle](uint8_t option, const char * text) {
@@ -318,7 +318,7 @@ Page * makeEditor(const app::Item & item, size_t index, app::List list) {
         return makeSchedulePage(item, list);
     case Editor::Text: {
         char title[80];
-        formatLabel(item, title, sizeof(title));
+        formatTitle(item, title, sizeof(title));
         return makeKeyboardPage(title, item.value, 60, false, [item](const char * text) { send(item, text); });
     }
     case Editor::None:

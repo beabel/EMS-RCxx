@@ -1,0 +1,27 @@
+# nur 800x480, Anlage 6 mit --new
+expect Einrichtung
+absent Start
+shot gross_einrichtung
+tap 1. WLAN
+wait 2000
+tap Zuhause
+shot gross_tastatur
+keys geheim12
+enter
+tap 2. Gateway
+enter
+wait 400
+keys simulation
+enter
+wait 6000
+expect Was soll das Display zeigen?
+tap Heizkreis 3
+wait 300
+expect aus
+shot gross_auswahl
+tap Fertig
+wait 3000
+expect Heizkreis 1
+absent Heizkreis 3
+expect Solar
+shot gross_drei_kreise

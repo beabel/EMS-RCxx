@@ -396,6 +396,104 @@ void test_changed_target_is_temporary_only_where_the_controller_can() {
     TEST_ASSERT_EQUAL(0, run("auto", "0", "67")); // RC30: ändert die Tagestemperatur
 }
 
+/// Zwei Heizkreise mit verschiedenen Werten und Solar, wie sie ein Display für die ganze Anlage sieht
+void makeWholePlant(Plant & plant) {
+    std::string &     all  = plant.gateway.deviceEntities[0].second;
+    const std::string from = R"("hc2.seltemp":{"fullname":"hc2.seltemp","readable":true,"type":"number","value":21.5)";
+    const size_t      at   = all.find(from);
+    TEST_ASSERT_TRUE(at != std::string::npos);
+    all.replace(at + from.size() - 4, 4, "18.5");
+    plant.gateway.devices += R"(,{"type":"solar","name":"SM100","deviceID":"0x30","productID":163,"brand":"","version":"01.01","entities":3})";
+    plant.gateway.deviceEntities.push_back({"solar", "{" + entity("collectortemp", R"("type":"number","value":61.5,"writeable":false)") + ","
+                                                         + entity("solarpump", R"("type":"boolean","value":true,"writeable":false)") + ","
+                                                         + entity("energytoday", R"("type":"number","value":1500,"writeable":false)") + "}"});
+}
+
+void test_large_display_reads_every_circuit_and_solar() {
+    Plant plant;
+    makeWholePlant(plant);
+    plant.run(30000);
+    TEST_ASSERT_EQUAL_FLOAT(21.5f, plant.service.circuit(1).roomTarget);
+    TEST_ASSERT_EQUAL_FLOAT(18.5f, plant.service.circuit(2).roomTarget);
+    TEST_ASSERT_TRUE(plant.service.circuit(2).roomTargetWritable);
+    TEST_ASSERT_EQUAL_FLOAT(7.2f, plant.service.circuit(2).outdoor); // gilt für alle
+    TEST_ASSERT_TRUE(std::isnan(plant.service.circuit(3).roomTarget)); // gibt es nicht
+    TEST_ASSERT_TRUE(std::isnan(plant.service.circuit(0).roomTarget) || plant.service.circuit(0).roomTarget == 21.5f);
+    TEST_ASSERT_TRUE(std::isnan(plant.service.circuit(200).roomTarget) || plant.service.circuit(200).roomTarget == 21.5f);
+    const PlantValues values = plant.service.plant();
+    TEST_ASSERT_TRUE(values.hasHotWater);
+    TEST_ASSERT_TRUE(values.solarPump);
+    TEST_ASSERT_EQUAL_FLOAT(61.5f, values.collector);
+    TEST_ASSERT_EQUAL_FLOAT(1500.0f, values.solarToday);
+}
+
+void test_small_display_reads_only_its_circuit() {
+    Plant plant(core::WritePolicy::Production, true, 2);
+    makeWholePlant(plant);
+    plant.run(30000);
+    TEST_ASSERT_EQUAL_FLOAT(18.5f, plant.service.home().roomTarget);
+    TEST_ASSERT_TRUE(std::isnan(plant.service.plant().collector));
+    for (const auto & request : plant.gateway.received) {
+        TEST_ASSERT_TRUE_MESSAGE(request.path.find("solar") == std::string::npos, request.path.c_str());
+        // Wer in welchem Heizkreis misst, prüft die Erkennung überall. Das Zeitprogramm nur im eigenen.
+        TEST_ASSERT_TRUE_MESSAGE(request.path.find("hc1/switchprogram") == std::string::npos, request.path.c_str());
+    }
+}
+
+void test_large_display_week_program_per_circuit() {
+    Plant      plant;
+    const auto week = [](const char * hc, const char * minutes) {
+        std::string days;
+        for (const char * day : {"mo", "tu", "we", "th", "fr", "sa", "su"}) {
+            days += std::string(days.empty() ? "" : ",") + "{\"day\":\"" + day + R"(","points":[{"no":0,"time":"05:30","minutes":)" + minutes
+                    + R"(,"mode":"comfort"}],"empty":false})";
+        }
+        return std::string(R"({"hc":)") + hc + R"(,"rc300":true,"absolute":false,"complete":true,"days":[)" + days + "]}";
+    };
+    plant.gateway.entityLists["thermostat/hc1/switchprogram"] = week("1", "330");
+    plant.gateway.entityLists["thermostat/hc2/switchprogram"] = week("2", "420");
+    plant.run(60000);
+    WeekProgram program;
+    TEST_ASSERT_TRUE(plant.service.circuitProgram(1, program));
+    TEST_ASSERT_EQUAL(330, program.days[0][0].minutes);
+    TEST_ASSERT_TRUE(plant.service.circuitProgram(2, program));
+    TEST_ASSERT_EQUAL(420, program.days[0][0].minutes);
+    TEST_ASSERT_FALSE(plant.service.circuitProgram(3, program));
+}
+
+void test_large_display_lists() {
+    Plant plant;
+    makeWholePlant(plant);
+    plant.run(3000);
+    plant.service.openList(List::Circuit);
+    plant.run(5000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "hc1.mode"));
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc2.mode"));
+    plant.service.viewCircuit(2); // anderer Kreis, gleiche Liste: darf nicht die alte zeigen
+    plant.service.openList(List::Circuit);
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc1.mode"));
+    plant.run(5000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "hc2.mode"));
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc1.mode"));
+
+    plant.service.openList(List::Generator);
+    plant.run(5000);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("boiler", "heatingactive"));
+    TEST_ASSERT_EQUAL(-1, plant.find("boiler", "dhw.curtemp"));
+    TEST_ASSERT_EQUAL(-1, plant.find("solar", "collectortemp"));
+
+    plant.service.openList(List::Solar);
+    plant.run(5000);
+    TEST_ASSERT_EQUAL(3, plant.service.listSize());
+
+    plant.service.openList(List::System);
+    plant.run(5000);
+    TEST_ASSERT_TRUE(plant.service.listState() == ListState::Ready);
+    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "errorcode"));
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "absent")); // steht unter Urlaub
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc1.mode"));
+}
+
 void test_write_is_blocked_in_safe_mode() {
     Plant plant(core::WritePolicy::TestEntitiesOnly);
     plant.run(3000);
@@ -535,6 +633,10 @@ void run_connection_tests() {
     RUN_TEST(test_gateway_errors_and_recovery);
     RUN_TEST(test_gateway_host_never_carries_a_path);
     RUN_TEST(test_list_circuit_hot_water_and_holiday);
+    RUN_TEST(test_large_display_reads_every_circuit_and_solar);
+    RUN_TEST(test_small_display_reads_only_its_circuit);
+    RUN_TEST(test_large_display_week_program_per_circuit);
+    RUN_TEST(test_large_display_lists);
     RUN_TEST(test_write_reaches_gateway_once_and_is_read_back);
     RUN_TEST(test_week_program_is_read_when_available);
     RUN_TEST(test_changed_target_is_temporary_only_where_the_controller_can);

@@ -17,15 +17,21 @@
 #include "ui/logic/entity_rules.h"
 #include "ui/logic/schedule.h"
 #include "ui/logic/pin_guard.h"
+#include "hal/board.h"
 
 LV_FONT_DECLARE(ui_font_14)
 LV_FONT_DECLARE(ui_font_20)
+LV_FONT_DECLARE(ui_font_28)
 LV_FONT_DECLARE(ui_font_48)
 
 namespace ui {
 
+/// Displays für die ganze Anlage: Leiste links, Übersicht aller Heizkreise und zweispaltige Seiten
+constexpr bool kLarge = hal::BOARD.role == hal::DeviceRole::System;
+
 namespace color {
 constexpr uint32_t kBackground = 0x12161B;
+constexpr uint32_t kRail       = 0x1A2027;
 constexpr uint32_t kCard       = 0x242C35;
 constexpr uint32_t kPressed    = 0x3A4654;
 constexpr uint32_t kText       = 0xF4F6F8;
@@ -39,6 +45,12 @@ constexpr uint32_t kDark       = 0x12161B; ///< Schrift auf farbigen Flächen
 } // namespace color
 
 namespace icon {
+constexpr const char * kHome     = "\uf015";
+constexpr const char * kVisible  = "\uf06e";
+constexpr const char * kHidden   = "\uf070";
+constexpr const char * kPump     = "\uf863";
+constexpr const char * kSolar    = "\uf5ba";
+constexpr const char * kGauge    = "\uf624";
 constexpr const char * kOk       = "\uf00c";
 constexpr const char * kClose    = "\uf00d";
 constexpr const char * kPower    = "\uf011";
@@ -82,6 +94,14 @@ struct Metrics {
 };
 const Metrics & metrics();
 
+/// Platz für eine Seite: das ganze Display oder der Teil rechts neben der Leiste
+struct Area {
+    int32_t x;
+    int32_t width;
+    int32_t height;
+};
+Area area();
+
 class Page {
   public:
     virtual ~Page()                      = default;
@@ -95,6 +115,9 @@ class Page {
     }
     virtual void written(bool) { ///< Ergebnis eines Schreibauftrags dieser Seite
     }
+    virtual bool leavable() const { ///< false, solange Verlassen einen Vorgang zerreißen würde
+        return true;
+    }
     virtual bool expertOnly() const { ///< schließt, wenn die Freischaltung mit der Fachmann-PIN abläuft
         return false;
     }
@@ -105,6 +128,14 @@ void push(Page * page); ///< übernimmt den Besitz
 void pop();
 void goHome();
 void rebuild();
+
+/// Bereiche in der Leiste großer Displays
+enum class Section : uint8_t { Overview, HotWater, Holiday, Plant, More };
+void openSection(Section section);
+Section section();
+bool    railVisible();
+void    openCircuit(uint8_t hc);  ///< Einstellungen eines Heizkreises
+uint8_t viewedCircuit();          ///< Heizkreis dieser Einstellungen, 0 = der des Displays
 
 const Services & services();
 PinGuard &       pinGuard();
@@ -117,6 +148,7 @@ void withPin(std::function<void()> action);
 /// Schreibt und meldet das Ergebnis als Einblendung. quiet: Erfolg nicht melden.
 bool send(const app::Item & item, const char * text, bool quiet = false);
 bool send(const app::Item & item, float value);
+bool sending(); ///< Ein Schreibauftrag läuft, send() würde abgelehnt
 void toast(const char * text, uint32_t background);
 
 // --- Bausteine ---
@@ -128,6 +160,12 @@ void       setText(lv_obj_t * label, const char * text);                        
 lv_obj_t * button(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context, uint32_t color = color::kCard);
 /// Wie button(), löst bei langem Druck wiederholt aus.
 lv_obj_t * repeatButton(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context);
+/// Leiste zum Wechseln der Bereiche, nur wenn railVisible()
+void rail(lv_obj_t * root);
+/// Bezeichnung mit Heizkreis, wo mehrere zu sehen sind: "Erdgeschoss: Betriebsart"
+void formatTitle(const app::Item & item, char * out, size_t size);
+void circuitName(uint8_t hc, char * out, size_t size);
+
 /// Kopfzeile mit Zurück-Taste. Liefert den Bereich darunter, von oben nach unten angeordnet.
 lv_obj_t * frame(lv_obj_t * root, const char * title);
 /// Waagerechte Reihe, in der sich die Kinder die Breite teilen
@@ -158,11 +196,20 @@ class RowsPage : public Page {
     virtual size_t count()                    = 0;
     virtual void   row(size_t index, Row & out) = 0;
     virtual void   tapped(size_t index)       = 0;
+    /// Spalten auf großen Displays, kleine haben immer eine
+    virtual uint8_t columns() {
+        return 1;
+    }
+    /// Bereich für die Zeilen. Große Displays können links etwas danebenstellen.
+    virtual lv_obj_t * column(lv_obj_t * content) {
+        return content;
+    }
 
     size_t page_ = 0;
 
   private:
-    void addRow(lv_obj_t * parent, size_t index, int32_t height);
+    void addRow(lv_obj_t * parent, size_t index, int32_t width);
+    void addPager(lv_obj_t * root, size_t pages);
 };
 
 /// Auswahl aus festen Texten
@@ -198,7 +245,11 @@ class OptionsPage : public RowsPage {
 };
 
 // --- Seiten ---
-Page * makeHomePage();
+Page * makeHomePage();     ///< ein Heizkreis
+Page * makeOverviewPage(); ///< ganze Anlage
+Page * makePlantPage();
+Page * makeViewPage(); ///< Auswahl, was zu sehen ist
+Page * makeNamesPage();
 Page * makeEntityListPage(app::List list, const char * title);
 Page * makeEditor(const app::Item & item, size_t index, app::List list); ///< nullptr, wenn nicht änderbar
 /// step = 0: Schrittweite nach Art der Entität

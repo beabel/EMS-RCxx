@@ -3,6 +3,8 @@
 #include <cstring>
 
 #include "hal/board.h"
+#include "ui/logic/view_rules.h"
+#include "ui/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -296,8 +298,9 @@ class SetupPage : public RowsPage {
     void tick() override {
         const app::Settings settings = services().settings.load();
         const app::Link     link     = services().heating.link();
-        if (link == app::Link::Online && link_ != link && settings.circuit == 0) {
-            push(makeCircuitPage()); // letzter Schritt, der noch fehlt
+        const bool          missing  = kLarge ? !settings.viewChosen : settings.circuit == 0;
+        if (link == app::Link::Online && link_ != link && missing) {
+            push(kLarge ? makeViewPage() : makeCircuitPage()); // letzter Schritt, der noch fehlt
         } else if (link != link_ || settings.circuit != circuit_) {
             rebuild();
         }
@@ -311,7 +314,7 @@ class SetupPage : public RowsPage {
         snprintf(out, size, "%s", linkText(link_));
     }
     size_t count() override {
-        return 4;
+        return kLarge ? 5 : 4;
     }
     void row(size_t index, Row & out) override {
         const app::Settings s = services().settings.load();
@@ -335,13 +338,41 @@ class SetupPage : public RowsPage {
             snprintf(out.label, sizeof(out.label), "2. Gateway");
             state(s.gatewayHost[0] && s.gatewayKey[0], s.gatewayHost);
             break;
-        default:
+        case 3:
+            if (kLarge) {
+                snprintf(out.label, sizeof(out.label), "3. %s", text::kView);
+                state(s.viewChosen, s.hiddenCircuits || s.hiddenParts ? text::kSelection : text::kEverything);
+                if (!s.viewChosen) {
+                    snprintf(out.value, sizeof(out.value), "%s", text::kChoose);
+                }
+                break;
+            }
             snprintf(out.label, sizeof(out.label), "3. Heizkreis");
             snprintf(number, sizeof(number), "%u", s.circuit);
             state(s.circuit, number);
+            break;
+        default: // freiwillig, nur für Raumsensor und lernende Heizkurve
+            snprintf(out.label, sizeof(out.label), "4. %s", text::kLocation);
+            state(true, text::kOptional);
+            if (s.circuit) {
+                circuitName(s.circuit, out.value, sizeof(out.value));
+            } else {
+                out.icon      = icon::kInfo;
+                out.iconColor = color::kMuted;
+            }
         }
     }
     void tapped(size_t index) override {
+        if (kLarge && index == 3) {
+            if (link_ != app::Link::Online) {
+                toast("Zuerst WLAN und Gateway einrichten", color::kWarning);
+            } else if (services().settings.load().viewChosen) {
+                withPin([] { push(makeViewPage()); });
+            } else {
+                push(makeViewPage());
+            }
+            return;
+        }
         const app::Settings s = services().settings.load();
         switch (index) {
         case 0:
@@ -385,21 +416,20 @@ class CircuitPage : public RowsPage {
 
   protected:
     void title(char * out, size_t size) override {
-        snprintf(out, size, "Heizkreis wählen");
+        snprintf(out, size, "%s", kLarge ? text::kLocation : "Heizkreis wählen");
+    }
+    void note(char * out, size_t size) override {
+        snprintf(out, size, "%s", kLarge ? text::kLocationNote : "");
     }
     void emptyText(char * out, size_t size) override {
         snprintf(out, size, "%s", services().heating.link() == app::Link::Online ? "Das Gateway meldet noch keinen Heizkreis." : linkText(services().heating.link()));
     }
     size_t count() override {
-        size_t n = 0;
-        for (uint8_t bits = circuits_; bits; bits &= static_cast<uint8_t>(bits - 1)) {
-            n++;
-        }
-        return n;
+        return countBits(circuits_);
     }
     void row(size_t index, Row & out) override {
-        const uint8_t hc = circuitAt(index);
-        snprintf(out.label, sizeof(out.label), "Heizkreis %u", hc);
+        const uint8_t hc = circuitAt(circuits_, index);
+        circuitName(hc, out.label, sizeof(out.label));
         out.selected = hc == services().settings.load().circuit;
         switch (services().heating.assignment(hc)) {
         case core::CircuitAssignment::Free:
@@ -417,21 +447,13 @@ class CircuitPage : public RowsPage {
     }
     void tapped(size_t index) override {
         app::Settings settings = services().settings.load();
-        settings.circuit       = circuitAt(index);
+        settings.circuit       = circuitAt(circuits_, index);
         if (saveSettings(settings, true)) {
             goHome();
         }
     }
 
   private:
-    uint8_t circuitAt(size_t index) const {
-        for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
-            if ((circuits_ >> (hc - 1) & 1) && index-- == 0) {
-                return hc;
-            }
-        }
-        return 0;
-    }
     uint32_t assignments() const {
         uint32_t all = 0;
         for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
@@ -446,15 +468,19 @@ class CircuitPage : public RowsPage {
 
 class SettingsPage : public RowsPage {
   protected:
-    enum class Entry : uint8_t { Level, Curve, Values, Remote, Brightness, ScreenOff, Setup, Web, WebReset, Pin, Reset };
+    enum class Entry : uint8_t { Level, Curve, Values, View, Names, Remote, Brightness, ScreenOff, Setup, Web, WebReset, Pin, Reset };
 
     void title(char * out, size_t size) override {
         snprintf(out, size, "Mehr");
     }
+    uint8_t columns() override {
+        return 2;
+    }
     size_t count() override {
         count_ = 0;
-        for (Entry entry : {Entry::Curve, Entry::Values, Entry::Level, Entry::Brightness, Entry::ScreenOff, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
-            const bool missing = (entry == Entry::Curve && !services().curve) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0]);
+        for (Entry entry : {Entry::Curve, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Brightness, Entry::ScreenOff, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
+            const bool missing = (entry == Entry::Curve && !services().curve) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
+                                 || (kLarge ? entry == Entry::Values : entry == Entry::View || entry == Entry::Names);
             if (!missing) {
                 entries_[count_++] = entry;
             }
@@ -474,6 +500,10 @@ class SettingsPage : public RowsPage {
             return fill(icon::kCurve, "Lernende Heizkurve");
         case Entry::Values:
             return fill(icon::kInfo, "Messwerte der Anlage");
+        case Entry::View:
+            return fill(icon::kVisible, text::kView, s.hiddenCircuits || s.hiddenParts ? text::kSelection : text::kEverything);
+        case Entry::Names:
+            return fill(icon::kPaste, text::kNames);
         case Entry::Level:
             return fill(icon::kSliders, "Menü-Tiefe", kLevels[level()]);
         case Entry::Brightness:
@@ -506,6 +536,10 @@ class SettingsPage : public RowsPage {
             return push(makeCurvePage());
         case Entry::Values:
             return push(makeEntityListPage(app::List::Info, "Messwerte"));
+        case Entry::View:
+            return withPin([] { push(makeViewPage()); });
+        case Entry::Names:
+            return push(makeNamesPage());
         case Entry::Level:
             return chooseLevel();
         case Entry::Brightness:
@@ -558,7 +592,7 @@ class SettingsPage : public RowsPage {
     }
 
   private:
-    Entry   entries_[11];
+    Entry   entries_[13];
     uint8_t count_ = 0;
 };
 

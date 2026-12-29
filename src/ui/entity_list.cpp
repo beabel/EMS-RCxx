@@ -1,6 +1,9 @@
 #include <cstdio>
 #include <cstring>
+#include <type_traits>
 
+#include "ui/logic/view_rules.h"
+#include "ui/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -95,13 +98,17 @@ class EntityListPage : public RowsPage {
 
   protected:
     void title(char * out, size_t size) override {
-        snprintf(out, size, "%s", group_ == kAll ? title_ : groupName(static_cast<Group>(group_)));
+        if (title_ == nullptr) {
+            circuitName(viewedCircuit(), out, size);
+        } else {
+            snprintf(out, size, "%s", group_ == kAll || kLarge ? title_ : groupName(static_cast<Group>(group_)));
+        }
     }
 
     void note(char * out, size_t size) override {
         out[0] = '\0';
         if (list_ == app::List::Holiday && systemWide_) {
-            snprintf(out, size, "Gilt möglicherweise für die ganze Anlage, nicht nur für deinen Heizkreis.");
+            snprintf(out, size, "%s", kLarge ? text::kWholePlant : "Gilt möglicherweise für die ganze Anlage, nicht nur für deinen Heizkreis.");
         }
     }
 
@@ -139,7 +146,11 @@ class EntityListPage : public RowsPage {
         if (!services().heating.item(entries_[index], item)) {
             return;
         }
-        formatLabel(item, out.label, sizeof(out.label));
+        if (list_ == app::List::Circuit || list_ == app::List::HotWater) {
+            formatLabel(item, out.label, sizeof(out.label));
+        } else {
+            formatTitle(item, out.label, sizeof(out.label));
+        }
         formatValue(item, out.value, sizeof(out.value));
         out.tappable = editorFor(item) != Editor::None;
     }
@@ -158,13 +169,83 @@ class EntityListPage : public RowsPage {
     }
 
   private:
-    static constexpr int     kAll        = -1;
-    static constexpr uint8_t kMaxEntries = 80;
+    using Index = std::conditional_t<kLarge, uint16_t, uint8_t>;
+    static constexpr int      kAll        = -1;
+    static constexpr uint16_t kMaxEntries = kLarge ? 400 : 80;
     static constexpr uint8_t kFlatLimit  = 6; ///< so viele Einträge stehen noch ohne Gliederung
+
+    /// Große Displays zeigen die Themen links und gleich daneben die Einträge des gewählten.
+    lv_obj_t * column(lv_obj_t * content) override {
+        if (!kLarge || groupCount_ < 2) {
+            return content;
+        }
+        const Metrics & m    = metrics();
+        lv_obj_t *      both = box(content);
+        lv_obj_set_width(both, LV_PCT(100));
+        lv_obj_set_flex_grow(both, 1);
+        lv_obj_set_flex_flow(both, LV_FLEX_FLOW_ROW);
+        lv_obj_t * tabs = box(both);
+        lv_obj_set_size(tabs, 232, LV_PCT(100));
+        lv_obj_set_flex_flow(tabs, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(tabs, 4, 0);
+        for (uint8_t i = 0; i < kGroupCount; i++) {
+            if (!(groups_ >> i & 1)) {
+                continue;
+            }
+            const auto group = static_cast<Group>(i);
+            lv_obj_t * tab   = card(tabs);
+            lv_obj_set_width(tab, LV_PCT(100));
+            lv_obj_set_flex_grow(tab, 1);
+            lv_obj_set_style_max_height(tab, m.button, 0);
+            lv_obj_set_style_pad_ver(tab, 0, 0);
+            if (i == tab_) {
+                lv_obj_set_style_bg_color(tab, lv_color_hex(color::kPressed), 0);
+                lv_obj_set_style_border_width(tab, 3, 0);
+                lv_obj_set_style_border_side(tab, LV_BORDER_SIDE_LEFT, 0);
+                lv_obj_set_style_border_color(tab, lv_color_hex(color::kHeat), 0);
+            }
+            lv_obj_align(label(tab, groupIcon(group), i == tab_ ? color::kHeat : color::kMuted), LV_ALIGN_LEFT_MID, 0, 0);
+            lv_obj_t * name = label(tab, groupName(group));
+            // Lange Namen stehen kleiner und in zwei Zeilen
+            const int32_t room = 174;
+            lv_point_t    size;
+            lv_text_get_size(&size, groupName(group), m.text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            const bool        two  = size.x > room;
+            const lv_font_t * font = two ? &ui_font_14 : m.text;
+            lv_label_set_long_mode(name, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_style_text_font(name, font, 0);
+            lv_obj_set_size(name, room, lv_font_get_line_height(font) * (two ? 2 : 1));
+            lv_obj_align(name, LV_ALIGN_LEFT_MID, 34, 0);
+            lv_obj_set_user_data(tab, reinterpret_cast<void *>(static_cast<uintptr_t>(i)));
+            lv_obj_add_event_cb(
+                tab,
+                [](lv_event_t * event) {
+                    auto * self = static_cast<EntityListPage *>(lv_event_get_user_data(event));
+                    self->tab_  = static_cast<uint8_t>(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target_obj(event))));
+                    self->page_ = 0;
+                    rebuild();
+                },
+                LV_EVENT_CLICKED,
+                this);
+        }
+        lv_obj_t * rows = box(both);
+        lv_obj_set_height(rows, LV_PCT(100));
+        lv_obj_set_flex_grow(rows, 1);
+        lv_obj_set_flex_flow(rows, LV_FLEX_FLOW_COLUMN);
+        return rows;
+    }
+
+    /// Abgewählte Heizkreise und Teile der Anlage
+    static bool hiddenByUser(const app::Item & item, const app::Settings & settings) {
+        const uint8_t hc = circuitOf(item.name);
+        return (hc && (settings.hiddenCircuits >> (hc - 1) & 1))
+               || ((settings.hiddenParts & PartCirculation) && (classify(item).group == Group::Circulation || !strncmp(entityKey(item), "circ", 4)));
+    }
 
     void collect() {
         app::HeatingService & heating = services().heating;
-        uint8_t               perGroup[kGroupCount]{};
+        uint16_t              perGroup[kGroupCount]{};
+        const app::Settings   settings = services().settings.load();
         app::Item             item;
         count_      = 0;
         systemWide_ = false;
@@ -176,26 +257,50 @@ class EntityListPage : public RowsPage {
             if (!isVisible(item, level_)) {
                 continue;
             }
+            if (kLarge && list_ != app::List::Circuit && hiddenByUser(item, settings)) {
+                continue;
+            }
             const uint8_t group = static_cast<uint8_t>(classify(item).group);
             if (group_ != kAll && group != group_) {
                 continue;
             }
             perGroup[group]++;
-            entries_[count_++] = static_cast<uint8_t>(i);
+            entries_[count_++] = static_cast<Index>(i);
             systemWide_ |= item.writable && strncmp(item.name, "hc", 2) != 0 && strncmp(item.name, "dhw", 3) != 0;
         }
-        groups_ = 0;
-        uint8_t groupCount = 0;
+        groups_     = 0;
+        groupCount_ = 0;
         for (uint8_t i = 0; i < kGroupCount; i++) {
             if (perGroup[i]) {
                 groups_ |= 1u << i;
-                groupCount++;
+                groupCount_++;
             }
         }
-        showGroups_ = group_ == kAll && groupCount > 1 && count_ > kFlatLimit;
-        if (showGroups_) {
-            count_ = groupCount;
+        if (kLarge && groupCount_ > 1) {
+            keepTab();
+            return;
         }
+        showGroups_ = group_ == kAll && groupCount_ > 1 && count_ > kFlatLimit;
+        if (showGroups_) {
+            count_ = groupCount_;
+        }
+    }
+
+    /// Behält nur die Einträge des gewählten Themas.
+    void keepTab() {
+        if (!(groups_ >> tab_ & 1)) {
+            for (tab_ = 0; !(groups_ >> tab_ & 1);) {
+                tab_++;
+            }
+        }
+        uint16_t  kept = 0;
+        app::Item item;
+        for (uint16_t i = 0; i < count_; i++) {
+            if (services().heating.item(entries_[i], item) && static_cast<uint8_t>(classify(item).group) == tab_) {
+                entries_[kept++] = entries_[i];
+            }
+        }
+        count_ = kept;
     }
 
     Group groupAt(size_t index) const {
@@ -214,10 +319,12 @@ class EntityListPage : public RowsPage {
     app::ListState state_    = app::ListState::Empty;
     uint8_t        level_    = 0;
     uint16_t       groups_   = 0;
-    uint8_t        count_    = 0;
+    uint8_t        groupCount_ = 0;
+    uint8_t        tab_      = 0; ///< gewähltes Thema auf großen Displays
+    uint16_t       count_    = 0;
     bool           showGroups_ = false;
     bool           systemWide_ = false;
-    uint8_t        entries_[kMaxEntries];
+    Index          entries_[kMaxEntries];
 };
 
 } // namespace

@@ -1,8 +1,9 @@
 #include <cstdio>
 #include <cstring>
 
-#include "hal/board.h"
 #include "ui/logic/schedule.h"
+#include "ui/logic/view_rules.h"
+#include "ui/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -32,8 +33,10 @@ class SchedulePage : public Page {
         parseSchedule(item.value, plan_);
         revision_ = services().heating.listRevision();
         // Kennt das Gateway die ganze Woche, geht das Blättern ohne Auftrag an den Regler.
-        const app::Program which = strncmp(item.name, "dhw", 3) ? app::Program::Circuit : isCirculation() ? app::Program::Circulation : app::Program::HotWater;
-        hasWeek_                 = !strstr(item.name, "switchtime2") && services().heating.program(which, week_);
+        app::HeatingService & heating = services().heating;
+        const uint8_t         hc      = circuitOf(item.name);
+        hasWeek_                      = !strstr(item.name, "switchtime2")
+                   && (hc ? heating.circuitProgram(hc, week_) : heating.program(isCirculation() ? app::Program::Circulation : app::Program::HotWater, week_));
         if (hasWeek_) {
             const uint32_t time = services().heating.localTime();
             stored_ = plan_ = fromWeek(week_, time ? weekday(time) : 0);
@@ -46,6 +49,9 @@ class SchedulePage : public Page {
 
     void build(lv_obj_t * root) override;
     void tick() override;
+    bool leavable() const override { // sonst blieben die übrigen Schaltpunkte ungespeichert
+        return busy_ != Busy::Saving;
+    }
     void written(bool ok) override;
 
   private:
@@ -71,7 +77,9 @@ class SchedulePage : public Page {
 
     void buildDay(lv_obj_t * content);
     void buildPoint(lv_obj_t * content);
-    void timeline(lv_obj_t * parent);
+    void timeline(lv_obj_t * parent, const Schedule & plan, int32_t width) const;
+    void buildWeek(lv_obj_t * parent, int32_t width);
+    void selectDay(uint8_t day);
     void select(int direction);
     void save();
     void sendSlot();
@@ -102,7 +110,7 @@ class SchedulePage : public Page {
 
 void SchedulePage::build(lv_obj_t * root) {
     char text[80];
-    formatLabel(item_, text, sizeof(text));
+    formatTitle(item_, text, sizeof(text));
     lv_obj_t * content = frame(root, text);
     if (plan_.format == Schedule::Format::Unknown) {
         paragraph(content, "Das Gateway hat dieses Zeitprogramm noch nicht gelesen oder meldet es in einem unbekannten Aufbau.");
@@ -116,34 +124,59 @@ void SchedulePage::build(lv_obj_t * root) {
     }
 }
 
-void SchedulePage::timeline(lv_obj_t * parent) {
-    const int32_t width = hal::BOARD.width - 2 * metrics().pad;
-    lv_obj_t *    line  = card(parent);
+/// Ein Tag als farbige Leiste
+void SchedulePage::timeline(lv_obj_t * parent, const Schedule & plan, int32_t width) const {
+    lv_obj_t * line = card(parent);
     lv_obj_set_clickable(line, false);
-    lv_obj_set_size(line, LV_PCT(100), metrics().pad * 2);
+    lv_obj_set_size(line, width, metrics().pad * 2);
     lv_obj_set_style_pad_all(line, 0, 0);
     lv_obj_set_style_radius(line, 3, 0);
-    for (uint8_t i = 0; i < plan_.count; i++) {
-        if (plan_.points[i].minutes == Schedule::kEmpty) {
+    const auto part = [line](int32_t start, int32_t end, const char * mode) {
+        lv_obj_t * piece = box(line);
+        lv_obj_set_pos(piece, start, 0);
+        lv_obj_set_size(piece, end - start, LV_PCT(100));
+        lv_obj_set_style_bg_opa(piece, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(piece, lv_color_hex(modeColor(mode)), 0);
+    };
+    app::WeekProgram::Slot before;
+    if (kLarge && hasWeek_ && plan.count && plan.points[0].minutes != Schedule::kEmpty && week_.current(static_cast<uint8_t>((plan.day + 6) % 7), 1439, before)) {
+        char mode[12]; // Bis zum ersten Punkt gilt die Stufe vom Vortag
+        programMode(week_, before, mode, sizeof(mode));
+        part(0, plan.points[0].minutes * width / 1440, mode);
+    }
+    for (uint8_t i = 0; i < plan.count; i++) {
+        if (plan.points[i].minutes == Schedule::kEmpty) {
             continue;
         }
         uint8_t after = static_cast<uint8_t>(i + 1);
-        while (after < plan_.count && plan_.points[after].minutes == Schedule::kEmpty) {
+        while (after < plan.count && plan.points[after].minutes == Schedule::kEmpty) {
             after++;
         }
-        const int32_t start = plan_.points[i].minutes * width / 1440;
-        const int32_t end   = after < plan_.count ? plan_.points[after].minutes * width / 1440 : width;
-        lv_obj_t *    part  = box(line);
-        lv_obj_set_pos(part, start, 0);
-        lv_obj_set_size(part, end - start, LV_PCT(100));
-        lv_obj_set_style_bg_opa(part, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(part, lv_color_hex(modeColor(plan_.points[i].mode)), 0);
+        const int32_t start = plan.points[i].minutes * width / 1440;
+        const int32_t end   = after < plan.count ? plan.points[after].minutes * width / 1440 : width;
+        part(start, end, plan.points[i].mode);
     }
 }
 
 void SchedulePage::buildDay(lv_obj_t * content) {
     const Metrics & m = metrics();
     lv_obj_set_style_pad_row(content, m.pad - 1, 0);
+    int32_t width = area().width - 2 * m.pad;
+
+    // Große Displays zeigen die ganze Woche, der gewählte Tag steht daneben.
+    lv_obj_t * outer = content;
+    if (kLarge && hasWeek_) {
+        lv_obj_t * both = box(content);
+        lv_obj_set_width(both, LV_PCT(100));
+        lv_obj_set_flex_grow(both, 1);
+        lv_obj_set_flex_flow(both, LV_FLEX_FLOW_ROW);
+        const int32_t week = (width - m.pad) * 46 / 100;
+        buildWeek(both, week);
+        width -= week + m.pad;
+        content = box(both);
+        lv_obj_set_size(content, width, LV_PCT(100));
+        lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
+    }
 
     lv_obj_t * days = bar(content);
     lv_obj_t * back = button(days, icon::kLeft, [](lv_event_t * e) { self(e)->select(-1); }, this);
@@ -153,14 +186,14 @@ void SchedulePage::buildDay(lv_obj_t * content) {
     lv_obj_set_flex_grow(name, 1);
     lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_width(next, m.button * 3 / 2);
-    timeline(content);
+    timeline(content, plan_, width);
 
     lv_obj_t * grid = box(content);
     lv_obj_set_width(grid, LV_PCT(100));
     lv_obj_set_flex_grow(grid, 1);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_gap(grid, 4, 0);
-    const int32_t width = (hal::BOARD.width - 2 * m.pad - 4) / 2;
+    width              = (width - 4) / 2;
     const int32_t high  = m.button - 8;
     for (uint8_t i = 0; i < plan_.count; i++) {
         const SwitchPoint & point = plan_.points[i];
@@ -197,7 +230,7 @@ void SchedulePage::buildDay(lv_obj_t * content) {
         paragraph(content, "Höchstens 6 Zeiten je Tag möglich", color::kMuted);
     }
 
-    lv_obj_t * actions = bar(content);
+    lv_obj_t * actions = bar(outer);
     lv_obj_t * copy    = button(
         actions,
         icon::kCopy,
@@ -225,6 +258,41 @@ void SchedulePage::buildDay(lv_obj_t * content) {
     }
     lv_obj_t * store = button(actions, "Speichern", [](lv_event_t * e) { self(e)->save(); }, this, dirty_ ? color::kHeat : color::kCard);
     lv_obj_set_flex_grow(store, 1);
+}
+
+void SchedulePage::buildWeek(lv_obj_t * parent, int32_t width) {
+    constexpr int32_t kName = 44;
+    const Metrics &   m     = metrics();
+    lv_obj_t *        list  = box(parent);
+    lv_obj_set_size(list, width, LV_PCT(100));
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 4, 0);
+    const int32_t inner = width - 2 * (m.pad + 2) - kName;
+    for (uint8_t day = 0; day < 7; day++) {
+        lv_obj_t * row = card(list);
+        lv_obj_set_width(row, LV_PCT(100));
+        lv_obj_set_flex_grow(row, 1);
+        lv_obj_set_style_pad_ver(row, 0, 0);
+        lv_obj_set_style_pad_column(row, 0, 0);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        if (day == plan_.day) {
+            lv_obj_set_style_border_width(row, 2, 0);
+            lv_obj_set_style_border_color(row, lv_color_hex(color::kHeat), 0);
+        }
+        lv_obj_set_width(label(row, text::kWeekdays[day]), kName);
+        timeline(row, day == plan_.day ? plan_ : fromWeek(week_, day), inner);
+        lv_obj_add_event_cb(row, [](lv_event_t * e) { self(e)->selectDay(static_cast<uint8_t>(lv_obj_get_index(lv_event_get_current_target_obj(e)))); }, LV_EVENT_CLICKED, this);
+    }
+    lv_obj_t * hours = box(list); // Uhrzeiten unter den Leisten
+    lv_obj_set_size(hours, LV_PCT(100), lv_font_get_line_height(&ui_font_14));
+    for (int32_t hour = 0; hour <= 24; hour += 6) {
+        lv_obj_t * mark = label(hours, "", color::kMuted, &ui_font_14);
+        lv_label_set_text_fmt(mark, "%d", static_cast<int>(hour));
+        lv_obj_set_width(mark, 24);
+        lv_obj_set_style_text_align(mark, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(mark, m.pad + 2 + kName + hour * inner / 24 - 12, 0);
+    }
 }
 
 void SchedulePage::buildPoint(lv_obj_t * content) {
@@ -408,14 +476,25 @@ void SchedulePage::changeMode() {
     rebuild();
 }
 
-void SchedulePage::select(int direction) {
-    if (dirty_) {
+/// Nur mit bekannter Woche
+void SchedulePage::selectDay(uint8_t day) {
+    if (dirty_ && day != plan_.day) {
         toast("Bitte zuerst speichern oder mit Zurück verwerfen", color::kWarning);
         return;
     }
-    if (hasWeek_) {
-        stored_ = plan_ = fromWeek(week_, static_cast<uint8_t>((plan_.day + 7 + direction) % 7));
+    if (day != plan_.day) {
+        stored_ = plan_ = fromWeek(week_, day);
         rebuild();
+    }
+}
+
+void SchedulePage::select(int direction) {
+    if (hasWeek_) {
+        selectDay(static_cast<uint8_t>((plan_.day + 7 + direction) % 7));
+        return;
+    }
+    if (dirty_) {
+        toast("Bitte zuerst speichern oder mit Zurück verwerfen", color::kWarning);
         return;
     }
     wanted_ = plan_;

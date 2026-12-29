@@ -179,6 +179,41 @@ void junkers(Plant & p) {
     p.add("thermostat", "hc1.ecotemp", number("HK1 eco Temperatur", "17", "°C", 5, 30));
 }
 
+// Solarmodul, Mischer und Wärmepumpe, Namen wie bei EMS-ESP
+void solar(Plant & p) {
+    p.add("solar", "collectortemp", reading("Kollektortemperatur", "64.3", "°C"));
+    p.add("solar", "cylbottomtemp", reading("Speicherbodentemperatur", "41.7", "°C"));
+    p.add("solar", "solarpump", entity("Solarpumpe", "boolean", "true", false));
+    p.add("solar", "energylasthour", reading("Energie letzte Stunde", "820", "Wh"));
+    p.add("solar", "energytoday", reading("Energie heute", "4210", "Wh"));
+    p.add("solar", "energytotal", reading("Gesamtenergie", "3120.5", "kWh"));
+    p.add("solar", "cylmaxtemp", number("maximale Speichertemperatur", "60", "°C", 0, 254));
+    p.add("solar", "turnondiff", number("Einschaltdifferenz Pumpe", "8", "°C", 0, 254));
+}
+
+void mixers(Plant & p, int circuits) {
+    for (int i = 1; i <= circuits; i++) {
+        const std::string hc  = "hc" + std::to_string(i) + ".";
+        const std::string tag = "HK" + std::to_string(i) + " ";
+        p.add("mixer", hc + "flowtemphc", reading(tag + "Vorlauftemperatur Mischer", std::to_string(33 + i).c_str(), "°C"));
+        p.add("mixer", hc + "valvestatus", reading(tag + "Mischerstellung", std::to_string(30 + 10 * i).c_str(), "%"));
+        p.add("mixer", hc + "pumpstatus", entity(tag + "Pumpenstatus", "boolean", i % 2 ? "true" : "false", false));
+    }
+}
+
+void heatPump(Plant & p) {
+    p.add("boiler", "hpcompon", entity("WP Kompressor", "boolean", "true", false));
+    p.add("boiler", "hpactivity", entity("Kompressoraktivität", "enum", "Heizen", false));
+    p.add("boiler", "hppower", reading("Kompressorleistung", "4.2", "kW"));
+    p.add("boiler", "hpcompspd", reading("Kompressordrehzahl", "46", "%"));
+    p.add("boiler", "nrgconstotal", reading("Gesamtverbrauch", "2310.4", "kWh"));
+    p.add("boiler", "nrgsupptotal", reading("Gesamte Energieabgabe", "9120.8", "kWh"));
+    p.add("boiler", "auxheaterstatus", reading("Status Zuheizer", "0"));
+    p.add("boiler", "hppowerlimit", number("Leistungsgrenze", "6000", "W", 0, 25400));
+    p.add("heatpump", "airhumidity", reading("Luftfeuchte", "47", "%"));
+    p.add("heatpump", "dewtemperature", reading("Taupunkttemperatur", "9", "°C"));
+}
+
 } // namespace
 
 void Plant::add(const char * type, const std::string & name, JsonDocument json) {
@@ -224,7 +259,8 @@ std::map<int, std::string> & Plant::week(const std::string & key) {
     std::map<int, std::string> & week  = weeks_[key];
     const bool                   circ  = key.find("circ") != std::string::npos;
     const bool                   water = !circ && key.find("dhw") != std::string::npos;
-    for (int d = 0; week.size() < 7 * 2 && d < 7; d++) {
+    const bool                   fresh = week.size() < 7 * 2;
+    for (int d = 0; fresh && d < 7; d++) {
         week[d * 6]     = std::string(d < 5 ? "05:30" : "07:00") + (circ ? " on" : " comfort");
         week[d * 6 + 1] = std::string(d < 5 ? "08:00" : "22:30") + (circ || water ? " off" : " eco");
         if (d < 5) {
@@ -377,6 +413,30 @@ void loadPlant(Plant & plant, int number) {
         plant.devices   = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"CW100","deviceID":"0x10","productID":157})";
         boiler(plant, true);
         rc310(plant, 1, false);
+        break;
+    case 6:
+        plant.title   = "RC310 mit vier Heizkreisen, Solar und Mischern";
+        plant.devices = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158},)"
+                        R"({"type":"mixer","name":"MM100","deviceID":"0x20","productID":160},{"type":"solar","name":"SM200","deviceID":"0x30","productID":164})";
+        boiler(plant, true);
+        rc310(plant, 4, false);
+        mixers(plant, 4);
+        solar(plant);
+        break;
+    case 7:
+        plant.title   = "UI800, Wärmepumpe und Solar";
+        plant.devices = R"({"type":"boiler","name":"CS6800i","deviceID":"0x08","productID":172},{"type":"thermostat","name":"UI800","deviceID":"0x10","productID":253},)"
+                        R"({"type":"heatpump","name":"HP Module","deviceID":"0x53","productID":248},{"type":"solar","name":"SM100","deviceID":"0x30","productID":163})";
+        boiler(plant, true);
+        ui800(plant);
+        heatPump(plant);
+        solar(plant);
+        break;
+    case 8:
+        plant.title   = "RC310 mit sechs Heizkreisen";
+        plant.devices = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158})";
+        boiler(plant, true);
+        rc310(plant, 6, false);
         break;
     default:
         plant.title   = "RC310 mit drei Heizkreisen";

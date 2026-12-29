@@ -1,0 +1,386 @@
+#include "ui/circuit_panel.h"
+
+#include <cstdio>
+#include <cstring>
+
+#include "ui/logic/schedule.h"
+#include "ui/logic/view_rules.h"
+
+namespace ui {
+
+namespace {
+
+float targetStep() {
+    core::SystemInfo info;
+    return services().heating.system(info) && info.fahrenheit ? 1.0f : 0.5f;
+}
+
+} // namespace
+
+void formatDegrees(float value, char * out, size_t size) {
+    if (std::isnan(value)) {
+        snprintf(out, size, "–");
+        return;
+    }
+    formatNumber(targetStep() == 1 ? roundf(value) : value, targetStep(), "", out, size);
+    const size_t length = strlen(out);
+    snprintf(out + length, size - length, "°");
+}
+
+Status statusOf(app::Link link, const app::HomeValues & values) {
+    if (link != app::Link::Online) {
+        return {icon::kOffline, color::kWarning, linkText(link), false};
+    }
+    if (values.fault[0]) {
+        return {icon::kWarning, color::kError, values.fault, false};
+    }
+    if (values.heating) {
+        return {icon::kFire, color::kHeat, "Heizt gerade", true};
+    }
+    return {icon::kOk, color::kMuted, "Heizung ruht", true};
+}
+
+int32_t CircuitPanel::programHeight() {
+    return lv_font_get_line_height(metrics().text) + 5 * metrics().pad;
+}
+
+void CircuitPanel::build(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height, Shape shape, std::function<void()> tapped) {
+    shape_  = shape;
+    tapped_ = std::move(tapped);
+    name_   = nullptr;
+    drawn_  = 0;
+    if (!kLarge || shape == Shape::Wide) { // kleine Displays kennen nur diese Form
+        buildWide(parent, x, y, width, height);
+    } else {
+        buildCard(parent, x, y, width, height, shape == Shape::Tall);
+    }
+}
+
+lv_obj_t * CircuitPanel::key(lv_obj_t * parent, const char * text, int direction) {
+    return repeatButton(
+        parent,
+        text,
+        direction < 0 ? [](lv_event_t * e) { static_cast<CircuitPanel *>(lv_event_get_user_data(e))->change(-1); }
+                      : [](lv_event_t * e) { static_cast<CircuitPanel *>(lv_event_get_user_data(e))->change(1); },
+        this);
+}
+
+void CircuitPanel::onTap(lv_obj_t * target) {
+    lv_obj_add_event_cb(target, [](lv_event_t * e) { static_cast<CircuitPanel *>(lv_event_get_user_data(e))->tapped_(); }, LV_EVENT_CLICKED, this);
+}
+
+void CircuitPanel::buildWide(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t middle) {
+    const Metrics & m    = metrics();
+    const int32_t   line = lv_font_get_line_height(m.text);
+
+    // Raumtemperatur links, Wunschtemperatur mit großen Tasten rechts
+    lv_obj_t * left = box(parent);
+    lv_obj_set_pos(left, x + m.pad, y);
+    lv_obj_set_size(left, width / 2 - 2 * m.pad, middle);
+    roomCaption_ = label(left, "", color::kMuted);
+    lv_obj_align(roomCaption_, LV_ALIGN_TOP_LEFT, 2, 0);
+    room_ = label(left, "", color::kText, &ui_font_48);
+    lv_obj_align(room_, LV_ALIGN_LEFT_MID, 0, line / 2);
+    humidity_ = label(left, "", color::kMuted);
+    lv_obj_align(humidity_, LV_ALIGN_TOP_RIGHT, -m.pad, 0);
+
+    lv_obj_t * right = box(parent);
+    lv_obj_set_pos(right, x + width / 2, y);
+    lv_obj_set_size(right, width / 2 - m.pad, middle);
+    lv_obj_t * caption = label(right, "Wunsch", color::kMuted);
+    lv_obj_align(caption, LV_ALIGN_TOP_LEFT, 2, 0);
+    target_ = label(right, "", color::kHeat, kLarge ? &ui_font_48 : m.title);
+    minus_  = key(right, icon::kMinus, -1);
+    plus_   = key(right, icon::kPlus, 1);
+    if (kLarge) { // genug Platz, die Zahl zwischen die Tasten zu setzen
+        const int32_t inner = width / 2 - m.pad;
+        lv_obj_align(caption, LV_ALIGN_TOP_MID, 0, 0);
+        lv_obj_align(target_, LV_ALIGN_CENTER, 0, line / 2);
+        lv_obj_set_width(target_, inner - 2 * 92);
+        lv_obj_set_style_text_align(target_, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_size(minus_, 92, 92);
+        lv_obj_set_size(plus_, 92, 92);
+        lv_obj_align(minus_, LV_ALIGN_LEFT_MID, 0, line / 2);
+        lv_obj_align(plus_, LV_ALIGN_RIGHT_MID, 0, line / 2);
+    } else {
+        const int32_t size = middle - lv_font_get_line_height(m.title) - m.pad;
+        lv_obj_align(target_, LV_ALIGN_TOP_RIGHT, -2, 0);
+        for (lv_obj_t * button : {minus_, plus_}) {
+            lv_obj_set_size(button, (width / 2 - 2 * m.pad) / 2, size);
+        }
+        lv_obj_align(minus_, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+        lv_obj_align(plus_, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    }
+
+    // Betriebsart, was gerade gilt und bis wann, darunter der heutige Tag
+    lv_obj_t * program = card(parent);
+    lv_obj_set_pos(program, x + m.pad, y + middle + m.pad);
+    lv_obj_set_size(program, width - 2 * m.pad, programHeight());
+    lv_obj_set_style_pad_ver(program, m.pad / 2, 0);
+    onTap(program);
+    mode_ = label(program, "", color::kHeat);
+    lv_obj_align(mode_, LV_ALIGN_TOP_LEFT, 0, 0);
+    until_ = label(program, "");
+    lv_obj_align(until_, LV_ALIGN_TOP_RIGHT, 0, 0);
+    unit_     = m.pad;
+    barWidth_ = width - 2 * m.pad - 2 * lv_obj_get_style_pad_left(program, LV_PART_MAIN);
+    program_  = box(program);
+    lv_obj_set_size(program_, LV_PCT(100), 3 * unit_);
+    lv_obj_align(program_, LV_ALIGN_BOTTOM_MID, 0, 0);
+}
+
+void CircuitPanel::buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height, bool tall) {
+    const Metrics & m     = metrics();
+    const int32_t   line  = lv_font_get_line_height(m.text);
+    const int32_t   inner = width - 2 * (m.pad + 2);
+    lv_obj_t *      frame = card(parent);
+    lv_obj_set_pos(frame, x, y);
+    lv_obj_set_size(frame, width, height);
+    onTap(frame);
+
+    name_ = label(frame, "");
+    lv_label_set_long_mode(name_, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(name_, tall ? inner : inner * 6 / 10, line);
+    lv_obj_align(name_, LV_ALIGN_TOP_LEFT, 0, 0);
+    mode_ = label(frame, "", color::kHeat);
+    lv_label_set_long_mode(mode_, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(mode_, tall ? inner : inner * 4 / 10, line);
+    lv_obj_align(mode_, tall ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, 0, tall ? line + 2 : 0);
+    lv_obj_set_style_text_align(mode_, tall ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_RIGHT, 0);
+
+    unit_     = 6;
+    barWidth_ = inner;
+    program_  = box(frame);
+    lv_obj_set_size(program_, inner, 3 * unit_);
+    lv_obj_align(program_, LV_ALIGN_BOTTOM_MID, 0, 0);
+    until_ = label(frame, "");
+    lv_label_set_long_mode(until_, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_size(until_, inner, tall ? 2 * line : line);
+    lv_obj_align(until_, LV_ALIGN_BOTTOM_LEFT, 0, -3 * unit_ - 4);
+
+    minus_  = key(frame, icon::kMinus, -1);
+    plus_   = key(frame, icon::kPlus, 1);
+    target_ = label(frame, "", color::kHeat, m.title);
+    lv_obj_set_style_text_align(target_, LV_TEXT_ALIGN_CENTER, 0);
+    for (lv_obj_t * button : {minus_, plus_}) { // heben sich sonst nicht von der Karte ab
+        lv_obj_set_style_bg_color(button, lv_color_hex(color::kPressed), 0);
+        lv_obj_set_style_bg_color(button, lv_color_hex(color::kMuted), LV_STATE_PRESSED);
+    }
+    room_ = label(frame, "", color::kText, &ui_font_48);
+    if (tall) {
+        const int32_t keys  = m.button + 4;
+        const int32_t below = -3 * unit_ - 2 * line - 14; // Unterkante der Tasten
+        roomCaption_        = label(frame, "", color::kMuted);
+        humidity_           = label(frame, "", color::kMuted);
+        lv_obj_align(roomCaption_, LV_ALIGN_TOP_LEFT, 0, 2 * line + 16);
+        lv_obj_align(humidity_, LV_ALIGN_TOP_RIGHT, 0, 2 * line + 16);
+        lv_obj_align(room_, LV_ALIGN_TOP_LEFT, 0, 3 * line + 18);
+        lv_obj_set_size(minus_, keys, keys);
+        lv_obj_set_size(plus_, keys, keys);
+        lv_obj_align(minus_, LV_ALIGN_BOTTOM_LEFT, 0, below);
+        lv_obj_align(plus_, LV_ALIGN_BOTTOM_RIGHT, 0, below);
+        lv_obj_set_width(target_, inner - 2 * keys);
+        lv_obj_align(target_, LV_ALIGN_BOTTOM_MID, 0, below - (keys - lv_font_get_line_height(m.title)) / 2);
+    } else {
+        // Zwischen Überschrift und Zeile darunter, die Tasten so hoch wie möglich
+        const int32_t top    = line + 4;
+        const int32_t space  = height - 2 * m.pad - top - line - 3 * unit_ - 10;
+        const int32_t keys   = space < m.button ? space : m.button;
+        const int32_t number = 74;
+        const int32_t middle = top + space / 2;
+        roomCaption_ = humidity_ = nullptr;
+        lv_obj_align(room_, LV_ALIGN_TOP_LEFT, 0, middle - lv_font_get_line_height(&ui_font_48) / 2);
+        lv_obj_set_size(minus_, 54, keys);
+        lv_obj_set_size(plus_, 54, keys);
+        lv_obj_align(plus_, LV_ALIGN_TOP_RIGHT, 0, middle - keys / 2);
+        lv_obj_align(minus_, LV_ALIGN_TOP_RIGHT, -54 - number, middle - keys / 2);
+        lv_obj_set_width(target_, number);
+        lv_obj_align(target_, LV_ALIGN_TOP_RIGHT, -54, middle - lv_font_get_line_height(m.title) / 2);
+    }
+}
+
+void CircuitPanel::change(int direction) {
+    if (!values_.roomTargetWritable || (std::isnan(wanted_) && std::isnan(values_.roomTarget))) {
+        toast("Die Temperatur lässt sich gerade nicht ändern", color::kWarning);
+        return;
+    }
+    const float step = targetStep();
+    const float base = std::isnan(wanted_) ? values_.roomTarget : wanted_;
+    const float low  = fmaxf(std::isnan(values_.roomTargetMin) ? 5 : values_.roomTargetMin, step == 1 ? 41 : 5);
+    const float high = fminf(std::isnan(values_.roomTargetMax) ? 99 : values_.roomTargetMax, step == 1 ? 86 : 30);
+    wanted_          = fminf(high, fmaxf(low, roundf((base + direction * step) / step) * step));
+    changed_         = lv_tick_get();
+    unsent_          = true;
+    tick(hc_, true);
+}
+
+void CircuitPanel::written(bool ok) {
+    if (inFlight_ && !ok) {
+        wanted_ = NAN; // wieder den echten Wert zeigen
+    }
+    inFlight_ = false;
+}
+
+void CircuitPanel::background(uint8_t hc) {
+    hc_ = hc;
+    if (std::isnan(wanted_)) {
+        return;
+    }
+    app::HeatingService & heating = services().heating;
+    const uint32_t        waited  = lv_tick_get() - changed_;
+    if (heating.link() != app::Link::Online) {
+        wanted_ = NAN; // nicht später ungefragt nachholen
+        unsent_ = false;
+    } else if (unsent_ && waited >= kSendDelayMs) {
+        if (sending()) {
+            return; // zuerst muss der laufende Auftrag fertig werden, etwa für einen anderen Heizkreis
+        }
+        app::Item item{};
+        snprintf(item.device, sizeof(item.device), "thermostat");
+        snprintf(item.name, sizeof(item.name), "hc%u.seltemp", hc);
+        unsent_   = false;
+        inFlight_ = send(item, wanted_);
+        if (!inFlight_) {
+            wanted_ = NAN;
+        }
+    } else if (!unsent_ && (fabsf(heating.circuit(hc).roomTarget - wanted_) < 0.05f || waited >= kHoldMs)) {
+        wanted_ = NAN;
+    }
+}
+
+void CircuitPanel::tick(uint8_t hc, bool online) {
+    const app::Settings settings = services().settings.load();
+    hc_                          = hc;
+    values_                      = services().heating.circuit(hc);
+    char text[96];
+
+    if (name_) {
+        circuitName(hc, text, sizeof(text));
+        setText(name_, text);
+    }
+    // Meldet das Gateway keine Raumtemperatur, zeigt das Display die des eigenen Sensors, in seinem eigenen Raum.
+    app::SensorState sensor;
+    if (services().sensor && hc == settings.circuit) {
+        sensor = services().sensor->state(lv_tick_get());
+    }
+    const bool own = std::isnan(values_.room) && !std::isnan(sensor.temperature);
+    if (roomCaption_) {
+        setText(roomCaption_, own ? "Raumsensor" : "Im Raum");
+    }
+    formatDegrees(own ? (targetStep() == 1 ? sensor.temperature * 1.8f + 32 : sensor.temperature) : values_.room, text, sizeof(text));
+    setText(room_, text);
+    if (humidity_) {
+        const float humidity = std::isnan(values_.humidity) ? sensor.humidity : values_.humidity;
+        text[0]              = '\0';
+        if (!std::isnan(humidity)) {
+            snprintf(text, sizeof(text), "%s %.0f %%", icon::kWater, static_cast<double>(humidity));
+        }
+        setText(humidity_, text);
+    }
+    formatDegrees(std::isnan(wanted_) ? values_.roomTarget : wanted_, text, sizeof(text));
+    setText(target_, text);
+    const lv_opa_t opacity = values_.roomTargetWritable ? LV_OPA_COVER : LV_OPA_30;
+    if (lv_obj_get_style_opa(plus_, LV_PART_MAIN) != opacity) {
+        lv_obj_set_style_opa(plus_, opacity, 0);
+        lv_obj_set_style_opa(minus_, opacity, 0);
+    }
+    showProgram(online && hc != 0);
+}
+
+void CircuitPanel::showProgram(bool normal) {
+    app::HeatingService & heating = services().heating;
+    const uint32_t        time    = heating.localTime();
+    hasWeek_                      = normal && heating.circuitProgram(hc_, week_);
+    char text[64];
+    char mode[sizeof(values_.mode)];
+    snprintf(mode, sizeof(mode), "%s", normal && values_.mode[0] ? values_.mode : "–");
+    capitalize(mode);
+    snprintf(text, sizeof(text), shape_ == Shape::Wide ? "Betriebsart: %s" : "%s", mode);
+    setText(mode_, text);
+    text[0] = '\0';
+    if (normal) {
+        programLine(values_, hasWeek_ ? &week_ : nullptr, time, wanted_, text, sizeof(text));
+    }
+    setText(until_, text);
+    const bool temporary = values_.untilNextPoint && (values_.overridden || !std::isnan(wanted_));
+    lv_obj_set_style_text_color(until_, lv_color_hex(temporary ? color::kHeat : color::kText), 0);
+    drawProgram(time, values_.vacation || strcmp(values_.mode, "auto") != 0, temporary);
+    if (shape_ != Shape::Wide) {
+        return;
+    }
+    // Ohne Leiste stehen beide Texte untereinander, ein einzelner in der Mitte
+    const bool line = hasWeek_ && time;
+    lv_obj_align(mode_, line || text[0] ? LV_ALIGN_TOP_LEFT : LV_ALIGN_LEFT_MID, 0, 0);
+    lv_obj_align(until_, line ? LV_ALIGN_TOP_RIGHT : LV_ALIGN_BOTTOM_LEFT, 0, 0);
+}
+
+void CircuitPanel::drawProgram(uint32_t time, bool resting, bool temporary) {
+    // Nur neu aufbauen, wenn sich etwas Sichtbares geändert hat
+    uint32_t   sum = 2166136261u;
+    const auto mix = [&sum](uint32_t value) { sum = (sum ^ value) * 16777619u; };
+    mix(hasWeek_);
+    mix(time / 60);
+    mix(resting);
+    mix(temporary);
+    for (const auto & day : week_.days) {
+        for (const auto & slot : day) {
+            mix(slot.minutes * 256u + slot.value);
+        }
+    }
+    if (sum == drawn_) {
+        return;
+    }
+    drawn_ = sum;
+    lv_obj_clean(program_);
+    if (!hasWeek_ || time == 0) {
+        return;
+    }
+
+    const int32_t width = barWidth_;
+    const uint8_t today = weekday(time);
+    const int32_t now   = static_cast<int32_t>(time / 60 % 1440);
+    const auto    part  = [&](int32_t from, int32_t to, uint32_t color) {
+        lv_obj_t * piece = box(program_);
+        lv_obj_set_pos(piece, from * width / 1440, unit_ / 2);
+        lv_obj_set_size(piece, (to - from) * width / 1440, 2 * unit_);
+        lv_obj_set_style_bg_opa(piece, resting ? LV_OPA_30 : LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(piece, lv_color_hex(color), 0);
+        return piece;
+    };
+    int32_t                from  = 0;
+    int32_t                until = 1440; // Ende des laufenden Abschnitts
+    app::WeekProgram::Slot slot;
+    bool                   active = week_.current(today, 0, slot);
+    while (from < 1440) {
+        app::WeekProgram::Slot following;
+        uint8_t                ahead = 0;
+        const bool             more  = week_.next(today, static_cast<uint16_t>(from), ahead, following) && ahead == 0 && following.minutes < 1440;
+        const int32_t          to    = more ? following.minutes : 1440;
+        if (active) {
+            char mode[12];
+            programMode(week_, slot, mode, sizeof(mode));
+            part(from, to, modeColor(mode));
+        }
+        if (now >= from && now < to) {
+            until = to;
+        }
+        if (!more) {
+            break;
+        }
+        from   = to;
+        slot   = following;
+        active = true;
+    }
+    if (temporary && !resting) { // so lange gilt die geänderte Temperatur
+        lv_obj_t * piece = part(now, until, color::kGood);
+        lv_obj_set_style_border_width(piece, 1, 0);
+        lv_obj_set_style_border_color(piece, lv_color_hex(color::kText), 0);
+    }
+    lv_obj_t * marker = box(program_);
+    lv_obj_set_size(marker, unit_ / 2 + 1, 3 * unit_);
+    lv_obj_set_pos(marker, now * width / 1440 - unit_ / 4, 0);
+    lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(marker, lv_color_hex(color::kText), 0);
+}
+
+} // namespace ui

@@ -54,7 +54,12 @@ class HeatingServiceImpl final : public HeatingService {
     HomeValues home() override;
     bool       system(core::SystemInfo & out) override;
 
+    HomeValues  circuit(uint8_t hc) override;
+    PlantValues plant() override;
+
     bool      program(Program which, WeekProgram & out) override;
+    bool      circuitProgram(uint8_t hc, WeekProgram & out) override;
+    void      viewCircuit(uint8_t hc) override;
     void      openList(List list) override;
     ListState listState() override;
     uint32_t  listRevision() override;
@@ -75,6 +80,19 @@ class HeatingServiceImpl final : public HeatingService {
     }
 
   private:
+    /// Kleine Displays verwalten nur einen Heizkreis und sparen sich den Speicher für die übrigen.
+    static constexpr uint8_t kCircuits = core::kBuildSingleCircuit ? 1 : core::kMaxHeatingCircuits;
+
+    /// Einstellbarer Bereich der Wunschtemperatur
+    struct TargetRange {
+        float min      = NAN;
+        float max      = NAN;
+        bool  writable = false;
+    };
+    struct Home {
+        HomeValues values;
+        bool       known = false;
+    };
     struct Order {
         char  device[16];
         char  name[40];
@@ -95,6 +113,13 @@ class HeatingServiceImpl final : public HeatingService {
     void readRange(uint32_t now);
     void pollHome(uint32_t now);
     bool readProgram(uint32_t now);
+    void readWeek(const char * circuit, const char * command, WeekProgram & out, bool & known, uint32_t & at, uint32_t now);
+    bool managed(uint8_t hc) const;
+    void clearHome();
+    void readCircuitValues(uint8_t hc, JsonObjectConst circuit, HomeValues & values);
+    static size_t slot(uint8_t hc) {
+        return kCircuits == 1 ? 0 : hc - 1u;
+    }
     void execute(uint32_t now);
     bool order(const char * device, const char * name, const char * text, float value);
     void stepList(uint32_t now);
@@ -118,7 +143,6 @@ class HeatingServiceImpl final : public HeatingService {
     uint32_t               changingSince_  = 0;
     uint8_t                wantedCircuit_  = 0; ///< laut Einstellungen
     uint8_t                circuit_        = 0; ///< tatsächlich benutzt
-    char                   circuitName_[4] = {};
     WifiPhase              wifi_           = WifiPhase::NotConfigured;
     uint8_t                failures_       = 0;
     uint32_t               retryMs_        = kFirstRetryMs;
@@ -126,28 +150,35 @@ class HeatingServiceImpl final : public HeatingService {
     uint32_t               homeAt_         = 0;
     uint32_t               listAt_         = 0;
     uint32_t               discoverAt_     = 0;
-    uint32_t               programAt_[3]   = {};
+    uint32_t               programAt_[2]   = {}; ///< Warmwasser, Zirkulation
+    uint32_t               weekAt_[kCircuits] = {};
     uint32_t               jobAt_          = 0;
-    bool                   rangePending_   = false;
+    uint8_t                rangeNext_      = 0; ///< nächster Heizkreis, dessen Bereich zu lesen ist, 0 = fertig
     uint8_t                assignmentNext_ = 0; ///< nächster zu prüfender Heizkreis, 0 = fertig
     core::SystemInfo       found_{};
-    float                  targetMin_      = NAN;
-    float                  targetMax_      = NAN;
-    bool                   targetWritable_ = false;
+    TargetRange            ranges_[kCircuits];
     ItemList               building_;
     bool                   buildFull_      = false;
     uint8_t                buildStep_      = 0; ///< 0 = es wird gerade nichts aufgebaut
     uint32_t               buildRequest_   = 0;
     List                   buildList_      = List::None;
+    char                   buildCircuit_[4] = {};
 
     std::atomic<bool> reload_{true};
 
     // Ab hier nur unter Sperre
     std::mutex              mutex_;
     Link                    link_ = Link::NotConfigured;
-    HomeValues              home_;
-    WeekProgram             programs_[3];
-    bool                    programKnown_[3] = {};
+    Home                    homes_[kCircuits];
+    HomeValues              common_; ///< Werte, die nicht vom Heizkreis abhängen
+    PlantValues             plant_;
+    WeekProgram             weeks_[kCircuits];
+    bool                    weekKnown_[kCircuits] = {};
+    WeekProgram             programs_[2]; ///< Warmwasser, Zirkulation
+    bool                    programKnown_[2] = {};
+    uint8_t                 mainCircuit_ = 0; ///< circuit_ für andere Tasks
+    uint8_t                 view_        = 0; ///< laut viewCircuit()
+    uint8_t                 opened_      = 0; ///< Heizkreis der offenen Liste
     core::SystemInfo        system_{};
     bool                    systemKnown_ = false;
     core::CircuitAssignment assignments_[core::kMaxHeatingCircuits] = {};

@@ -133,6 +133,11 @@ bool displayBegin() {
         panel.setRotation(1); // das 2,8"-Panel startet im Hochformat
     }
     displayBrightness(80);
+    if constexpr (BOARD.hasPsram) {
+        // Listen und Oberfläche bestehen aus vielen kleinen Blöcken. Ohne diese Grenze füllten sie das interne RAM,
+        // das WLAN und Bildausgabe brauchen.
+        heap_caps_malloc_extmem_enable(64);
+    }
 
     // Puffer einmal beim Start anlegen und behalten; internes RAM ist deutlich schneller als PSRAM.
     void * buffer = heap_caps_malloc(BUFFER_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);

@@ -49,6 +49,18 @@ struct HomeValues {
     bool  vacation       = false; ///< Urlaub läuft, das Zeitprogramm ruht
 };
 
+/// Werte der übrigen Anlage für die Übersicht großer Displays. NAN = nicht gemeldet.
+struct PlantValues {
+    bool  hasHotWater    = false;
+    float hotWaterTarget = NAN;
+    bool  charging       = false; ///< Warmwasser wird gerade erwärmt
+    float flow           = NAN;   ///< Vorlauf am Wärmeerzeuger
+    float pressure       = NAN;   ///< bar
+    float collector      = NAN;   ///< Solarkollektor
+    float solarToday     = NAN;   ///< Ertrag heute in Wh
+    bool  solarPump      = false;
+};
+
 /// Zeitprogramme, die das Gateway als ganze Woche liefert
 enum class Program : uint8_t { Circuit, HotWater, Circulation };
 
@@ -67,7 +79,17 @@ struct Item {
     uint8_t          optionCount;
 };
 
-enum class List : uint8_t { None, Circuit, HotWater, Holiday, Info };
+/// Generator, Solar und System gibt es nur auf Displays für die ganze Anlage.
+enum class List : uint8_t {
+    None,
+    Circuit,
+    HotWater,
+    Holiday,
+    Info,      ///< Messwerte aller Geräte
+    Generator, ///< Kessel oder Wärmepumpe, ohne Warmwasser
+    Solar,
+    System, ///< Regler ohne Heizkreise, Mischer, Lüftung, Pool
+};
 enum class ListState : uint8_t { Empty, Loading, Ready, Failed };
 enum class WriteState : uint8_t { Idle, Pending, Done, Failed };
 
@@ -80,10 +102,27 @@ class HeatingService {
     virtual HomeValues home()                         = 0;
     virtual bool       system(core::SystemInfo & out) = 0; ///< false, solange die Anlage nicht ausgelesen ist
 
+    /// Wie home(), aber für einen beliebigen Heizkreis. Kleine Displays kennen nur den zugewiesenen.
+    virtual HomeValues circuit(uint8_t) {
+        return home();
+    }
+    virtual PlantValues plant() {
+        return {};
+    }
+
     /// Wochenprogramm. false, wenn der Regler oder die Firmware keines liefert oder es noch fehlt.
     /// Circuit wird immer gelesen, die beiden anderen nur, solange die Liste HotWater offen ist.
     virtual bool program(Program, WeekProgram &) {
         return false;
+    }
+
+    /// Wochenprogramm eines beliebigen Heizkreises
+    virtual bool circuitProgram(uint8_t, WeekProgram & out) {
+        return program(Program::Circuit, out);
+    }
+
+    /// Heizkreis, den List::Circuit zeigt. 0 = der zugewiesene. Vor openList() aufrufen.
+    virtual void viewCircuit(uint8_t) {
     }
 
     /// Lädt eine Liste im Hintergrund. Es liegt immer nur eine im RAM, None gibt sie frei.

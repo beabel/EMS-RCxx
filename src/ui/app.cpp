@@ -5,6 +5,8 @@
 #include <memory>
 #include <vector>
 
+#include "ui/logic/view_rules.h"
+#include "ui/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
@@ -30,6 +32,8 @@ lv_obj_t * toastBox   = nullptr;
 uint32_t   toastSince = 0;
 lv_obj_t * screenOff  = nullptr; // fängt die Berührung ab, die nur das Display wecken soll
 uint8_t    brightness = 0;
+Section    shown      = Section::Overview;
+uint8_t    viewed     = 0;
 
 Page * top() {
     return stack.empty() ? nullptr : stack.back().get();
@@ -55,6 +59,12 @@ void applyChange() {
     if (change == Change::None && incoming.empty()) {
         return;
     }
+    if ((change == Change::Pop || change == Change::Home) && !top()->leavable()) {
+        toast(text::kStillSaving, color::kWarning);
+        change = Change::None;
+        incoming.clear();
+        return;
+    }
     if (change == Change::Pop && stack.size() > 1) {
         stack.pop_back();
     } else if (change == Change::Home) {
@@ -65,6 +75,9 @@ void applyChange() {
     }
     incoming.clear();
     change = Change::None;
+    if (stack.size() == 1) {
+        shown = Section::Overview;
+    }
     showTop();
 }
 
@@ -159,7 +172,7 @@ void begin(const Services & value) {
     lv_obj_set_scrollable(screen, false);
     lv_obj_set_style_text_font(lv_layer_top(), metrics().text, 0);
 
-    stack.emplace_back(makeHomePage());
+    stack.emplace_back(kLarge ? makeOverviewPage() : makeHomePage());
     if (needsSetup(copy.settings.load())) {
         stack.emplace_back(makeSetupPage());
     }
@@ -256,6 +269,54 @@ void rebuild() {
     }
 }
 
+void openSection(Section section) {
+    if (!top()->leavable()) {
+        toast(text::kStillSaving, color::kWarning);
+        return;
+    }
+    incoming.clear();
+    goHome();
+    shown = section;
+    switch (section) {
+    case Section::Overview:
+        break;
+    case Section::HotWater:
+        push(makeEntityListPage(app::List::HotWater, text::kWarmWater));
+        break;
+    case Section::Holiday:
+        push(makeEntityListPage(app::List::Holiday, text::kHoliday));
+        break;
+    case Section::Plant:
+        push(makePlantPage());
+        break;
+    case Section::More:
+        push(makeSettingsPage());
+        break;
+    }
+}
+
+Section section() {
+    return shown;
+}
+
+bool railVisible() {
+    return kLarge && !needsSetup(services().settings.load());
+}
+
+void openCircuit(uint8_t hc) {
+    viewed = hc;
+    services().heating.viewCircuit(hc);
+    push(makeEntityListPage(app::List::Circuit, nullptr));
+}
+
+uint8_t viewedCircuit() {
+    return viewed;
+}
+
+bool sending() {
+    return writing;
+}
+
 bool send(const app::Item & item, const char * text, bool quiet) {
     return startWrite(!writing && services().heating.write(item.device, item.name, text), quiet);
 }
@@ -271,7 +332,7 @@ void toast(const char * text, uint32_t background) {
     toastSince = lv_tick_get();
     toastBox   = card(lv_layer_top());
     lv_obj_set_style_bg_color(toastBox, lv_color_hex(background), 0);
-    lv_obj_set_width(toastBox, LV_PCT(94));
+    lv_obj_set_width(toastBox, LV_PCT(kLarge ? 60 : 94));
     lv_obj_set_height(toastBox, LV_SIZE_CONTENT);
     lv_obj_align(toastBox, LV_ALIGN_TOP_MID, 0, metrics().pad);
     lv_obj_set_clickable(toastBox, false);

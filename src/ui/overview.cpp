@@ -1,0 +1,337 @@
+#include <cstdio>
+#include <cstring>
+
+#include "ui/circuit_panel.h"
+#include "ui/logic/view_rules.h"
+#include "ui/texts.h"
+
+namespace ui {
+namespace {
+
+/// Startseite großer Displays: alle ausgewählten Heizkreise und darunter der Rest der Anlage.
+class OverviewPage : public Page {
+  public:
+    void build(lv_obj_t * root) override;
+    void tick() override;
+
+    void background() override {
+        for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+            panels_[hc - 1].background(hc);
+        }
+    }
+    void written(bool ok) override {
+        for (CircuitPanel & panel : panels_) {
+            panel.written(ok);
+        }
+    }
+
+  private:
+    static constexpr uint8_t kPerPage   = 4;
+    static constexpr int32_t kTileHigh  = 74;
+    static constexpr uint8_t kMaxTiles  = 3;
+
+    /// Was den Aufbau der Seite bestimmt. Ändert es sich, wird neu gebaut.
+    struct Layout {
+        bool    known    = false;
+        uint8_t circuits = 0;
+        uint8_t parts    = 0;
+        bool    heatPump = false;
+
+        bool operator==(const Layout & other) const {
+            return known == other.known && circuits == other.circuits && parts == other.parts && heatPump == other.heatPump;
+        }
+    };
+    struct Tile {
+        Part       part;
+        lv_obj_t * value;
+        lv_obj_t * detail;
+    };
+
+    static Layout readLayout();
+    uint8_t       pages() const {
+        return static_cast<uint8_t>((countBits(layout_.circuits) + kPerPage - 1) / kPerPage);
+    }
+    void          buildCircuits(lv_obj_t * root, int32_t top, int32_t height);
+    void          buildTiles(lv_obj_t * root);
+    void          fillTile(Tile & tile, const app::PlantValues & plant, float hotWater);
+    void          openStatus();
+
+    Layout          layout_;
+    app::HomeValues common_;
+    CircuitPanel    panels_[core::kMaxHeatingCircuits];
+    uint8_t         shown_[kPerPage] = {}; ///< Heizkreise auf dieser Seite
+    uint8_t         shownCount_      = 0;
+    uint8_t         page_            = 0;
+    Tile            tiles_[kMaxTiles];
+    uint8_t         tileCount_ = 0;
+
+    lv_obj_t * clock_;
+    lv_obj_t * date_;
+    lv_obj_t * outdoor_;
+    lv_obj_t * statusIcon_;
+    lv_obj_t * statusText_;
+};
+
+OverviewPage::Layout OverviewPage::readLayout() {
+    Layout           layout;
+    core::SystemInfo info;
+    layout.known = services().heating.system(info);
+    if (layout.known) {
+        const app::Settings settings = services().settings.load();
+        layout.circuits              = visibleCircuits(info, settings);
+        layout.parts                 = visibleParts(info, services().heating.plant().hasHotWater, settings);
+        layout.heatPump              = info.hasDevice("heatpump");
+    }
+    return layout;
+}
+
+void OverviewPage::build(lv_obj_t * root) {
+    const Metrics & m     = metrics();
+    const Area      space = area();
+    const int32_t   line  = lv_font_get_line_height(m.text);
+    layout_               = readLayout();
+    page_                 = page_ < pages() ? page_ : 0;
+    rail(root);
+
+    // Kopfzeile: Uhr, Datum, Zustand der Anlage, Außentemperatur
+    lv_obj_t * head = box(root);
+    lv_obj_set_pos(head, space.x + m.pad, 4);
+    lv_obj_set_size(head, space.width - 2 * m.pad, m.header - 8);
+    lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(head, m.pad * 3 / 2, 0);
+    clock_             = label(head, "", color::kText, m.title);
+    date_              = label(head, "", color::kMuted);
+    lv_obj_t * status = card(head);
+    lv_obj_set_height(status, LV_PCT(100));
+    lv_obj_set_flex_grow(status, 1);
+    lv_obj_set_style_pad_ver(status, 0, 0);
+    lv_obj_set_flex_flow(status, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(status, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(status, [](lv_event_t * e) { static_cast<OverviewPage *>(lv_event_get_user_data(e))->openStatus(); }, LV_EVENT_CLICKED, this);
+    statusIcon_ = label(status, "");
+    statusText_ = label(status, "");
+    lv_label_set_long_mode(statusText_, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_flex_grow(statusText_, 1);
+    lv_obj_set_height(statusText_, line);
+    outdoor_ = label(head, "");
+    if (countBits(layout_.circuits) > kPerPage) {
+        lv_obj_t * more = button(
+            head,
+            "",
+            [](lv_event_t * event) {
+                auto * self = static_cast<OverviewPage *>(lv_event_get_user_data(event));
+                self->page_++;
+                rebuild();
+            },
+            this);
+        lv_label_set_text_fmt(lv_obj_get_child(more, 0), "%u/%u  %s", page_ + 1u, static_cast<unsigned>(pages()), icon::kRight);
+        lv_obj_set_size(more, 90, LV_PCT(100));
+        lv_obj_set_hidden(date_, true);
+    }
+
+    tileCount_          = 0;
+    shownCount_         = 0;
+    const int32_t top   = m.header;
+    const uint8_t tiles = layout_.parts & (PartHotWater | PartGenerator | PartSolar);
+    int32_t       high  = space.height - top - m.pad;
+    if (tiles) {
+        buildTiles(root);
+        high -= kTileHigh + m.pad;
+    }
+    if (layout_.circuits) {
+        buildCircuits(root, top, high);
+    } else {
+        lv_obj_t * hint = paragraph(root, layout_.known ? text::kNoCircuits : text::kReading, color::kMuted);
+        lv_obj_set_width(hint, space.width - 4 * m.pad);
+        lv_obj_set_pos(hint, space.x + 2 * m.pad, top + 2 * m.pad);
+    }
+    tick();
+}
+
+void OverviewPage::buildCircuits(lv_obj_t * root, int32_t top, int32_t height) {
+    const Metrics & m     = metrics();
+    const Area      space = area();
+    const uint8_t   total = countBits(layout_.circuits);
+    while (shownCount_ < kPerPage) {
+        const uint8_t hc = circuitAt(layout_.circuits, static_cast<size_t>(page_) * kPerPage + shownCount_);
+        if (hc == 0) {
+            break;
+        }
+        shown_[shownCount_++] = hc;
+    }
+
+    // Blättert man, bleibt die Anordnung auf allen Seiten gleich.
+    const bool    grid    = total > 3;
+    const uint8_t columns = grid ? 2 : total;
+    const int32_t width   = (space.width - (columns + 1) * m.pad) / columns;
+    const int32_t high    = grid ? (height - m.pad) / 2 : height;
+    if (total == 1) {
+        const uint8_t hc   = shown_[0];
+        lv_obj_t *    name = button(root, "", [](lv_event_t * e) { openCircuit(static_cast<OverviewPage *>(lv_event_get_user_data(e))->shown_[0]); }, this);
+        char          text[32];
+        circuitName(hc, text, sizeof(text));
+        lv_label_set_text_fmt(lv_obj_get_child(name, 0), "%s  %s", text, icon::kRight);
+        lv_obj_set_pos(name, space.x + m.pad, top);
+        lv_obj_set_size(name, space.width - 2 * m.pad, 44);
+        const int32_t from = top + 44 + m.pad;
+        panels_[hc - 1].build(root, space.x, from, space.width, height - 44 - 2 * m.pad - CircuitPanel::programHeight(), CircuitPanel::Shape::Wide, [hc] { openCircuit(hc); });
+        return;
+    }
+    for (uint8_t i = 0; i < shownCount_; i++) {
+        const uint8_t hc = shown_[i];
+        panels_[hc - 1].build(root,
+                              space.x + m.pad + (i % columns) * (width + m.pad),
+                              top + (i / columns) * (high + m.pad),
+                              width,
+                              high,
+                              grid ? CircuitPanel::Shape::Compact : CircuitPanel::Shape::Tall,
+                              [hc] { openCircuit(hc); });
+    }
+}
+
+void OverviewPage::buildTiles(lv_obj_t * root) {
+    const Metrics & m     = metrics();
+    const Area      space = area();
+    const struct {
+        Part         part;
+        const char * icon;
+        const char * text;
+        uint32_t     color;
+    } items[kMaxTiles] = {{PartHotWater, icon::kWater, text::kWarmWater, color::kWater},
+                          {PartGenerator, layout_.heatPump ? icon::kPump : icon::kFire, layout_.heatPump ? text::kHeatPump : text::kHeating, color::kHeat},
+                          {PartSolar, icon::kSolar, text::kSolar, color::kWarning}};
+    lv_obj_t * row = bar(root);
+    lv_obj_set_size(row, space.width - 2 * m.pad, kTileHigh);
+    lv_obj_set_pos(row, space.x + m.pad, space.height - kTileHigh - m.pad);
+    for (const auto & item : items) {
+        if (!(layout_.parts & item.part)) {
+            continue;
+        }
+        lv_obj_t * tile = card(row);
+        lv_obj_set_flex_grow(tile, 1);
+        lv_obj_set_height(tile, LV_PCT(100));
+        lv_obj_align(label(tile, item.icon, item.color, &ui_font_28), LV_ALIGN_LEFT_MID, 0, 0);
+        lv_obj_align(label(tile, item.text, color::kMuted, &ui_font_14), LV_ALIGN_TOP_LEFT, 42, 0);
+        Tile & entry = tiles_[tileCount_++];
+        entry.part   = item.part;
+        entry.value  = label(tile, "");
+        entry.detail = label(tile, "", color::kMuted, &ui_font_14);
+        lv_obj_align(entry.value, LV_ALIGN_BOTTOM_LEFT, 42, 0);
+        const bool narrow = item.part == PartHotWater; // kurzer Wert, dafür eine lange Überschrift
+        lv_obj_align(entry.detail, narrow ? LV_ALIGN_BOTTOM_RIGHT : LV_ALIGN_TOP_RIGHT, 0, narrow ? -2 : 0);
+        lv_obj_set_user_data(tile, reinterpret_cast<void *>(static_cast<uintptr_t>(item.part)));
+        lv_obj_add_event_cb(
+            tile,
+            [](lv_event_t * event) {
+                switch (reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target_obj(event)))) {
+                case PartHotWater:
+                    return openSection(Section::HotWater);
+                case PartGenerator:
+                    return push(makeEntityListPage(app::List::Generator, text::kGenerator));
+                default:
+                    return push(makeEntityListPage(app::List::Solar, text::kSolar));
+                }
+            },
+            LV_EVENT_CLICKED,
+            nullptr);
+    }
+}
+
+void OverviewPage::fillTile(Tile & tile, const app::PlantValues & plant, float hotWater) {
+    char degrees[16];
+    char value[48]  = "";
+    char detail[48] = "";
+    switch (tile.part) {
+    case PartHotWater:
+        formatDegrees(hotWater, value, sizeof(value));
+        if (plant.charging) {
+            snprintf(detail, sizeof(detail), "%s", text::kWaterHeating);
+        } else if (!std::isnan(plant.hotWaterTarget)) {
+            formatDegrees(plant.hotWaterTarget, degrees, sizeof(degrees));
+            snprintf(detail, sizeof(detail), text::kWaterTarget, degrees);
+        }
+        break;
+    case PartGenerator:
+        formatDegrees(plant.flow, degrees, sizeof(degrees));
+        snprintf(value, sizeof(value), text::kFlow, degrees);
+        if (!std::isnan(plant.pressure)) {
+            formatNumber(plant.pressure, 0.1f, "bar", detail, sizeof(detail));
+        }
+        break;
+    default:
+        formatDegrees(plant.collector, degrees, sizeof(degrees));
+        snprintf(value, sizeof(value), text::kCollector, degrees);
+        if (!std::isnan(plant.solarToday)) {
+            formatNumber(plant.solarToday / 1000, 0.1f, "kWh", degrees, sizeof(degrees));
+            snprintf(detail, sizeof(detail), text::kSolarToday, degrees);
+        } else {
+            snprintf(detail, sizeof(detail), "%s", plant.solarPump ? text::kSolarRunning : text::kSolarIdle);
+        }
+        break;
+    }
+    setText(tile.value, value);
+    setText(tile.detail, detail);
+}
+
+void OverviewPage::openStatus() {
+    if (services().heating.link() != app::Link::Online) {
+        push(makeSetupPage());
+    } else if (common_.fault[0]) {
+        push(makeConfirmPage("Störung", common_.fault, "Verstanden", pop, color::kCard));
+    } else if (layout_.parts & PartGenerator) {
+        push(makeEntityListPage(app::List::Generator, text::kGenerator));
+    }
+}
+
+void OverviewPage::tick() {
+    app::HeatingService & heating = services().heating;
+    const app::Link       link    = heating.link();
+    if (!(readLayout() == layout_)) {
+        rebuild();
+        return;
+    }
+    common_ = heating.home();
+
+    char           line[48] = "";
+    const uint32_t time     = heating.localTime();
+    if (time) {
+        const unsigned minutes = time / 60 % 1440;
+        snprintf(line, sizeof(line), "%02u:%02u", minutes / 60, minutes % 60);
+    }
+    setText(clock_, line);
+    line[0] = '\0';
+    if (time) {
+        const Date date = dateFromTime(time);
+        snprintf(line, sizeof(line), text::kDate, text::kWeekdays[weekday(time)], date.day, date.month, static_cast<unsigned>(date.year));
+    }
+    setText(date_, line);
+
+    const Status status = statusOf(link, common_);
+    setText(statusIcon_, status.icon);
+    lv_obj_set_style_text_color(statusIcon_, lv_color_hex(status.color), 0);
+    setText(statusText_, status.text);
+    line[0] = '\0';
+    if (!std::isnan(common_.outdoor)) {
+        char degrees[16];
+        formatDegrees(common_.outdoor, degrees, sizeof(degrees));
+        snprintf(line, sizeof(line), text::kOutdoor, degrees);
+    }
+    setText(outdoor_, line);
+
+    for (uint8_t i = 0; i < shownCount_; i++) {
+        panels_[shown_[i] - 1].tick(shown_[i], link == app::Link::Online);
+    }
+    const app::PlantValues plant = heating.plant();
+    for (uint8_t i = 0; i < tileCount_; i++) {
+        fillTile(tiles_[i], plant, common_.hotWater);
+    }
+}
+
+} // namespace
+
+Page * makeOverviewPage() {
+    return kLarge ? new OverviewPage : nullptr;
+}
+
+} // namespace ui

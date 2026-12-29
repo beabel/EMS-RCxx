@@ -1,0 +1,83 @@
+# nur 800x480, Anlage 6: vier Heizkreise, Solar und Mischer
+name 1 Erdgeschoss
+name 2 Obergeschoss
+name 3 Bad
+name 4 Werkstatt
+wait 1000
+shot gross_start
+# zwei Heizkreise kurz nacheinander ändern, beide müssen ankommen
+at 424 102
+at 617 102
+wait 200
+expect 22,0°
+expect 21,0°
+wait 6000
+written thermostat/hc1/seltemp=22 | thermostat/hc2/seltemp=21
+shot gross_start_geaendert
+# Zeitprogramm eines anderen Heizkreises
+level 1
+tap Bad
+wait 4000
+expect Bad
+shot gross_heizkreis
+tap Zeitprogramm
+wait 400
+tap Programmschaltzeit
+wait 1500
+expect Bad: Programmschaltzeit
+shot gross_woche
+tap Sa
+wait 300
+expect Samstag
+tap 07:00
+wait 300
+expect 07:00 Uhr
+shot gross_schaltzeit
+at 755 80
+wait 300
+tap Übernehmen
+wait 300
+tap Mo
+expect Bitte zuerst speichern
+slow 600
+tap Speichern
+# mitten im Speichern lässt sich die Seite nicht verlassen
+tap Start
+expect es wird noch gespeichert
+wait 3500
+expect Gespeichert
+slow 100
+written thermostat/hc3/switchtime=sa 0 07:15 comfort | thermostat/hc3/switchtime=sa 1 22:30 eco | thermostat/hc3/switchtime=sa 2 not_set | thermostat/hc3/switchtime=sa 3 not_set | thermostat/hc3/switchtime=sa 4 not_set | thermostat/hc3/switchtime=sa 5 not_set
+tap Start
+wait 500
+expect Erdgeschoss
+tap Wasser
+wait 4000
+expect Zirkulation
+shot gross_wasser
+tap Urlaub
+wait 4000
+expect Abwesend
+shot gross_urlaub
+tap Anlage
+wait 5000
+expect Solarpumpe
+shot gross_anlage
+tap Solar
+wait 4000
+expect Kollektortemperatur
+shot gross_solar
+# abgewählte Teile verschwinden, auch in der Leiste
+hide 6 17
+tap Start
+wait 1000
+absent Obergeschoss
+absent Kollektor
+absent Wasser
+expect Werkstatt
+shot gross_auswahl_start
+hide 255 63
+wait 1000
+expect Keinen Heizkreis ausgewählt
+absent Anlage
+shot gross_nichts

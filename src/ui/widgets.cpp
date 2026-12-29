@@ -2,14 +2,17 @@
 #include <cstring>
 
 #include "hal/board.h"
+#include "ui/logic/view_rules.h"
+#include "ui/texts.h"
 #include "ui/ui.h"
 
 namespace ui {
 namespace {
 
-constexpr bool kLarge = hal::BOARD.width >= 800;
+constexpr int32_t kRailWidth  = 96;
+constexpr int32_t kPagerWidth = 240;
 
-constexpr Metrics kMetrics = kLarge ? Metrics{&ui_font_20, &ui_font_20, 64, 72, 64, 12} : Metrics{&ui_font_14, &ui_font_20, 32, 36, 34, 4};
+constexpr Metrics kMetrics = kLarge ? Metrics{&ui_font_20, &ui_font_28, 56, 56, 56, 10} : Metrics{&ui_font_14, &ui_font_20, 32, 36, 34, 4};
 
 // Gemeinsame Stile statt Einzelwerten je Objekt, das spart auf dem kleinen Board RAM.
 struct Styles {
@@ -44,6 +47,84 @@ const Styles & styles() {
 
 const Metrics & metrics() {
     return kMetrics;
+}
+
+Area area() {
+    const int32_t x = railVisible() ? kRailWidth : 0;
+    return {x, hal::BOARD.width - x, hal::BOARD.height};
+}
+
+void circuitName(uint8_t hc, char * out, size_t size) {
+    const app::Settings settings = services().settings.load();
+    const char *        own      = ownCircuitName(settings, hc);
+    if (*own) {
+        snprintf(out, size, "%s", own);
+    } else {
+        snprintf(out, size, text::kCircuit, static_cast<unsigned>(hc));
+    }
+}
+
+void formatTitle(const app::Item & item, char * out, size_t size) {
+    const uint8_t hc = kLarge ? circuitOf(item.name) : 0;
+    if (hc != 0) {
+        char name[24];
+        char label[80];
+        circuitName(hc, name, sizeof(name));
+        formatLabel(item, label, sizeof(label));
+        snprintf(out, size, text::kOfCircuit, name, label);
+    } else {
+        formatLabel(item, out, size);
+    }
+}
+
+void rail(lv_obj_t * root) {
+    if (!kLarge || !railVisible()) {
+        return;
+    }
+    core::SystemInfo info{};
+    services().heating.system(info);
+    const uint8_t parts = visibleParts(info, services().heating.plant().hasHotWater, services().settings.load());
+    const struct {
+        Section      section;
+        const char * icon;
+        const char * text;
+        uint32_t     color;
+        uint8_t      needs; ///< einer dieser Teile muss sichtbar sein, 0 = immer
+    } items[] = {{Section::Overview, icon::kHome, text::kOverview, color::kHeat, 0},
+                 {Section::HotWater, icon::kWater, text::kHotWater, color::kWater, PartHotWater},
+                 {Section::Holiday, icon::kHoliday, text::kHoliday, color::kGood, PartHoliday},
+                 {Section::Plant, icon::kGauge, text::kPlant, color::kWarning, PartGenerator | PartSolar | PartSystem},
+                 {Section::More, icon::kSettings, text::kMore, color::kMuted, 0}};
+    lv_obj_t * strip = box(root);
+    lv_obj_set_size(strip, kRailWidth, hal::BOARD.height);
+    lv_obj_set_pos(strip, 0, 0);
+    lv_obj_set_style_bg_opa(strip, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(strip, lv_color_hex(color::kRail), 0);
+    lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(strip, 6, 0);
+    lv_obj_set_style_pad_row(strip, 6, 0);
+    for (const auto & item : items) {
+        if (item.needs && !(parts & item.needs)) {
+            continue;
+        }
+        lv_obj_t * key = card(strip);
+        lv_obj_set_size(key, LV_PCT(100), (hal::BOARD.height - 6 * 6) / 5);
+        lv_obj_set_style_pad_all(key, 0, 0);
+        if (item.section != section()) {
+            lv_obj_set_style_bg_opa(key, LV_OPA_TRANSP, LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_opa(key, LV_OPA_COVER, LV_STATE_PRESSED);
+        }
+        lv_obj_align(label(key, item.icon, item.color, &ui_font_28), LV_ALIGN_CENTER, 0, -14);
+        lv_obj_align(label(key, item.text, item.section == section() ? color::kText : color::kMuted), LV_ALIGN_CENTER, 0, 20);
+        lv_obj_set_user_data(key, reinterpret_cast<void *>(static_cast<uintptr_t>(item.section)));
+        lv_obj_add_event_cb(
+            key,
+            [](lv_event_t * event) {
+                openSection(static_cast<Section>(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target_obj(event)))));
+            },
+            LV_EVENT_CLICKED,
+            nullptr);
+    }
 }
 
 lv_obj_t * box(lv_obj_t * parent) {
@@ -107,18 +188,20 @@ lv_obj_t * repeatButton(lv_obj_t * parent, const char * text, lv_event_cb_t onCl
 }
 
 lv_obj_t * frame(lv_obj_t * root, const char * title) {
+    rail(root);
+    const Area space = area();
     lv_obj_t * back = button(root, icon::kLeft, [](lv_event_t *) { pop(); }, nullptr);
     lv_obj_set_size(back, kMetrics.header * 4 / 3, kMetrics.header);
-    lv_obj_set_pos(back, 0, 0);
+    lv_obj_set_pos(back, space.x, 0);
 
     lv_obj_t * text = label(root, title, color::kText, kMetrics.title);
     lv_label_set_long_mode(text, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(text, hal::BOARD.width - kMetrics.header * 4 / 3 - 3 * kMetrics.pad, lv_font_get_line_height(kMetrics.title));
+    lv_obj_set_size(text, space.width - kMetrics.header * 4 / 3 - 3 * kMetrics.pad, lv_font_get_line_height(kMetrics.title));
     lv_obj_align_to(text, back, LV_ALIGN_OUT_RIGHT_MID, kMetrics.pad * 2, 0);
 
     lv_obj_t * content = box(root);
-    lv_obj_set_pos(content, kMetrics.pad, kMetrics.header + kMetrics.pad);
-    lv_obj_set_size(content, hal::BOARD.width - 2 * kMetrics.pad, hal::BOARD.height - kMetrics.header - 2 * kMetrics.pad);
+    lv_obj_set_pos(content, space.x + kMetrics.pad, kMetrics.header + kMetrics.pad);
+    lv_obj_set_size(content, space.width - 2 * kMetrics.pad, space.height - kMetrics.header - 2 * kMetrics.pad);
     lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
     return content;
 }
@@ -146,30 +229,49 @@ void RowsPage::build(lv_obj_t * root) {
         space -= lv_obj_get_height(hint) + kMetrics.pad;
     }
     const size_t total = count();
+    lv_obj_t *   rows  = column(content);
     if (total == 0) {
         emptyText(text, sizeof(text));
-        paragraph(content, text);
+        paragraph(rows, text);
         return;
     }
 
     const int32_t pitch   = kMetrics.row + kMetrics.pad;
-    size_t        perPage = static_cast<size_t>((space + kMetrics.pad) / pitch);
-    if (total > perPage) {
+    const uint8_t beside  = kLarge ? columns() : 1;
+    size_t        perPage = static_cast<size_t>((space + kMetrics.pad) / pitch) * beside;
+    if (total > perPage && !kLarge) {
         perPage = static_cast<size_t>((space - kMetrics.button) / pitch); // Platz für die Blätterleiste
     }
     perPage            = perPage ? perPage : 1;
     const size_t pages = (total + perPage - 1) / perPage;
     page_              = page_ < pages ? page_ : pages - 1;
-    for (size_t i = page_ * perPage; i < total && i < (page_ + 1) * perPage; i++) {
-        addRow(content, i, kMetrics.row);
-    }
-    if (pages == 1) {
-        return;
-    }
 
+    int32_t width = LV_PCT(100);
+    if (beside > 1) {
+        lv_obj_set_flex_flow(rows, LV_FLEX_FLOW_ROW_WRAP);
+        width = (lv_obj_get_style_width(rows, LV_PART_MAIN) - (beside - 1) * kMetrics.pad) / beside;
+    }
+    for (size_t i = page_ * perPage; i < total && i < (page_ + 1) * perPage; i++) {
+        addRow(rows, i, width);
+    }
+    if (pages > 1) {
+        addPager(root, pages);
+    }
+}
+
+/// Zum Blättern: auf kleinen Displays unter den Zeilen, auf großen rechts in der Kopfzeile
+void RowsPage::addPager(lv_obj_t * root, size_t pages) {
+    const Area space = area();
     lv_obj_t * pager = bar(root);
-    lv_obj_set_width(pager, hal::BOARD.width - 2 * kMetrics.pad);
-    lv_obj_align(pager, LV_ALIGN_BOTTOM_MID, 0, -kMetrics.pad);
+    if (kLarge) {
+        lv_obj_set_size(pager, kPagerWidth, kMetrics.header);
+        lv_obj_set_pos(pager, space.x + space.width - kPagerWidth - kMetrics.pad, 0);
+        lv_obj_t * title = lv_obj_get_child(root, lv_obj_get_child_count(root) - 3); // steht vor Inhalt und Blätterleiste
+        lv_obj_set_width(title, lv_obj_get_style_width(title, LV_PART_MAIN) - kPagerWidth);
+    } else {
+        lv_obj_set_width(pager, space.width - 2 * kMetrics.pad);
+        lv_obj_align(pager, LV_ALIGN_BOTTOM_MID, 0, -kMetrics.pad);
+    }
     const auto turn = [](lv_event_t * event) {
         auto * self = static_cast<RowsPage *>(lv_event_get_user_data(event));
         lv_obj_get_index(lv_event_get_current_target_obj(event)) == 0 ? self->page_-- : self->page_++;
@@ -193,12 +295,12 @@ void RowsPage::build(lv_obj_t * root) {
     }
 }
 
-void RowsPage::addRow(lv_obj_t * parent, size_t index, int32_t height) {
+void RowsPage::addRow(lv_obj_t * parent, size_t index, int32_t width) {
     Row data;
     row(index, data);
 
     lv_obj_t * obj = card(parent);
-    lv_obj_set_size(obj, LV_PCT(100), height);
+    lv_obj_set_size(obj, width, kMetrics.row);
     lv_obj_set_style_pad_ver(obj, 0, 0);
     lv_obj_set_flex_flow(obj, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(obj, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -233,7 +335,7 @@ void RowsPage::addRow(lv_obj_t * parent, size_t index, int32_t height) {
     if (data.value[0]) {
         lv_obj_t *    value = label(obj, data.value, data.tappable ? color::kHeat : color::kMuted);
         lv_point_t    size;
-        const int32_t limit = hal::BOARD.width * 45 / 100;
+        const int32_t limit = (kLarge ? 200 : hal::BOARD.width * 45 / 100);
         lv_text_get_size(&size, data.value, kMetrics.text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (size.x > limit) {
             lv_label_set_long_mode(value, LV_LABEL_LONG_MODE_DOTS);
@@ -244,6 +346,14 @@ void RowsPage::addRow(lv_obj_t * parent, size_t index, int32_t height) {
         label(obj, icon::kOk, color::kHeat);
     } else if (data.tappable) {
         label(obj, icon::kRight, color::kMuted);
+    }
+    if (kLarge) { // lange Bezeichnungen auf zwei Zeilen
+        lv_point_t size;
+        lv_text_get_size(&size, data.label, kMetrics.text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_update_layout(obj);
+        if (size.x > lv_obj_get_width(name)) {
+            lv_obj_set_height(name, 2 * line);
+        }
     }
 }
 

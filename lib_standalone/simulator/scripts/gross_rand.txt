@@ -1,0 +1,29 @@
+# nur 800x480, Anlage 8: sechs Heizkreise, Störung und Ausfall
+expect 1/2
+shot gross_sechs
+tap 1/2
+wait 400
+expect Heizkreis 6
+absent Heizkreis 1
+shot gross_sechs_seite2
+fault A11 Beispielstörung
+wait 11000
+expect A11
+tap A11
+wait 300
+expect Verstanden
+shot gross_stoerung
+tap Verstanden
+offline
+wait 30000
+expect Gateway nicht erreichbar
+shot gross_offline
+online
+wait 40000
+expect Heizkreis 6
+pin 1234
+tap Mehr
+tap Anzeige
+wait 300
+expect Fachmann-PIN
+shot gross_pin

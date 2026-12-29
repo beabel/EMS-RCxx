@@ -91,8 +91,8 @@ class KeyboardPage : public Page {
         lv_keyboard_set_map(keys, LV_KEYBOARD_MODE_TEXT_UPPER, kUpper, kLetterKeys);
         lv_keyboard_set_map(keys, LV_KEYBOARD_MODE_SPECIAL, kSymbols, kSymbolKeys);
         lv_keyboard_set_textarea(keys, input_);
-        lv_obj_set_size(keys, hal::BOARD.width, hal::BOARD.height - m.header - m.button - 3 * m.pad);
-        lv_obj_align(keys, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_set_size(keys, area().width, area().height - m.header - m.button - 3 * m.pad);
+        lv_obj_align(keys, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
         styleKeys(keys);
         lv_obj_add_event_cb(keys, [](lv_event_t * event) { static_cast<KeyboardPage *>(lv_event_get_user_data(event))->finish(); }, LV_EVENT_READY, this);
     }

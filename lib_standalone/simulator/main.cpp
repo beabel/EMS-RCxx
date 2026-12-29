@@ -1,12 +1,13 @@
 /**
  * Bedienoberfläche am PC mit simulierter Heizungsanlage. Öffnet keine Netzwerkverbindung.
  *
- *   program [--plant 0..4] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
+ *   program [--plant 0..8] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
  *   program --script datei --out ordner [...]                  ohne Fenster, spielt ein Skript ab
  *
  * --new startet ohne Einrichtung, --locked mit dem Schreibschutz der Testfirmware.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
- * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten".
+ * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten",
+ * "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen).
  * Endet mit Fehler, wenn ein Text fehlt. Bilder entstehen als PPM.
  */
 #include <lvgl.h>
@@ -29,7 +30,7 @@
 #include "app/remote_job.h"
 #include "hal/board.h"
 #include "plants.h"
-#include "ui/app.h"
+#include "ui/ui.h"
 
 namespace {
 
@@ -143,6 +144,7 @@ struct Simulation {
     app::RemoteJob          remote{sensor.manager(), store, session};
     app::HeatingServiceImpl heating;
     uint32_t                networkAt = 0;
+    uint32_t                networkMs = 100;
 
     Simulation(int number, bool configured, bool locked)
         : heating(plant, store, locked ? core::WritePolicy::TestEntitiesOnly : core::WritePolicy::Production, hal::BOARD.maxHeatingCircuits() == 1) {
@@ -154,7 +156,8 @@ struct Simulation {
             snprintf(store.value.wifiSsid, sizeof(store.value.wifiSsid), "Zuhause");
             snprintf(store.value.gatewayHost, sizeof(store.value.gatewayHost), "ems-esp.local");
             snprintf(store.value.gatewayKey, sizeof(store.value.gatewayKey), "simulation");
-            store.value.circuit = number == 0 ? 2 : 1;
+            store.value.circuit    = number == 0 ? 2 : 1;
+            store.value.viewChosen = 1;
         }
         sensorBus.part  = MockSensorBus::Part::Sht3x;
         sensorBus.frame = {0x61, 0x22, 0xC4, 0x78, 0x51, 0xC2}; // 21,4 °C, 47 %
@@ -164,7 +167,7 @@ struct Simulation {
 
     void step() {
         if (clockMs >= networkAt) {
-            networkAt = clockMs + 100;
+            networkAt = clockMs + networkMs;
             sensor.poll(clockMs);
             heating.tick(clockMs, store.value.wifiSsid[0] ? app::WifiPhase::Connected : app::WifiPhase::NotConfigured);
         }
@@ -318,7 +321,7 @@ struct Runner {
                 sscanf(rest.c_str(), "%d %d", &x, &y);
                 press(x, y, 60);
             } else if (command == "back") {
-                press(15, 15, 60);
+                press(ui::area().x + 15, 15, 60);
             } else if (command == "keys") {
                 keys(line, rest);
             } else if (command == "enter") {
@@ -358,6 +361,15 @@ struct Runner {
                 snprintf(sim.store.value.webPassword, sizeof(sim.store.value.webPassword), "%s", rest.c_str());
             } else if (command == "level") {
                 sim.store.value.menuLevel = static_cast<uint8_t>(std::stoi(rest));
+            } else if (command == "name") {
+                const size_t hc = std::stoul(rest);
+                snprintf(sim.store.value.circuitNames[(hc - 1) % 8], sizeof(sim.store.value.circuitNames[0]), "%s", rest.substr(rest.find(' ') + 1).c_str());
+            } else if (command == "slow") {
+                sim.networkMs = static_cast<uint32_t>(std::stoul(rest));
+            } else if (command == "hide") {
+                size_t next                    = 0;
+                sim.store.value.hiddenCircuits = static_cast<uint8_t>(std::stoi(rest, &next));
+                sim.store.value.hiddenParts    = static_cast<uint8_t>(std::stoi(rest.substr(next)));
             } else if (command == "screenoff") {
                 sim.store.value.screenOffMinutes = static_cast<uint8_t>(std::stoi(rest));
             } else {

@@ -2,9 +2,9 @@ Deutsch | [English](USER_INTERFACE.en.md)
 
 # Bedienoberfläche
 
-Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×240 entworfen, die 5"-Boards nutzen dieselben Seiten mit größeren Maßen (`metrics()` in `src/ui/widgets.cpp`). Die eigenen Texte des Displays sind bisher nur auf Deutsch vorhanden, Bezeichnungen vom Gateway kommen in dessen Sprache.
+Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutzen denselben Code: Das 2,8"-Display (320×240) zeigt einen Heizkreis, die 5"-Displays (800×480) verwalten die ganze Anlage. Die Maße stehen in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` unterscheidet die Aufgaben. Die eigenen Texte des Displays sind bisher nur auf Deutsch vorhanden, Bezeichnungen vom Gateway kommen in dessen Sprache.
 
-## Seiten
+## Seiten auf 320×240
 
 | Seite | Inhalt |
 | --- | --- |
@@ -12,6 +12,24 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×24
 | Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
 | Mehr | Heizkurve, Messwerte, Menü-Tiefe, Helligkeit, Raumsensor, Handy, WLAN und Gateway, Fachmann-PIN, Zurücksetzen |
 | Einrichtung | erscheint beim ersten Start: am Handy oder direkt am Display |
+
+## Seiten auf 800×480
+
+Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und Mehr. Ein Bereich erscheint nur, wenn die Anlage ihn hat und er nicht abgewählt ist.
+
+| Seite | Inhalt |
+| --- | --- |
+| Start | alle Heizkreise mit Raum- und Wunschtemperatur, Betriebsart und Tagesprogramm: bis zu vier je Seite. Darunter Warmwasser, Wärmeerzeuger und Solar |
+| Heizkreis, Wasser, Urlaub | Themen links, Einträge rechts |
+| Zeitprogramm | die ganze Woche neben dem gewählten Tag, wenn das Gateway sie liefert |
+| Anlage | Messwerte von Kessel oder Wärmepumpe, Solar und Regelung. Antippen öffnet alle Werte |
+| Mehr | wie auf 320×240, dazu „Anzeige“ und „Namen der Heizkreise“ |
+
+- In der Einrichtung und unter „Mehr“ > „Anzeige“ wird gewählt, was das Display zeigt. Gespeichert wird das Abgewählte, deshalb erscheint ein neu eingebautes Gerät von selbst. Ist eine PIN vergeben, schützt sie die Auswahl.
+- Abwählen blendet nur aus. An der Heizung ändert sich nichts.
+- Namen der Heizkreise haben höchstens 16 Zeichen und gelten nur auf diesem Display.
+- Der Heizkreis aus der Einrichtung ist hier der Raum, in dem das Display hängt. Er zählt für den Raumsensor und die lernende Heizkurve.
+- Ob ein Wert gezeigt wird, hängt am Namen, den EMS-ESP meldet. Die Namen für Solar und Mischer sind noch an keiner Anlage geprüft. Passt einer nicht, fehlt er in der Übersicht und steht trotzdem in der vollständigen Liste.
 
 ## Regeln
 
@@ -35,17 +53,19 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Sie ist für 320×24
 
 - `ui::begin()` einmal aus `setup()`, `ui::update()` in jedem Durchlauf von `loop()` vor `lv_timer_handler()`. Nichts in `src/ui/` wartet auf das Netz.
 - Nur die oberste Seite besteht aus Widgets. Listen werden geblättert, das hält den Speicher klein.
+- Neue Texte stehen in `src/ui/texts.h`, damit weitere Sprachen dazukommen können.
+- `HeatingService::circuit()`, `plant()` und `circuitProgram()` liefern die Werte der ganzen Anlage. Das 2,8"-Board liest weiterhin nur seinen Heizkreis.
 - `src/ui/logic/` kommt ohne LVGL aus und wird in `test/test_ui/` geprüft.
 
-Der Simulator bringt sechs erfundene Anlagen mit (`--plant 0` bis `--plant 5`), stellt bei Skripten die Uhr auf Dienstag, 29.12.2026, 17:10 und spielt Skripte ab:
+Der Simulator bringt neun erfundene Anlagen mit (`--plant 0` bis `--plant 8`), stellt bei Skripten die Uhr auf Dienstag, 29.12.2026, 17:10 und spielt Skripte ab:
 
 ```sh
 .pio/build/simulator_320x240/program --plant 1
 .pio/build/simulator_320x240/program --plant 1 --script lib_standalone/simulator/scripts/rc35.txt --out bilder
 ```
 
-`--new` startet ohne Einrichtung, `--locked` mit Schreibschutz. Die Skripte in `lib_standalone/simulator/scripts/` sind für 320×240 geschrieben, welche Anlage sie brauchen, steht am Anfang oder im Namen.
+`--new` startet ohne Einrichtung, `--locked` mit Schreibschutz. Die Skripte in `lib_standalone/simulator/scripts/` sind für 320×240 geschrieben, die mit `gross_` am Anfang für 800×480. Welche Anlage sie brauchen, steht am Anfang oder im Namen.
 
 ## Schriften
 
-`scripts/build_fonts.sh` erzeugt die Dateien in `src/ui/fonts/` aus Montserrat und Font Awesome Free Solid. Beide Schriften stehen unter der SIL Open Font License 1.1.
+`scripts/build_fonts.sh` erzeugt die Dateien in `src/ui/fonts/` aus Montserrat und Font Awesome Free Solid. `ui_font_20_ext` ergänzt Buchstaben anderer europäischer Sprachen, `ui_font_28` nutzen nur die 5"-Displays. Beide Schriften stehen unter der SIL Open Font License 1.1.

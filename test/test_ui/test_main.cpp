@@ -8,6 +8,7 @@
 #include "ui/logic/entity_rules.h"
 #include "ui/logic/pin_guard.h"
 #include "ui/logic/schedule.h"
+#include "ui/logic/view_rules.h"
 
 using namespace ui;
 
@@ -404,6 +405,55 @@ void test_pin_survives_clock_overflow() {
     TEST_ASSERT_TRUE(guard.isUnlocked("1", 100));
 }
 
+core::SystemInfo plantWith(std::initializer_list<const char *> devices, uint8_t circuits) {
+    core::SystemInfo info{};
+    for (const char * device : devices) {
+        snprintf(info.devices[info.deviceCount++].type, sizeof(info.devices[0].type), "%s", device);
+    }
+    info.heatingCircuits = circuits;
+    return info;
+}
+
+void test_view_offers_only_what_the_plant_has() {
+    const app::Settings all;
+    TEST_ASSERT_EQUAL(0, visibleParts(plantWith({}, 0), false, all));
+    TEST_ASSERT_EQUAL(PartGenerator | PartSystem | PartHoliday, availableParts(plantWith({"boiler", "thermostat"}, 1), false));
+    TEST_ASSERT_EQUAL(PartGenerator | PartHotWater | PartCirculation, availableParts(plantWith({"heatpump"}, 0), true));
+    TEST_ASSERT_EQUAL(PartSolar | PartSystem, availableParts(plantWith({"solar", "mixer", "gateway"}, 0), false));
+}
+
+void test_view_shows_new_devices_by_itself() {
+    app::Settings settings;
+    settings.hiddenParts    = PartHoliday;
+    settings.hiddenCircuits = 0b0010;
+    TEST_ASSERT_EQUAL(PartGenerator | PartSystem, visibleParts(plantWith({"boiler", "thermostat"}, 0b0011), false, settings));
+    TEST_ASSERT_EQUAL(PartGenerator | PartSystem | PartSolar, visibleParts(plantWith({"boiler", "thermostat", "solar"}, 0b0011), false, settings));
+    TEST_ASSERT_EQUAL(0b0001, visibleCircuits(plantWith({}, 0b0011), settings));
+    TEST_ASSERT_EQUAL(0b0101, visibleCircuits(plantWith({}, 0b0111), settings));
+}
+
+void test_view_circuits_may_have_gaps() {
+    TEST_ASSERT_EQUAL(3, countBits(0b10000101));
+    TEST_ASSERT_EQUAL(1, circuitAt(0b10000101, 0));
+    TEST_ASSERT_EQUAL(3, circuitAt(0b10000101, 1));
+    TEST_ASSERT_EQUAL(8, circuitAt(0b10000101, 2));
+    TEST_ASSERT_EQUAL(0, circuitAt(0b10000101, 3));
+    TEST_ASSERT_EQUAL(0, circuitAt(0, 0));
+    TEST_ASSERT_EQUAL(2, circuitOf("hc2.seltemp"));
+    TEST_ASSERT_EQUAL(0, circuitOf("hc9.seltemp"));
+    TEST_ASSERT_EQUAL(0, circuitOf("hc"));
+    TEST_ASSERT_EQUAL(0, circuitOf(""));
+}
+
+void test_own_circuit_names() {
+    app::Settings settings;
+    snprintf(settings.circuitNames[7], sizeof(settings.circuitNames[7]), "Bad");
+    TEST_ASSERT_EQUAL_STRING("Bad", ownCircuitName(settings, 8));
+    TEST_ASSERT_EQUAL_STRING("", ownCircuitName(settings, 1));
+    TEST_ASSERT_EQUAL_STRING("", ownCircuitName(settings, 0));
+    TEST_ASSERT_EQUAL_STRING("", ownCircuitName(settings, 9));
+}
+
 } // namespace
 
 int main() {
@@ -435,5 +485,9 @@ int main() {
     RUN_TEST(test_pin_unlock_expires_without_use);
     RUN_TEST(test_pin_locks_out_after_five_failures);
     RUN_TEST(test_pin_survives_clock_overflow);
+    RUN_TEST(test_view_offers_only_what_the_plant_has);
+    RUN_TEST(test_view_shows_new_devices_by_itself);
+    RUN_TEST(test_view_circuits_may_have_gaps);
+    RUN_TEST(test_own_circuit_names);
     return UNITY_END();
 }

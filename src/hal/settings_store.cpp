@@ -1,9 +1,12 @@
 #include "hal/settings_store.h"
 
 #include <cmath>
+#include <cstdio>
 
 #include <bootloader_random.h>
 #include <esp_random.h>
+
+#include "hal/board.h"
 
 namespace hal {
 namespace {
@@ -35,6 +38,9 @@ constexpr struct {
     {"menuLevel", &Settings::menuLevel},
     {"brightness", &Settings::brightness},
     {"screenOff", &Settings::screenOffMinutes},
+    {"hideCircuits", &Settings::hiddenCircuits},
+    {"hideParts", &Settings::hiddenParts},
+    {"viewChosen", &Settings::viewChosen},
 };
 
 constexpr struct {
@@ -44,6 +50,13 @@ constexpr struct {
     {"tempOffset", &Settings::temperatureOffset},
     {"humOffset", &Settings::humidityOffset},
 };
+
+/// Namen gibt es nur, wo mehrere Heizkreise zu sehen sind.
+constexpr uint8_t kNames = BOARD.role == DeviceRole::System ? Settings::kNamedCircuits : 0;
+
+void nameKey(uint8_t index, char (&out)[8]) {
+    snprintf(out, sizeof(out), "name%u", index + 1u);
+}
 
 /// 8 Zeichen ohne die leicht verwechselbaren 0/O und 1/I/l, zugleich die Mindestlänge für WPA2
 void makeSetupCode(char (&out)[sizeof(Settings::setupCode)]) {
@@ -70,6 +83,12 @@ bool NvsSettingsStore::begin() {
         for (const auto & text : kTexts) { // fehlt ein Eintrag, bleibt die Vorgabe
             size_t size = text.size;
             nvs_get_str(nvs_, text.key, text.field(current_), &size);
+        }
+        for (uint8_t i = 0; i < kNames; i++) {
+            char   key[8];
+            size_t size = sizeof(current_.circuitNames[i]);
+            nameKey(i, key);
+            nvs_get_str(nvs_, key, current_.circuitNames[i], &size);
         }
         for (const auto & number : kNumbers) {
             nvs_get_u8(nvs_, number.key, &(current_.*number.field));
@@ -107,6 +126,9 @@ bool NvsSettingsStore::save(const app::Settings & value) {
     for (const auto & text : kTexts) {
         text.field(next)[text.size - 1] = '\0';
     }
+    for (auto & name : next.circuitNames) {
+        name[sizeof(name) - 1] = '\0';
+    }
     if (next.setupCode[0] == '\0') {
         makeSetupCode(next.setupCode); // hier läuft das WLAN schon
     }
@@ -125,6 +147,11 @@ bool NvsSettingsStore::write(app::Settings & value) {
     bool ok = true;
     for (const auto & text : kTexts) {
         ok = nvs_set_str(nvs_, text.key, text.field(value)) == ESP_OK && ok;
+    }
+    for (uint8_t i = 0; i < kNames; i++) {
+        char key[8];
+        nameKey(i, key);
+        ok = nvs_set_str(nvs_, key, value.circuitNames[i]) == ESP_OK && ok;
     }
     for (const auto & number : kNumbers) {
         ok = nvs_set_u8(nvs_, number.key, value.*number.field) == ESP_OK && ok;

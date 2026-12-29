@@ -119,7 +119,20 @@ Link HeatingServiceImpl::link() {
 
 HomeValues HeatingServiceImpl::home() {
     Lock lock(mutex_);
-    return home_;
+    return mainCircuit_ && homes_[slot(mainCircuit_)].known ? homes_[slot(mainCircuit_)].values : common_;
+}
+
+HomeValues HeatingServiceImpl::circuit(uint8_t hc) {
+    Lock lock(mutex_);
+    if (hc == 0 || hc > core::kMaxHeatingCircuits || (kCircuits == 1 && hc != mainCircuit_)) {
+        return common_;
+    }
+    return homes_[slot(hc)].known ? homes_[slot(hc)].values : common_;
+}
+
+PlantValues HeatingServiceImpl::plant() {
+    Lock lock(mutex_);
+    return plant_;
 }
 
 bool HeatingServiceImpl::system(core::SystemInfo & out) {
@@ -149,22 +162,45 @@ uint32_t HeatingServiceImpl::localTime() {
 }
 
 bool HeatingServiceImpl::program(Program which, WeekProgram & out) {
-    const auto index = static_cast<size_t>(which);
-    Lock       lock(mutex_);
+    if (which == Program::Circuit) {
+        uint8_t hc;
+        {
+            Lock lock(mutex_);
+            hc = mainCircuit_;
+        }
+        return circuitProgram(hc, out);
+    }
+    const size_t index = which == Program::HotWater ? 0 : 1;
+    Lock         lock(mutex_);
     if (programKnown_[index]) {
         out = programs_[index];
     }
     return programKnown_[index];
 }
 
+bool HeatingServiceImpl::circuitProgram(uint8_t hc, WeekProgram & out) {
+    Lock lock(mutex_);
+    if (hc == 0 || hc > core::kMaxHeatingCircuits || (kCircuits == 1 && hc != mainCircuit_) || !weekKnown_[slot(hc)]) {
+        return false;
+    }
+    out = weeks_[slot(hc)];
+    return true;
+}
+
+void HeatingServiceImpl::viewCircuit(uint8_t hc) {
+    Lock lock(mutex_);
+    view_ = hc <= core::kMaxHeatingCircuits ? hc : 0;
+}
+
 void HeatingServiceImpl::openList(List list) {
     ItemList old; // wird erst nach dem Entsperren freigegeben
     Lock     lock(mutex_);
     listRequest_++;
-    if (list != list_ || list == List::None) {
+    if (list != list_ || list == List::None || (list == List::Circuit && view_ != opened_)) {
         items_.swap(old);
         revision_++;
         list_      = list;
+        opened_    = view_;
         listState_ = list == List::None ? ListState::Empty : ListState::Loading;
     }
 }
@@ -251,7 +287,7 @@ void HeatingServiceImpl::setLink(Link link) {
     Lock lock(mutex_);
     link_ = link;
     if (link != Link::Online) {
-        home_ = HomeValues{}; // lieber nichts zeigen als einen alten Wert, der wie ein aktueller aussieht
+        clearHome(); // lieber nichts zeigen als einen alten Wert, der wie ein aktueller aussieht
         if (writeState_ == WriteState::Pending) {
             writeState_  = WriteState::Failed;
             writeResult_ = ApiStatus::TransportError;
@@ -326,22 +362,27 @@ bool HeatingServiceImpl::applySettings(uint32_t now, WifiPhase wifi) {
         wantedCircuit_ = next_.circuit;
         buildStep_     = 0;
         building_.clear();
-        targetMin_      = NAN;
-        targetMax_      = NAN;
-        targetWritable_ = false;
+        for (TargetRange & range : ranges_) {
+            range = TargetRange{};
+        }
 
         ItemList old;
         Lock     lock(mutex_);
         items_.swap(old);
         revision_++;
         listState_ = list_ == List::None ? ListState::Empty : ListState::Loading;
-        home_      = HomeValues{};
-        for (size_t i = 0; i < 3; i++) {
+        clearHome();
+        for (size_t i = 0; i < 2; i++) {
             programKnown_[i] = false;
             programAt_[i]    = now;
         }
+        for (size_t i = 0; i < kCircuits; i++) {
+            weekKnown_[i] = false;
+            weekAt_[i]    = now;
+        }
         if (gatewayChanged) {
-            systemKnown_ = false;
+            systemKnown_       = false;
+            plant_.hasHotWater = false;
             for (auto & assignment : assignments_) {
                 assignment = core::CircuitAssignment::Unknown;
             }
@@ -396,7 +437,7 @@ void HeatingServiceImpl::tick(uint32_t now, WifiPhase wifi) {
         pollHome(now);
         return;
     }
-    if (rangePending_) {
+    if (rangeNext_ != 0) {
         readRange(now);
         return;
     }
@@ -460,9 +501,8 @@ void HeatingServiceImpl::connect(uint32_t now) {
         circuit_ = count == 1 || !singleCircuit_ ? first : 0;
     }
     client_.assignCircuit(circuit_);
-    snprintf(circuitName_, sizeof(circuitName_), "hc%u", static_cast<unsigned>(circuit_ % 10));
 
-    rangePending_   = circuit_ != 0;
+    rangeNext_      = 1;
     assignmentNext_ = 1;
     discoverAt_     = now + (found_.heatingCircuits ? kDiscoverMs : kMaxRetryMs);
     if (!wasOnline) {
@@ -472,6 +512,7 @@ void HeatingServiceImpl::connect(uint32_t now) {
     {
         Lock lock(mutex_);
         system_      = found_;
+        mainCircuit_ = circuit_;
         systemKnown_ = true;
     }
     setLink(Link::Online);
@@ -495,11 +536,18 @@ void HeatingServiceImpl::readNextAssignment(uint32_t now) {
 }
 
 void HeatingServiceImpl::readRange(uint32_t now) {
-    rangePending_ = false;
+    while (rangeNext_ <= core::kMaxHeatingCircuits && !managed(rangeNext_)) {
+        rangeNext_++;
+    }
+    if (rangeNext_ > core::kMaxHeatingCircuits) {
+        rangeNext_ = 0;
+        return;
+    }
+    const uint8_t hc = rangeNext_++; // bei einem Fehler holt es die nächste Erkennung nach
     char       path[56];
     char       text[16];
     const auto read = [&](const char * attribute) {
-        snprintf(path, sizeof(path), "/api/thermostat/%s/seltemp/%s", circuitName_, attribute);
+        snprintf(path, sizeof(path), "/api/thermostat/hc%u/seltemp/%s", static_cast<unsigned>(hc), attribute);
         const ApiStatus status = client_.readText(path, text, sizeof(text));
         if (status == ApiStatus::Ok) {
             failures_ = 0;
@@ -526,95 +574,164 @@ void HeatingServiceImpl::readRange(uint32_t now) {
     if (!read("writeable")) {
         return;
     }
-    targetMin_      = min;
-    targetMax_      = max;
-    targetWritable_ = !strcmp(text, "true") || !strcmp(text, "1");
+    TargetRange & range = ranges_[slot(hc)];
+    range               = {min, max, !strcmp(text, "true") || !strcmp(text, "1")};
 
-    Lock lock(mutex_);
-    home_.roomTargetMin      = targetMin_;
-    home_.roomTargetMax      = targetMax_;
-    home_.roomTargetWritable = targetWritable_;
+    Lock         lock(mutex_);
+    HomeValues & home       = homes_[slot(hc)].values;
+    home.roomTargetMin      = range.min;
+    home.roomTargetMax      = range.max;
+    home.roomTargetWritable = range.writable;
+}
+
+bool HeatingServiceImpl::managed(uint8_t hc) const {
+    return hc != 0 && (hc == circuit_ || (kCircuits > 1 && found_.hasHeatingCircuit(hc) && client_.managesCircuit(hc)));
+}
+
+/// Nur unter Sperre aufrufen.
+void HeatingServiceImpl::clearHome() {
+    for (Home & home : homes_) {
+        home = Home{};
+    }
+    const bool hotWater = plant_.hasHotWater; // gehört zur Anlage, nicht zu den Messwerten
+    common_             = HomeValues{};
+    plant_              = PlantValues{};
+    plant_.hasHotWater  = hotWater;
+}
+
+/// Ergänzt "values" um das, was der Regler für einen Heizkreis meldet.
+void HeatingServiceImpl::readCircuitValues(uint8_t hc, JsonObjectConst circuit, HomeValues & values) {
+    const TargetRange & range = ranges_[slot(hc)];
+    values.roomTargetMin      = range.min;
+    values.roomTargetMax      = range.max;
+    values.roomTargetWritable = range.writable;
+    values.room               = circuit["currtemp"] | NAN;
+    values.roomTarget         = circuit["seltemp"] | NAN;
+    values.humidity           = circuit["airhumidity"] | NAN;
+
+    JsonVariantConst mode = circuit["mode"];
+    if (mode.is<const char *>()) {
+        snprintf(values.mode, sizeof(values.mode), "%s", mode.as<const char *>());
+    } else if (mode.is<int>()) { // Gateway ist auf Zahlen statt Texte eingestellt
+        char         path[48];
+        JsonDocument all;
+        JsonDocument options;
+        all.set(true);
+        snprintf(path, sizeof(path), "/api/thermostat/hc%u/mode/enum", static_cast<unsigned>(hc));
+        if (client_.readJson(path, all, options) == ApiStatus::Ok) {
+            snprintf(values.mode, sizeof(values.mode), "%s", options[mode.as<int>()] | "");
+        }
+    }
+
+    // Nur Regler mit "tempautotemp" kennen eine vorübergehende Temperatur. RC30 (Produkt 67) und ES73 (76) melden
+    // den Wert zwar, EMS-ESP ändert bei ihnen aber die Tag- oder Nachttemperatur dauerhaft.
+    const float temporary = circuit["tempautotemp"] | NAN;
+    const bool  permanent = found_.master.productId == 67 || found_.master.productId == 76;
+    values.untilNextPoint = !std::isnan(temporary) && !permanent && !strcmp(values.mode, "auto");
+    values.overridden     = values.untilNextPoint && temporary >= (found_.fahrenheit ? 41 : 5); // sonst -1 oder 0
+    values.vacation       = isOn(circuit["vacationmode"]);
 }
 
 void HeatingServiceImpl::pollHome(uint32_t now) {
     homeAt_ = now + kHomeMs;
-    HomeValues values;
-    values.roomTargetMin      = targetMin_;
-    values.roomTargetMax      = targetMax_;
-    values.roomTargetWritable = targetWritable_;
+    HomeValues common;
 
     JsonDocument filter;
+    JsonDocument thermostat;
     JsonDocument doc;
-    if (circuit_ != 0) {
-        for (const char * name : {"currtemp", "seltemp", "mode", "airhumidity", "tempautotemp", "vacationmode"}) {
-            filter[static_cast<const char *>(circuitName_)][name] = true;
+    char         name[4];
+    for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+        if (!managed(hc)) {
+            continue;
+        }
+        snprintf(name, sizeof(name), "hc%u", static_cast<unsigned>(hc % 10));
+        for (const char * value : {"currtemp", "seltemp", "mode", "airhumidity", "tempautotemp", "vacationmode"}) {
+            filter[name][value] = true;
         }
     }
     filter["errorcode"]         = true;
     filter["dampedoutdoortemp"] = true;
+    if (!singleCircuit_) {
+        filter["dhw"]["mode"] = true;
+    }
 
-    ApiStatus status = client_.readJson("/api/thermostat/values", filter, doc);
-    if (status != ApiStatus::Ok && !isMissing(status)) {
-        check(status, now);
+    const ApiStatus regulator = client_.readJson("/api/thermostat/values", filter, thermostat);
+    if (regulator != ApiStatus::Ok && !isMissing(regulator)) {
+        check(regulator, now);
         return;
     }
-    if (status == ApiStatus::Ok) {
-        JsonObjectConst circuit = doc[static_cast<const char *>(circuitName_)];
-        values.room             = circuit["currtemp"] | NAN;
-        values.roomTarget       = circuit["seltemp"] | NAN;
-        values.humidity         = circuit["airhumidity"] | NAN;
-        values.outdoor          = doc["dampedoutdoortemp"] | NAN;
-        copyFault(doc["errorcode"], values.fault);
-
-        JsonVariantConst mode = circuit["mode"];
-        if (mode.is<const char *>()) {
-            snprintf(values.mode, sizeof(values.mode), "%s", mode.as<const char *>());
-        } else if (mode.is<int>()) { // Gateway ist auf Zahlen statt Texte eingestellt
-            char         path[48];
-            JsonDocument all;
-            JsonDocument options;
-            all.set(true);
-            snprintf(path, sizeof(path), "/api/thermostat/%s/mode/enum", circuitName_);
-            if (client_.readJson(path, all, options) == ApiStatus::Ok) {
-                snprintf(values.mode, sizeof(values.mode), "%s", options[mode.as<int>()] | "");
-            }
-        }
-    }
-
-    if (status == ApiStatus::Ok) {
-        // Nur Regler mit "tempautotemp" kennen eine vorübergehende Temperatur. RC30 (Produkt 67) und ES73 (76) melden
-        // den Wert zwar, EMS-ESP ändert bei ihnen aber die Tag- oder Nachttemperatur dauerhaft.
-        JsonObjectConst circuit   = doc[static_cast<const char *>(circuitName_)];
-        const float     temporary = circuit["tempautotemp"] | NAN;
-        const bool      permanent = found_.master.productId == 67 || found_.master.productId == 76;
-        values.untilNextPoint     = !std::isnan(temporary) && !permanent && !strcmp(values.mode, "auto");
-        values.overridden         = values.untilNextPoint && temporary >= (found_.fahrenheit ? 41 : 5); // sonst -1 oder 0
-        values.vacation           = isOn(circuit["vacationmode"]);
+    if (regulator == ApiStatus::Ok) {
+        common.outdoor = thermostat["dampedoutdoortemp"] | NAN;
+        copyFault(thermostat["errorcode"], common.fault);
     }
 
     filter.clear();
-    for (const char * name : {"heatingactive", "outdoortemp", "errorcode"}) {
-        filter[name] = true;
+    for (const char * value : {"heatingactive", "outdoortemp", "errorcode"}) {
+        filter[value] = true;
     }
     filter["dhw"]["curtemp"]  = true;
     filter["dhw"]["curtemp2"] = true;
+    if (!singleCircuit_) {
+        for (const char * value : {"curflowtemp", "syspress"}) {
+            filter[value] = true;
+        }
+        for (const char * value : {"seltemp", "settemp", "charging"}) {
+            filter["dhw"][value] = true;
+        }
+    }
 
-    status = client_.readJson("/api/boiler/values", filter, doc);
+    ApiStatus status = client_.readJson("/api/boiler/values", filter, doc);
     if (status != ApiStatus::Ok && !isMissing(status)) {
         check(status, now);
         return;
     }
     failures_ = 0;
+    PlantValues plant;
+    plant.hasHotWater = !thermostat["dhw"]["mode"].isNull();
     if (status == ApiStatus::Ok) {
-        values.heating  = isOn(doc["heatingactive"]);
-        values.outdoor  = doc["outdoortemp"] | values.outdoor; // der Messwert selbst statt des gedämpften
-        values.hotWater = doc["dhw"]["curtemp"] | (doc["dhw"]["curtemp2"] | NAN);
-        if (values.fault[0] == '\0') {
-            copyFault(doc["errorcode"], values.fault);
+        JsonObjectConst water = doc["dhw"];
+        common.heating        = isOn(doc["heatingactive"]);
+        common.outdoor        = doc["outdoortemp"] | common.outdoor; // der Messwert selbst statt des gedämpften
+        common.hotWater       = water["curtemp"] | (water["curtemp2"] | NAN);
+        if (common.fault[0] == '\0') {
+            copyFault(doc["errorcode"], common.fault);
+        }
+        plant.hasHotWater    = plant.hasHotWater || water.size() != 0;
+        plant.flow           = doc["curflowtemp"] | NAN;
+        plant.pressure       = doc["syspress"] | NAN;
+        plant.hotWaterTarget = water["seltemp"] | (water["settemp"] | NAN);
+        plant.charging       = isOn(water["charging"]);
+    }
+    if (!singleCircuit_ && found_.hasDevice("solar")) {
+        filter.clear();
+        for (const char * value : {"collectortemp", "energytoday", "solarpump"}) {
+            filter[value] = true;
+        }
+        status = client_.readJson("/api/solar/values", filter, doc);
+        if (status == ApiStatus::Ok) { // fehlt die Antwort, bleibt nur diese Kachel leer
+            plant.collector  = doc["collectortemp"] | NAN;
+            plant.solarToday = doc["energytoday"] | NAN;
+            plant.solarPump  = isOn(doc["solarpump"]);
+        } else if (!isMissing(status) && !check(status, now)) {
+            return;
         }
     }
-    Lock lock(mutex_);
-    home_ = values;
+
+    {
+        Lock lock(mutex_);
+        common_ = common;
+        plant_  = plant;
+    }
+    for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+        if (!managed(hc)) {
+            continue;
+        }
+        snprintf(name, sizeof(name), "hc%u", static_cast<unsigned>(hc % 10));
+        HomeValues values = common;
+        readCircuitValues(hc, thermostat[static_cast<const char *>(name)], values);
+        Lock lock(mutex_);
+        homes_[slot(hc)] = {values, true};
+    }
 }
 
 /// Liest höchstens ein fälliges Wochenprogramm. false, wenn nichts zu tun war.
@@ -622,42 +739,54 @@ bool HeatingServiceImpl::readProgram(uint32_t now) {
     if (!found_.hasMasterThermostat()) {
         return false;
     }
+    for (uint8_t hc = 1; hc <= core::kMaxHeatingCircuits; hc++) {
+        const size_t i = slot(hc);
+        if (managed(hc) && due(now, weekAt_[i])) {
+            char circuit[8];
+            snprintf(circuit, sizeof(circuit), "hc%u", static_cast<unsigned>(hc));
+            readWeek(circuit, "switchprogram", weeks_[i], weekKnown_[i], weekAt_[i], now);
+            return true;
+        }
+    }
     bool hotWater;
     {
         Lock lock(mutex_);
         hotWater = list_ == List::HotWater;
     }
-    for (size_t i = 0; i < 3; i++) {
-        if (!due(now, programAt_[i]) || (i == 0 ? circuit_ == 0 : !hotWater)) {
-            continue;
-        }
-        char path[48];
-        snprintf(path, sizeof(path), "/api/thermostat/%s/%s", i == 0 ? circuitName_ : "dhw", i == 2 ? "circswitchprogram" : "switchprogram");
-        JsonDocument filter;
-        JsonDocument doc;
-        for (const char * name : {"rc300", "absolute", "times_only", "complete"}) {
-            filter[name] = true;
-        }
-        filter["days"][0]["day"] = true;
-        for (const char * name : {"no", "minutes", "mode"}) {
-            filter["days"][0]["points"][0][name] = true;
-        }
-        const ApiStatus status = client_.readJson(path, filter, doc);
-        programAt_[i]          = now + (isMissing(status) ? kDiscoverMs : kMaxRetryMs);
-        if (!isMissing(status) && !check(status, now)) {
+    for (size_t i = 0; hotWater && i < 2; i++) {
+        if (due(now, programAt_[i])) {
+            readWeek("dhw", i == 0 ? "switchprogram" : "circswitchprogram", programs_[i], programKnown_[i], programAt_[i], now);
             return true;
         }
-        WeekProgram read;
-        const bool  known = status == ApiStatus::Ok && parseWeekProgram(doc, read);
-        if (known) {
-            programAt_[i] = now + kProgramMs;
-        }
-        Lock lock(mutex_);
-        programs_[i]     = read;
-        programKnown_[i] = known;
-        return true;
     }
     return false;
+}
+
+void HeatingServiceImpl::readWeek(const char * circuit, const char * command, WeekProgram & out, bool & known, uint32_t & at, uint32_t now) {
+    char path[48];
+    snprintf(path, sizeof(path), "/api/thermostat/%s/%s", circuit, command);
+    JsonDocument filter;
+    JsonDocument doc;
+    for (const char * name : {"rc300", "absolute", "times_only", "complete"}) {
+        filter[name] = true;
+    }
+    filter["days"][0]["day"] = true;
+    for (const char * name : {"no", "minutes", "mode"}) {
+        filter["days"][0]["points"][0][name] = true;
+    }
+    const ApiStatus status = client_.readJson(path, filter, doc);
+    at                     = now + (isMissing(status) ? kDiscoverMs : kMaxRetryMs);
+    if (!isMissing(status) && !check(status, now)) {
+        return;
+    }
+    WeekProgram read;
+    const bool  valid = status == ApiStatus::Ok && parseWeekProgram(doc, read);
+    if (valid) {
+        at = now + kProgramMs;
+    }
+    Lock lock(mutex_);
+    out   = read;
+    known = valid;
 }
 
 void HeatingServiceImpl::execute(uint32_t now) {
@@ -685,6 +814,9 @@ void HeatingServiceImpl::execute(uint32_t now) {
             for (uint32_t & at : programAt_) {
                 at = now + kAfterWriteMs;
             }
+            for (uint32_t & at : weekAt_) {
+                at = now + kAfterWriteMs;
+            }
         }
     }
     if (status == ApiStatus::TransportError) {
@@ -697,6 +829,8 @@ bool HeatingServiceImpl::listSource(List list, uint8_t step, Source & out) const
     constexpr Source kHotWater[] = {{"boiler", "dhw"}, {"thermostat", "dhw"}, {"water", nullptr}};
     constexpr Source kInfo[]     = {{"boiler", nullptr},     {"thermostat", nullptr}, {"heatpump", nullptr},    {"heatsource", nullptr}, {"solar", nullptr},
                                     {"mixer", nullptr},      {"water", nullptr},      {"ventilation", nullptr}, {"pool", nullptr}};
+    constexpr Source kGenerator[] = {{"boiler", nullptr}, {"heatpump", nullptr}, {"heatsource", nullptr}};
+    constexpr Source kSystem[]    = {{"thermostat", nullptr}, {"mixer", nullptr}, {"water", nullptr}, {"ventilation", nullptr}, {"pool", nullptr}};
     const auto       pick        = [&](const Source * sources, size_t count) {
         for (size_t i = 0; i < count; i++) {
             if (found_.hasDevice(sources[i].device) && step-- == 0) {
@@ -708,8 +842,8 @@ bool HeatingServiceImpl::listSource(List list, uint8_t step, Source & out) const
     };
     switch (list) {
     case List::Circuit:
-        out = {"thermostat", circuitName_};
-        return step == 0 && circuit_ != 0;
+        out = {"thermostat", buildCircuit_};
+        return step == 0 && buildCircuit_[0] != '\0';
     case List::HotWater:
         return pick(kHotWater, sizeof(kHotWater) / sizeof(kHotWater[0]));
     case List::Holiday:
@@ -717,6 +851,13 @@ bool HeatingServiceImpl::listSource(List list, uint8_t step, Source & out) const
         return step == 0 && found_.hasDevice("thermostat");
     case List::Info:
         return pick(kInfo, sizeof(kInfo) / sizeof(kInfo[0]));
+    case List::Generator:
+        return pick(kGenerator, sizeof(kGenerator) / sizeof(kGenerator[0]));
+    case List::Solar:
+        out = {"solar", nullptr};
+        return step == 0 && found_.hasDevice("solar");
+    case List::System:
+        return pick(kSystem, sizeof(kSystem) / sizeof(kSystem[0]));
     case List::None:
         break;
     }
@@ -735,6 +876,12 @@ void HeatingServiceImpl::onListEntity(const core::EntityInfo & entity, void * co
     if (target.list == List::Info && (entity.writable || entity.value[0] == '\0')) {
         return;
     }
+    if (target.list == List::Generator && !strncmp(entity.name, "dhw", 3)) {
+        return; // steht unter Warmwasser
+    }
+    if (target.list == List::System && !strcmp(target.device, "thermostat") && (hc != 0 || !strncmp(entity.name, "dhw", 3) || isHoliday(entity.name))) {
+        return; // Heizkreise, Warmwasser und Urlaub haben eigene Listen
+    }
     target.full = target.full || !target.items.add(target.device, entity, target.maxBytes);
 }
 
@@ -748,6 +895,11 @@ void HeatingServiceImpl::stepList(uint32_t now) {
             buildStep_    = 1;
             buildFull_    = false;
             building_.clear();
+            const uint8_t hc = opened_ != 0 && client_.managesCircuit(opened_) ? opened_ : circuit_;
+            buildCircuit_[0] = '\0';
+            if (hc != 0) {
+                snprintf(buildCircuit_, sizeof(buildCircuit_), "hc%u", static_cast<unsigned>(hc % 10));
+            }
         }
     }
     Source source;

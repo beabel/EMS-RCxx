@@ -34,6 +34,14 @@ struct Settings {
     char    pin[5]           = {}; ///< Fachmann-PIN, geheim wie wifiPassword. Leer = keine PIN
     uint8_t brightness       = 80; ///< %
     uint8_t screenOffMinutes = 5;  ///< 0 = nie
+
+    // Nur auf Displays für die ganze Anlage
+    static constexpr uint8_t kNamedCircuits = 8;
+
+    uint8_t hiddenCircuits = 0; ///< abgewählte Heizkreise, Bit 0 = hc1
+    uint8_t hiddenParts    = 0; ///< abgewählte Teile der Anlage, Bits wie ui::Part
+    uint8_t viewChosen     = 0; ///< 1 = die Auswahl wurde in der Einrichtung einmal bestätigt
+    char    circuitNames[kNamedCircuits][17] = {}; ///< eigene Namen, leer = "Heizkreis 1"
 };
 
 /// Auf dem ESP32 im NVS, in Tests im RAM. Aufrufe sind aus jedem Task erlaubt.
