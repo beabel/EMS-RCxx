@@ -1,0 +1,39 @@
+# --- Zugangsdaten: nie ins Repository ---
+# Echte Werte (Gateway-Adresse, API-Key, WLAN) stehen nur in lokalen .env-Dateien.
+.env
+.env.*
+!.env.example
+*.env
+secrets.*
+*_secrets.*
+credentials.*
+wifi_config.*
+pio_local.ini
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Sicherungen und Speicherabbilder des Displays enthalten WLAN-Passwort und API-Key
+backup*.json
+nvs*.bin
+nvs*.csv
+flash_dump*.bin
+
+# --- Build ---
+.pio/
+node_modules/
+dist/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.venv/
+venv/
+compile_commands.json
+
+# --- Editor und Betriebssystem ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

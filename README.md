@@ -1,0 +1,48 @@
+# EMS-RCxx
+
+Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [EMS-ESP32](https://github.com/emsesp/EMS-ESP32)-Gateways.
+
+**Stand:** Grundgerüst. Die Firmware zeigt einen Startbildschirm, die Heizung lässt sich damit noch nicht bedienen.
+
+## Boards
+
+| Umgebung | Gerät | Rolle |
+| --- | --- | --- |
+| `esp32-2432S028` | 2,8", 320×240, ohne PSRAM | Raum-Bedieneinheit für einen Heizkreis |
+| `esp32-8048S050C` | 5", 800×480, kapazitiver Touch | System-Bedieneinheit |
+| `es3r50t` | 5", 800×480, resistiver Touch | System-Bedieneinheit |
+
+Pins und Stecker stehen in [docs/HARDWARE_AND_PINS.md](docs/HARDWARE_AND_PINS.md).
+
+## Bauen
+
+[PlatformIO](https://platformio.org/install) und Node.js ab Version 22 werden gebraucht.
+
+```sh
+pio run -e esp32-2432S028             # Firmware bauen
+pio run -e esp32-2432S028 -t upload   # auf das Board laden
+pio test -e native                    # Unit-Tests am PC
+pio run -e simulator_800x480          # 5"-Oberfläche für den PC, braucht SDL2
+
+cd interface
+npm ci
+npm run dev                           # Weboberfläche im Browser
+```
+
+Der Simulator liegt danach unter `.pio/build/simulator_800x480/program`.
+
+## Zugangsdaten
+
+Adresse und API-Key des Gateways stehen nur in der lokalen Datei `test/live_gateway_safe_test/.env`. Vorlage ist die `.env.example` im selben Ordner. Git ignoriert die `.env`, eigene PlatformIO-Einstellungen in `pio_local.ini` und Sicherungen des Displays.
+
+## Verzeichnisse
+
+| Ordner | Inhalt |
+| --- | --- |
+| `boards/` | Board-Definitionen für PlatformIO |
+| `include/` | LVGL-Konfiguration |
+| `src/hal/` | Display, Touch und Board-Eigenschaften |
+| `src/ui/` | Oberfläche mit LVGL |
+| `interface/` | Weboberfläche mit React und TypeScript |
+| `lib_standalone/` | Simulator und Nachbildungen für den PC |
+| `test/` | Unit-Tests und Live-Test |
