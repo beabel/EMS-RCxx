@@ -9,6 +9,7 @@
 #include <ArduinoJson.h>
 
 #include <atomic>
+#include <memory>
 #include <string>
 
 #include "app/curve_service.h"
@@ -110,6 +111,8 @@ class WebApi {
     int  sessionIndex(const char * cookie);
     int  checkPassword(const app::Settings & settings, const char * password, JsonDocument & out);
     bool passwordMatches(const app::Settings & settings, const char * password);
+
+    std::unique_ptr<app::Settings> loadSettings();
 
     void startSession(std::string & cookie);
     int login(JsonDocument & in, JsonDocument & out, std::string & cookie);

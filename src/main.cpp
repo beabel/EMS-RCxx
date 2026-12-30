@@ -77,6 +77,7 @@ void checkSimulation() {
     checkedAt = millis();
     seen      = settings.restartNeeded() ? seen + 1 : 0;
     if (seen == 3) {
+        hal::confirmFirmware(); // sonst käme nach einem Update hier die alte Fassung zurück
         ESP.restart();
     }
 }
@@ -92,7 +93,7 @@ void setup() {
     if (!storedSettings.begin()) {
         Serial.println("Einstellungen lassen sich nicht speichern");
     }
-    settings.begin();
+    settings.begin(core::kBuildSingleCircuit ? 1 : 0); // ein Kreis ist vorgewählt, damit die Simulation gleich etwas zeigt
     displayReady = hal::displayBegin(settings.load().flipped);
     updateJob = hal::takeUpdateJob(updater);
     if (updateJob != app::UpdateJob::None) {

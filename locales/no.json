@@ -392,6 +392,8 @@
     "lockBanner": "Testmodus: skrivebeskyttelsen er på. Displayet leser bare og endrer ingenting på varmen.",
     "link_notConfigured": "Ikke satt opp ennå",
     "link_wifiConnecting": "Kobler til wifi",
+    "link_checking": "Sjekker gatewayen …",
+    "signedOut": "Innloggingen er utløpt, eller displayet har startet på nytt.",
     "link_wifiFailed": "Ingen wifi-forbindelse. Sjekk navn og passord.",
     "link_gatewayUnreachable": "Gateway svarer ikke. Sjekk adresse og strømforsyning.",
     "link_unauthorized": "Gateway avviser API-nøkkelen.",

@@ -33,6 +33,10 @@ Danach http://localhost:8080 öffnen, der Einrichtungscode ist `TESTCODE`. Das W
 
 `simulator_web_800x480` zeigt dieselbe Seite für die 5"-Displays.
 
+Nach dem Speichern des Gateways steht direkt am Formular, ob es antwortet und den API-Key annimmt. In der Simulation ist die ganze Seite ohne Einrichtung erreichbar. Beginnt oder endet sie, startet das Display neu, die Seite kündigt das an und verlangt danach eine neue Anmeldung. Eine Firmware-Datei lässt sich auch während der Einrichtung hochladen.
+
+Der Webserver hat 8 KB Stapel. Kopien von `Settings` gehören deshalb in den Endpunkten auf den Heap (`loadSettings()`), sonst startet das Display beim Speichern neu. Jeden neuen Tiefststand meldet die serielle Ausgabe als „Webserver: Stapelreserve“.
+
 ## Displays für die ganze Anlage
 
 Auf den 5"-Displays steht unter „Verbindung“ statt der Wahl eines Heizkreises die Karte „Anzeige“: was das Display zeigt, eigene Namen der Heizkreise und der Raum, in dem das Display hängt. In der Einrichtung ist sie der letzte Schritt. Die Regeln dazu stehen in [USER_INTERFACE.md](USER_INTERFACE.md).

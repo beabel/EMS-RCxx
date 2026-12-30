@@ -21,8 +21,10 @@ class DemoStore final : public SettingsStore {
     }
 
     /// Einmal nach dem Laden der echten Einstellungen aufrufen.
-    void begin() {
-        active_ = real_.load().demo != 0;
+    /// circuit: Heizkreis, mit dem die Simulation beginnt, 0 = keiner gewählt
+    void begin(uint8_t circuit = 0) {
+        active_       = real_.load().demo != 0;
+        view_.circuit = circuit;
     }
     /// Läuft seit dem Start die Simulation?
     bool active() const {

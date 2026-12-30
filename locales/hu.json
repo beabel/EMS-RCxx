@@ -392,6 +392,8 @@
     "lockBanner": "Teszt mód: az írásvédelem be van kapcsolva. A kijelző csak olvas, a fűtésen semmit nem módosít.",
     "link_notConfigured": "Még nincs beállítva",
     "link_wifiConnecting": "Kapcsolódás a Wi-Fihez",
+    "link_checking": "Az átjáró ellenőrzése …",
+    "signedOut": "A munkamenet lejárt, vagy a kijelző újraindult.",
     "link_wifiFailed": "Nincs Wi-Fi-kapcsolat. Ellenőrizd a nevet és a jelszót.",
     "link_gatewayUnreachable": "Az átjáró nem válaszol. Ellenőrizd a címet és a tápellátást.",
     "link_unauthorized": "Az átjáró elutasítja az API-kulcsot.",

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { api, type Networks, type Settings, type SettingsChange, type Status } from './api';
 import { Card, Check, Columns, Field, Form, Notice, Select } from './components';
+import { FirmwareCard } from './Firmware';
 import { t } from './i18n';
 
 /** Bits wie ui::Part im Display */
@@ -86,16 +87,25 @@ function WifiForm({ settings, save }: PageProps) {
   );
 }
 
-function GatewayForm({ settings, save }: PageProps) {
+function GatewayForm({ status, settings, save }: PageProps) {
   const [host, setHost] = useState(settings.gatewayHost);
   const [key, setKey] = useState('');
   const sameHost = host === settings.gatewayHost;
   const keepsKey = settings.gatewayKeySet && sameHost;
+  // Die Antwort direkt nach dem Speichern kann noch vom alten Gateway stammen, erst die nächste Abfrage zählt.
+  const [stale, setStale] = useState<number>();
+  useEffect(() => setStale((left) => left && left - 1), [status]);
   return (
     <Form
       submit={t('save')}
       onSubmit={async () => {
-        await save({ gatewayHost: host.trim(), gatewayKey: key.trim() });
+        setStale(2);
+        try {
+          await save({ gatewayHost: host.trim(), gatewayKey: key.trim() });
+        } catch (error) {
+          setStale(undefined);
+          throw error;
+        }
         setKey('');
       }}
     >
@@ -115,6 +125,7 @@ function GatewayForm({ settings, save }: PageProps) {
         required={!keepsKey}
         placeholder={keepsKey ? t('secretSet') : ''}
       />
+      {stale !== undefined && <LinkState status={status} checking={stale > 0} />}
     </Form>
   );
 }
@@ -184,7 +195,9 @@ function ViewForm({ status, settings, save }: PageProps) {
   );
 }
 
-export function LinkState({ status }: { status: Status }) {
+export function LinkState({ status, checking = false }: { status: Status; checking?: boolean }) {
+  // Das WLAN steht schon, dann wartet das Display nur noch auf das Gateway.
+  if (checking || (status.link === 'wifiConnecting' && status.network.connected)) return <Notice>{t('link_checking')}</Notice>;
   const kind = status.link === 'online' ? 'good' : status.link === 'notConfigured' || status.link === 'wifiConnecting' ? 'info' : 'warn';
   return <Notice kind={kind}>{t(`link_${status.link}`)}</Notice>;
 }
@@ -216,14 +229,14 @@ export function Setup(props: PageProps) {
   const [chosen, setChosen] = useState<number>();
 
   const gatewayFailed = ['gatewayUnreachable', 'unauthorized', 'unsupportedFirmware'].includes(status.link);
-  const missing = settings.simulation ? 2 : !settings.wifiSsid || status.link === 'wifiFailed' ? 0 : !settings.gatewayHost || gatewayFailed ? 1 : 2;
+  const missing = !settings.wifiSsid || status.link === 'wifiFailed' ? 0 : !settings.gatewayHost || gatewayFailed ? 1 : 2;
   // Nach dem Speichern geht es von selbst weiter
   useEffect(() => setChosen(undefined), [settings, missing]);
   const current = chosen ?? missing;
 
   const steps = [
     { title: t('wifi'), value: settings.wifiSsid, form: <WifiForm {...props} /> },
-    { title: t('gateway'), value: settings.simulation ? t('simulationStart') : settings.gatewayHost, form: <GatewayForm {...props} /> },
+    { title: t('gateway'), value: settings.gatewayHost, form: <GatewayForm {...props} /> },
     settings.wholePlant
       ? { title: t('view'), value: '', form: <ViewForm {...props} /> }
       : { title: t('circuit'), value: '', form: <CircuitForm {...props} /> }
@@ -252,6 +265,7 @@ export function Setup(props: PageProps) {
           </li>
         ))}
       </ol>
+      <FirmwareCard status={status} />
     </>
   );
 }

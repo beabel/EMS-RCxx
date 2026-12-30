@@ -392,6 +392,8 @@
     "lockBanner": "Test modu: yazma koruması açık. Ekran yalnızca okur ve ısıtmada hiçbir şeyi değiştirmez.",
     "link_notConfigured": "Henüz kurulmadı",
     "link_wifiConnecting": "Wi-Fi ağına bağlanıyor",
+    "link_checking": "Ağ geçidi kontrol ediliyor …",
+    "signedOut": "Oturum süresi doldu veya ekran yeniden başladı.",
     "link_wifiFailed": "Wi-Fi bağlantısı yok. Adı ve parolayı kontrol et.",
     "link_gatewayUnreachable": "Ağ geçidi yanıt vermiyor. Adresi ve beslemeyi kontrol et.",
     "link_unauthorized": "Ağ geçidi API anahtarını reddediyor.",

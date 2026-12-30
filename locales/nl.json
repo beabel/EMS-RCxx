@@ -392,6 +392,8 @@
     "lockBanner": "Testmodus: de schrijfbeveiliging staat aan. Het display leest alleen en wijzigt niets aan de verwarming.",
     "link_notConfigured": "Nog niet ingesteld",
     "link_wifiConnecting": "Verbinding met wifi maken",
+    "link_checking": "Gateway wordt gecontroleerd …",
+    "signedOut": "De aanmelding is verlopen of het display is opnieuw gestart.",
     "link_wifiFailed": "Geen wifi-verbinding. Controleer naam en wachtwoord.",
     "link_gatewayUnreachable": "De gateway antwoordt niet. Controleer adres en voeding.",
     "link_unauthorized": "De gateway weigert de API-sleutel.",

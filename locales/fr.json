@@ -392,6 +392,8 @@
     "lockBanner": "Mode test : la protection en écriture est active. L'écran lit seulement et ne change rien au chauffage.",
     "link_notConfigured": "Pas encore configuré",
     "link_wifiConnecting": "Connexion au Wi-Fi",
+    "link_checking": "Vérification de la passerelle …",
+    "signedOut": "La session a expiré ou l'écran a redémarré.",
     "link_wifiFailed": "Pas de connexion Wi-Fi. Vérifie le nom et le mot de passe.",
     "link_gatewayUnreachable": "La passerelle ne répond pas. Vérifie l'adresse et l'alimentation.",
     "link_unauthorized": "La passerelle refuse la clé API.",

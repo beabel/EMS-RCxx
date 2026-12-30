@@ -392,6 +392,8 @@
     "lockBanner": "Testovací režim: ochrana proti zápisu je zapnutá. Displej len číta a na kúrení nič nemení.",
     "link_notConfigured": "Zatiaľ nenastavené",
     "link_wifiConnecting": "Pripájanie k Wi-Fi",
+    "link_checking": "Brána sa kontroluje …",
+    "signedOut": "Prihlásenie vypršalo alebo sa displej reštartoval.",
     "link_wifiFailed": "Bez spojenia s Wi-Fi. Skontroluj názov a heslo.",
     "link_gatewayUnreachable": "Brána neodpovedá. Skontroluj adresu a napájanie.",
     "link_unauthorized": "Brána odmieta kľúč API.",

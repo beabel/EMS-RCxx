@@ -392,6 +392,8 @@
     "lockBanner": "Testbetrieb: Der Schreibschutz ist an. Das Display liest nur und ändert nichts an der Heizung.",
     "link_notConfigured": "Noch nicht eingerichtet",
     "link_wifiConnecting": "Verbindung zum WLAN wird aufgebaut",
+    "link_checking": "Das Gateway wird geprüft …",
+    "signedOut": "Die Anmeldung ist abgelaufen oder das Display hat neu gestartet.",
     "link_wifiFailed": "Keine Verbindung zum WLAN. Prüfe Name und Passwort.",
     "link_gatewayUnreachable": "Das Gateway antwortet nicht. Prüfe Adresse und Stromversorgung.",
     "link_unauthorized": "Das Gateway lehnt den API-Key ab.",

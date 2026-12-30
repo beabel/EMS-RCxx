@@ -392,6 +392,8 @@
     "lockBanner": "Test mode: write protection is on. The display only reads and changes nothing in the heating system.",
     "link_notConfigured": "Not set up yet",
     "link_wifiConnecting": "Connecting to WiFi",
+    "link_checking": "Checking the gateway …",
+    "signedOut": "Your session has expired or the display has restarted.",
     "link_wifiFailed": "No WiFi connection. Check name and password.",
     "link_gatewayUnreachable": "The gateway does not answer. Check its address and power supply.",
     "link_unauthorized": "The gateway rejects the API key.",

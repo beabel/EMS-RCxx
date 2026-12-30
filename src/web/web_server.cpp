@@ -124,6 +124,16 @@ esp_err_t refuse(httpd_req_t * req, int status, const char * body) {
     return ESP_FAIL;
 }
 
+/// Meldet jeden neuen Tiefststand. Läuft der Stapel über, startet das Display mitten in der Anfrage neu.
+void logStackReserve() {
+    static UBaseType_t lowest  = kStackSize;
+    const UBaseType_t  reserve = uxTaskGetStackHighWaterMark(nullptr);
+    if (reserve < lowest) {
+        lowest = reserve;
+        Serial.printf("Webserver: Stapelreserve %u\n", static_cast<unsigned>(reserve));
+    }
+}
+
 esp_err_t handleApi(httpd_req_t * req) {
     if (req->content_len > WebApi::kMaxBody) {
         return refuse(req, 413, R"({"error":"tooLarge"})");
@@ -149,6 +159,7 @@ esp_err_t handleApi(httpd_req_t * req) {
     Response      response;
     api->handle({req->method == HTTP_POST, path, headers.host, headers.origin, headers.cookie, body}, response);
     memset(body, 0, sizeof(body)); // kann Passwörter enthalten
+    logStackReserve();
     if (!response.cookie.empty()) {
         httpd_resp_set_hdr(req, "Set-Cookie", response.cookie.c_str());
     }

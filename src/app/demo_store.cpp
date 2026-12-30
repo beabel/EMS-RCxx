@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <memory>
 
 namespace app {
 
@@ -30,8 +31,11 @@ bool DemoStore::save(const Settings & value) {
     if (!active_ || value.gatewayHost[0] == '\0') { // ohne Adresse wurde alles zurückgesetzt
         return real_.save(value);
     }
-    const Settings before = real_.load();
-    Settings       next   = value;
+    // Auf dem Heap: Auch der Webserver speichert, und dessen Stapel ist klein.
+    const std::unique_ptr<Settings> stored(new Settings(real_.load()));
+    const std::unique_ptr<Settings> changed(new Settings(value));
+    const Settings &                before = *stored;
+    Settings &                      next   = *changed;
     copyView(before, next);
     if (!strcmp(value.gatewayHost, kHost)) {
         memcpy(next.gatewayHost, before.gatewayHost, sizeof(next.gatewayHost));

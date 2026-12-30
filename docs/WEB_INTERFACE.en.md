@@ -33,6 +33,10 @@ Then open http://localhost:8080, the setup code is `TESTCODE`. The WiFi network 
 
 `simulator_web_800x480` shows the same page for the 5" displays.
 
+After saving the gateway, the form shows whether it answers and accepts the API key. In the simulation the whole page is available without any setup. The display restarts when the simulation starts or ends, the page announces this and asks you to sign in again afterwards. A firmware file can also be uploaded during setup.
+
+The web server has an 8 KB stack. Copies of `Settings` in the endpoints therefore belong on the heap (`loadSettings()`), otherwise the display restarts while saving. The serial output reports every new low as “Webserver: Stapelreserve”.
+
 ## Displays for the whole heating system
 
 On the 5" displays the "Connection" tab has a "View" card instead of the choice of a heating circuit: what the display shows, your own names for the heating circuits and the room in which the display is mounted. During setup it is the last step. The rules are described in [USER_INTERFACE.en.md](USER_INTERFACE.en.md).

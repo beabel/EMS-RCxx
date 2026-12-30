@@ -392,6 +392,8 @@
     "lockBanner": "Modalità test: la protezione da scrittura è attiva. Il display legge soltanto e non cambia nulla nel riscaldamento.",
     "link_notConfigured": "Non ancora configurato",
     "link_wifiConnecting": "Connessione al Wi-Fi",
+    "link_checking": "Verifica del gateway …",
+    "signedOut": "La sessione è scaduta o il display si è riavviato.",
     "link_wifiFailed": "Nessuna connessione Wi-Fi. Controlla nome e password.",
     "link_gatewayUnreachable": "Il gateway non risponde. Controlla indirizzo e alimentazione.",
     "link_unauthorized": "Il gateway rifiuta la chiave API.",

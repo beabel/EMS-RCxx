@@ -180,6 +180,12 @@ void test_demo_keeps_real_settings() {
     TEST_ASSERT_TRUE(store.save(s));
     TEST_ASSERT_TRUE(store.restartNeeded());
     TEST_ASSERT_EQUAL_STRING("ems-esp.local", real.value.gatewayHost);
+
+    DemoStore chosen(real); // vorgewählter Heizkreis, bleibt aus den echten Einstellungen heraus
+    real.value.demo = 1;
+    chosen.begin(1);
+    TEST_ASSERT_EQUAL(1, chosen.load().circuit);
+    TEST_ASSERT_EQUAL(2, real.value.circuit);
 }
 
 void test_real_gateway_ends_the_demo() {

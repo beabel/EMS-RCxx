@@ -309,6 +309,11 @@ bool WebApi::loggedIn(const char * cookie) {
     return true;
 }
 
+/// Auf dem Heap: Mehrere Kopien übereinander passen nicht in den Stapel des Webservers.
+std::unique_ptr<app::Settings> WebApi::loadSettings() {
+    return std::unique_ptr<app::Settings>(new app::Settings(settings_.load()));
+}
+
 int WebApi::authorizeUpload(const Request & request) {
     if (!sameOrigin(request)) {
         return 403;
@@ -329,10 +334,9 @@ void WebApi::handle(const Request & request, Response & response) {
         response.status = fail(out, 400, "json");
     } else if (is(false, "/api/session")) {
         // Bewusst ohne Anmeldung, die Seite muss wissen, ob sie nach dem Passwort fragt.
-        const app::Settings settings = settings_.load();
-        out["loggedIn"]              = loggedIn(request.cookie);
-        out["ownPassword"]           = settings.webPassword[0] != '\0';
-        response.status              = 200;
+        out["loggedIn"]    = loggedIn(request.cookie);
+        out["ownPassword"] = loadSettings()->webPassword[0] != '\0';
+        response.status    = 200;
     } else if (is(true, "/api/login")) {
         response.status = login(in, out, response.cookie);
     } else if (!loggedIn(request.cookie)) {
@@ -352,7 +356,7 @@ void WebApi::handle(const Request & request, Response & response) {
     } else if (is(true, "/api/networks")) {
         response.status = network_.startScan() || network_.scanning() ? 200 : fail(out, 503, "scan");
     } else if (is(false, "/api/programs")) {
-        readPrograms(heating_.programs(), settings_.load(), out);
+        readPrograms(heating_.programs(), *loadSettings(), out);
         response.status = 200;
     } else if (is(true, "/api/programs/open") || is(true, "/api/programs/save")) {
         const char * error = nullptr;
@@ -434,7 +438,7 @@ int WebApi::checkPassword(const app::Settings & settings, const char * password,
 }
 
 int WebApi::login(JsonDocument & in, JsonDocument & out, std::string & cookie) {
-    const int result = checkPassword(settings_.load(), in["password"] | "", out);
+    const int result = checkPassword(*loadSettings(), in["password"] | "", out);
     if (result == 200) {
         startSession(cookie);
     }
@@ -449,7 +453,8 @@ int WebApi::logout(const Request & request, std::string & cookie) {
 
 int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocument & out) {
     const char *  password = in["password"] | "";
-    app::Settings settings = settings_.load();
+    const auto    stored   = loadSettings();
+    app::Settings & settings = *stored;
     if (strlen(password) < kMinPassword || strlen(password) > kMaxPassword) {
         return fail(out, 400, "passwordLength");
     }
@@ -466,10 +471,9 @@ int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocum
     }
     toHex(hash, sizeof(hash), settings.webPassword + 2 * kSaltSize);
     // Das Rechnen dauert. Was inzwischen am Display geändert wurde, darf nicht verloren gehen.
-    app::Settings latest = settings_.load();
-    copyText(latest.webPassword, settings.webPassword);
-    settings = latest;
-    if (!settings_.save(settings)) {
+    const auto latest = loadSettings();
+    copyText(latest->webPassword, settings.webPassword);
+    if (!settings_.save(*latest)) {
         return fail(out, 500, "save");
     }
     // Alle anderen Geräte abmelden
@@ -495,7 +499,8 @@ void addSensorUse(RoomReading & out, app::RemoteService * remote) {
 }
 
 int WebApi::status(JsonDocument & out) {
-    const app::Settings     settings = settings_.load();
+    const auto              stored   = loadSettings();
+    const app::Settings &   settings = *stored;
     const app::NetworkState net      = network_.state();
     const RoomReading       room     = room_();
     const app::Link         link     = heating_.link();
@@ -679,7 +684,8 @@ int WebApi::installUpdate(JsonDocument & in, JsonDocument & out) {
 // --- Einstellungen ---
 
 int WebApi::readSettings(JsonDocument & out) {
-    const app::Settings settings = settings_.load();
+    const auto            stored   = loadSettings();
+    const app::Settings & settings = *stored;
 
     out["wifiSsid"]          = copy(settings.wifiSsid);
     out["wifiPasswordSet"]   = settings.wifiPassword[0] != '\0';
@@ -725,9 +731,11 @@ int WebApi::readSettings(JsonDocument & out) {
 /// Übernimmt nur Felder, die in der Anfrage stehen, und nur alle zusammen oder keins.
 /// Passwort, Schlüssel und PIN: leer = unverändert, null = löschen.
 int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
-    const app::Settings before = settings_.load();
-    app::Settings       next   = before;
-    const char *        text   = nullptr;
+    const auto            stored  = loadSettings();
+    const app::Settings & before  = *stored;
+    const auto            changed = std::unique_ptr<app::Settings>(new app::Settings(before));
+    app::Settings &       next    = *changed;
+    const char *          text    = nullptr;
 
     if (!readField(in, "wifiSsid", sizeof(next.wifiSsid) - 1, text) || (text && !allowedChars(text, isPrintable))) {
         return fail(out, 400, "wifiSsid");
@@ -770,9 +778,9 @@ int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
         copyText(next.timeServer, text); // leer = automatisch
     }
 
-    core::SystemInfo info;
+    const std::unique_ptr<core::SystemInfo> info(new core::SystemInfo); // auf dem Heap wie loadSettings()
     if (!readInteger(in, "circuit", 0, core::kMaxHeatingCircuits, next.circuit)
-        || (next.circuit != before.circuit && next.circuit && heating_.system(info) && !info.hasHeatingCircuit(next.circuit))) {
+        || (next.circuit != before.circuit && next.circuit && heating_.system(*info) && !info->hasHeatingCircuit(next.circuit))) {
         return fail(out, 400, "circuit");
     }
 

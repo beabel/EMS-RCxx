@@ -392,6 +392,8 @@
     "lockBanner": "Tryb testowy: ochrona przed zapisem jest włączona. Wyświetlacz tylko odczytuje i niczego nie zmienia w ogrzewaniu.",
     "link_notConfigured": "Jeszcze nie skonfigurowano",
     "link_wifiConnecting": "Łączenie z Wi-Fi",
+    "link_checking": "Sprawdzanie bramki …",
+    "signedOut": "Sesja wygasła lub wyświetlacz uruchomił się ponownie.",
     "link_wifiFailed": "Brak połączenia Wi-Fi. Sprawdź nazwę i hasło.",
     "link_gatewayUnreachable": "Bramka nie odpowiada. Sprawdź adres i zasilanie.",
     "link_unauthorized": "Bramka odrzuca klucz API.",

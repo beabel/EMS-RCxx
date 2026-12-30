@@ -25,11 +25,12 @@ function currentTab(): Tab {
   return tabs.includes(name) ? name : 'status';
 }
 
-function Login({ session, onDone }: { session: Session; onDone: () => void }) {
+function Login({ session, signedOut, onDone }: { session: Session; signedOut: boolean; onDone: () => void }) {
   const [password, setPassword] = useState('');
   return (
     <main className="narrow">
       <h1>EMS-RCxx</h1>
+      {signedOut && <Notice>{t('signedOut')}</Notice>}
       <Card title={t('loginTitle')}>
         <Form
           submit={t('login')}
@@ -59,6 +60,7 @@ export function App() {
   const [status, setStatus] = useState<Status>();
   const [settings, setSettings] = useState<Settings>();
   const [offline, setOffline] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const [tab, setTab] = useState(currentTab);
 
   const load = useCallback(async () => {
@@ -69,6 +71,7 @@ export function App() {
         setStatus(await api.status());
       }
       setSession(next);
+      if (!next.loggedIn) setRestarting(false); // der Neustart ist durch
       setOffline(false);
     } catch {
       setOffline(true);
@@ -107,14 +110,28 @@ export function App() {
 
   const save = async (change: SettingsChange) => {
     await api.save(change);
+    // Das Display startet neu, wenn die Simulation beginnt oder endet, auch durch die Adresse eines Gateways.
+    if (settings) {
+      const sameHost = (change.gatewayHost ?? settings.gatewayHost) === settings.gatewayHost;
+      setRestarting((change.simulation ?? (settings.simulation && sameHost)) !== settings.simulation);
+    }
     await load();
   };
 
   if (!session) return <main className="narrow">{offline ? <Notice kind="warn">{t('offlineBanner')}</Notice> : <p>{t('loading')}</p>}</main>;
-  if (!session.loggedIn || !status || !settings) return <Login session={session} onDone={() => void load()} />;
+  if (!session.loggedIn || !status || !settings)
+    return <Login session={session} signedOut={!session.loggedIn && !!settings} onDone={() => void load()} />;
+  if (restarting)
+    return (
+      <main className="narrow">
+        <Notice kind="good">{t('updateRestart')}</Notice>
+      </main>
+    );
 
   const page = { status, settings, save };
-  const needsSetup = !settings.wifiSsid || !settings.gatewayHost || !(settings.wholePlant ? settings.viewChosen : settings.circuit);
+  // Die Simulation braucht keine Einrichtung, dort soll alles erreichbar sein.
+  const needsSetup =
+    !settings.simulation && (!settings.wifiSsid || !settings.gatewayHost || !(settings.wholePlant ? settings.viewChosen : settings.circuit));
   const banners = (
     <>
       {offline && <Notice kind="warn">{t('offlineBanner')}</Notice>}
@@ -145,7 +162,14 @@ export function App() {
             </a>
           ))}
         </div>
-        <button type="button" className="plain" onClick={() => void api.logout().finally(load)}>
+        <button
+          type="button"
+          className="plain"
+          onClick={() => {
+            setSettings(undefined);
+            void api.logout().finally(load);
+          }}
+        >
           {t('logout')}
         </button>
       </nav>
