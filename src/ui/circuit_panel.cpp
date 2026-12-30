@@ -47,7 +47,7 @@ void formatLocalTime(uint32_t localTime, char * out, size_t size) {
     snprintf(out, size, localTime ? "%02u:%02u" : "", minutes / 60, minutes % 60);
 }
 
-Status statusOf(app::Link link, const app::HomeValues & values) {
+Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant) {
     if (link != app::Link::Online) {
         // Den Rat, Name und Passwort zu prüfen, geben Einrichtung und Systemseite. Hier fehlt dafür der Platz.
         return {icon::kOffline, color::kWarning, link == app::Link::WifiFailed ? tr(Text::LinkNoWifiShort) : linkText(link), false};
@@ -57,8 +57,15 @@ Status statusOf(app::Link link, const app::HomeValues & values) {
         snprintf(text, sizeof(text), "%s %s", tr(Text::Fault), values.fault);
         return {icon::kWarning, color::kError, text, false};
     }
-    if (values.heating) {
+    const app::CircuitHeat circuit = wholePlant ? app::CircuitHeat::Unknown : values.circuitHeat;
+    if (circuit == app::CircuitHeat::Heating) {
         return {icon::kFire, color::kHeat, tr(Text::StatusHeating), true};
+    }
+    if (circuit == app::CircuitHeat::Idle) {
+        return {icon::kOk, color::kMuted, tr(Text::StatusCircuitIdle), true};
+    }
+    if (values.heating) {
+        return {icon::kFire, color::kHeat, tr(Text::StatusSourceHeating), true};
     }
     return {icon::kOk, color::kMuted, tr(Text::StatusIdle), true};
 }

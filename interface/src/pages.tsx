@@ -131,7 +131,7 @@ export function StatusPage({ status, settings }: PageProps) {
             <dl>
               <Row label={t('mode')}>{home.mode || t('unknown')}</Row>
               <SensorRow sensor={status.sensor} />
-              <Row label={t('heating')}>{yesNo(home.heating)}</Row>
+              {home.heating !== undefined ? <Row label={t('heating')}>{yesNo(home.heating)}</Row> : <Row label={t('sourceHeating')}>{yesNo(home.source ?? false)}</Row>}
             </dl>
           </Card>
         )}

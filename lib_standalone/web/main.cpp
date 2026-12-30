@@ -81,7 +81,7 @@ class Heating : public app::HeatingService {
     }
     app::HomeValues home() override {
         app::HomeValues v;
-        v.room = 21.3f, v.roomTarget = 21.5f, v.outdoor = 4.8f, v.hotWater = 55.1f, v.heating = true;
+        v.room = 21.3f, v.roomTarget = 21.5f, v.outdoor = 4.8f, v.hotWater = 55.1f, v.heating = true, v.circuitHeat = app::CircuitHeat::Heating;
         strcpy(v.mode, "auto");
         return v;
     }

@@ -154,7 +154,7 @@ void HomePage::tick() {
     }
     setText(name_, settings.circuit ? text : "");
 
-    Status status = statusOf(link, values_);
+    Status status = statusOf(link, values_, false);
     core::SystemInfo system;
     // Ohne Regler, etwa nur mit Kessel oder Wärmepumpe, gibt es nichts zu wählen.
     if (link == app::Link::Online && settings.circuit == 0 && services().heating.system(system) && system.heatingCircuits) {

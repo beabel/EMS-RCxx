@@ -73,6 +73,7 @@ On 320×240 the state of WiFi and gateway is shown at the top right of the main 
 - A vacation period cannot be deleted through the gateway. „Beenden“ (end) therefore moves it into the past.
 - After the PIN has been entered, the installer level stays open for five minutes without operation. After five wrong entries it is locked for one minute.
 - If a changed target temperature only applies until the next switching point, a ✕ stands in front of it. Tapping it cancels the change and the schedule applies again. This is available for RC300, RC310 and related controllers. For the RC35 it is not established how to cancel the temperature.
+- "Heating now" applies to the circuit shown: it requests heat (`targetflowtemp`) and the heat source is running. If it requests none, it says "Circuit is idle". If the controller does not report this, and on the overview of the 5" displays, it says "Heat source is on".
 - "Off" as target temperature means: the controller reports 0 and is not heating the circuit right now.
 - With `TEST_SAFE_MODE` the display reports „Testbetrieb“ (test mode) on changes and sends nothing to the heating system.
 

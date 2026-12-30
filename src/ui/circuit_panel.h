@@ -18,7 +18,7 @@ struct Status {
     const char * text; ///< gilt, solange "values" lebt
     bool         normal;
 };
-Status statusOf(app::Link link, const app::HomeValues & values);
+Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant); ///< wholePlant: ohne Bezug auf einen Heizkreis
 
 void formatDegrees(float value, char * out, size_t size); ///< "21,5°", bei NAN ein Strich
 void formatOutdoor(float value, char * out, size_t size); ///< "Außen 7,2°", bei NAN leer

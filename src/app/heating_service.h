@@ -31,6 +31,14 @@ enum class Link : uint8_t {
     Online,
 };
 
+/// Ob ein Heizkreis gerade Wärme bekommt. Ein laufender Kessel allein sagt das nicht, er kann für einen anderen Kreis heizen.
+enum class CircuitHeat : uint8_t {
+    Unknown, ///< Der Regler meldet keine berechnete Vorlauftemperatur
+    Idle,    ///< fordert keine Wärme an
+    Waiting, ///< fordert Wärme an, der Wärmeerzeuger macht aber gerade Pause
+    Heating,
+};
+
 /// Werte der Hauptansicht für den gewählten Heizkreis. NAN oder leer = Anlage meldet den Wert nicht.
 /// Temperaturen in der Einheit des Gateways, siehe SystemInfo::fahrenheit.
 struct HomeValues {
@@ -44,7 +52,8 @@ struct HomeValues {
     float humidity           = NAN; ///< %
     char  mode[24]           = {};  ///< Betriebsart in der Sprache des Gateways
     char  fault[80]          = {};  ///< Störung im Klartext, leer = keine
-    bool  heating            = false;
+    bool  heating            = false; ///< Der Wärmeerzeuger heizt, egal für welchen Heizkreis
+    CircuitHeat circuitHeat  = CircuitHeat::Unknown;
 
     bool  untilNextPoint = false; ///< Eine geänderte Wunschtemperatur gilt jetzt nur bis zum nächsten Schaltpunkt
     bool  overridden     = false; ///< Die Wunschtemperatur wurde so geändert, auch am Regler selbst

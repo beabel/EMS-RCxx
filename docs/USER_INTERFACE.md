@@ -73,6 +73,7 @@ Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptsei
 - Ein Urlaubszeitraum lässt sich über das Gateway nicht löschen. „Beenden“ setzt ihn deshalb in die Vergangenheit.
 - Die Fachmann-Ebene bleibt nach der PIN fünf Minuten ohne Bedienung offen. Nach fünf falschen Eingaben ist sie eine Minute gesperrt.
 - Gilt eine geänderte Wunschtemperatur nur bis zum nächsten Schaltpunkt, steht ein ✕ davor. Tippen darauf hebt sie auf, dann gilt wieder das Zeitprogramm. Das gibt es bei RC300, RC310 und verwandten Reglern. Beim RC35 ist nicht belegt, wie sich die Temperatur aufheben lässt.
+- „Heizt gerade“ gilt für den angezeigten Heizkreis: Er fordert Wärme an (`targetflowtemp`) und der Wärmeerzeuger heizt. Fordert er keine an, steht dort „Heizkreis ruht“. Meldet der Regler das nicht, und auf der Übersicht der 5"-Displays, steht „Wärmeerzeuger heizt“.
 - „Aus“ als Wunschtemperatur heißt: Der Regler meldet 0, er heizt den Kreis gerade nicht.
 - Mit `TEST_SAFE_MODE` meldet das Display bei Änderungen „Testbetrieb“ und sendet nichts an die Heizung.
 

@@ -499,6 +499,29 @@ void test_changed_target_is_temporary_only_where_the_controller_can() {
     TEST_ASSERT_EQUAL(0, run("auto", "0", "67")); // RC30: ändert die Tagestemperatur
 }
 
+void test_boiler_heating_for_another_circuit() {
+    const auto state = [](const char * flow, bool boiler = true) {
+        Plant plant;
+        if (flow) {
+            std::string & all = plant.gateway.deviceEntities[0].second;
+            all.pop_back();
+            all += "," + entity("hc1.targetflowtemp", (std::string(R"("type":"number","writeable":false,"value":)") + flow).c_str()) + "}";
+        }
+        if (!boiler) {
+            std::string & all = plant.gateway.deviceEntities[1].second;
+            all.replace(all.find("\"an\""), 4, "\"aus\"");
+        }
+        plant.run(5000);
+        TEST_ASSERT_EQUAL(boiler, plant.service.home().heating);
+        return plant.service.home().circuitHeat;
+    };
+    TEST_ASSERT_TRUE(state("41") == CircuitHeat::Heating);
+    TEST_ASSERT_TRUE(state("0") == CircuitHeat::Idle);
+    TEST_ASSERT_TRUE(state("5") == CircuitHeat::Idle);
+    TEST_ASSERT_TRUE(state("41", false) == CircuitHeat::Waiting);
+    TEST_ASSERT_TRUE(state(nullptr) == CircuitHeat::Unknown);
+}
+
 void test_controller_reports_zero_while_temporary_target_is_set() {
     const auto target = [](const char * selected, const char * temporary) {
         Plant         plant;
@@ -877,6 +900,7 @@ void run_connection_tests() {
     RUN_TEST(test_week_program_is_read_when_available);
     RUN_TEST(test_changed_target_is_temporary_only_where_the_controller_can);
     RUN_TEST(test_temporary_target_can_be_ended_only_where_the_effect_is_known);
+    RUN_TEST(test_boiler_heating_for_another_circuit);
     RUN_TEST(test_controller_reports_zero_while_temporary_target_is_set);
     RUN_TEST(test_write_is_blocked_in_safe_mode);
     RUN_TEST(test_write_is_never_caught_up_later);

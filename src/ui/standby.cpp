@@ -86,7 +86,7 @@ void updateStandby(lv_obj_t * standby, bool clock) {
     formatOutdoor(online ? values.outdoor : NAN, text, sizeof(text));
     show(lv_obj_get_child(standby, 2), text);
 
-    const Status status = statusOf(link, values);
+    const Status status = statusOf(link, values, true);
     text[0]             = '\0';
     if (!status.normal) {
         snprintf(text, sizeof(text), "%s %s", status.icon, status.text);

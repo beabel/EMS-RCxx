@@ -330,7 +330,7 @@ void OverviewPage::tick() {
         setText(date_, line);
     }
 
-    const Status status = statusOf(link, common_);
+    const Status status = statusOf(link, common_, true);
     setText(statusIcon_, status.icon);
     setColor(statusIcon_, status.color);
     setText(statusText_, status.text);

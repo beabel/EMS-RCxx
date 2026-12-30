@@ -55,7 +55,7 @@ export interface Status {
     /** Vorhandene Teile der Anlage als Bits, nur auf Displays für die ganze Anlage. Bedeutung siehe ui::Part */
     parts?: number;
   };
-  home?: { room?: number; target?: number; outdoor?: number; hotWater?: number; mode: string; fault: string; heating: boolean };
+  home?: { room?: number; target?: number; outdoor?: number; hotWater?: number; mode: string; fault: string; /** dieser Heizkreis */ heating?: boolean; /** der Wärmeerzeuger, wenn der Regler für den Heizkreis nichts meldet */ source?: boolean };
   overview?: Overview;
   curve?: Curve;
 }

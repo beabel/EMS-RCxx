@@ -631,6 +631,7 @@ void DemoGateway::simulate() {
         }
         heating_ = heating_ || warmer;
         set("thermostat", "hc.currtemp", hc, room);
+        set("thermostat", "hc.targetflowtemp", hc, warmer ? 41.0f : 0.0f, 0);
         set("mixer", "hc.pumpstatus", hc, warmer ? "true" : "false");
         set("mixer", "hc.flowtemphc", hc, warmer ? 41.0f : 27.0f);
     }

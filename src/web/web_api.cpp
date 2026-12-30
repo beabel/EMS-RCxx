@@ -625,7 +625,11 @@ int WebApi::status(JsonDocument & out) {
         setNumber(home, "hotWater", values.hotWater);
         home["mode"]    = copy(values.mode);
         home["fault"]   = copy(values.fault);
-        home["heating"] = values.heating;
+        if (values.circuitHeat == app::CircuitHeat::Unknown) {
+            home["source"] = values.heating;
+        } else {
+            home["heating"] = values.circuitHeat == app::CircuitHeat::Heating;
+        }
         writeAdvice(out["curve"].to<JsonObject>(), curve_.advice());
     }
     return 200;

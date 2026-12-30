@@ -648,6 +648,12 @@ void HeatingServiceImpl::readCircuitValues(uint8_t hc, JsonObjectConst circuit, 
     }
     values.endTemporary = values.overridden ? range.endTemporary : NAN;
     values.vacation       = isOn(circuit["vacationmode"]);
+
+    // Ruht der Kreis, melden die Regler 0 oder wenige Grad. Unter 15 °C kann kein Vorlauf einen Raum heizen.
+    const float flow = circuit["targetflowtemp"] | NAN;
+    if (!std::isnan(flow)) {
+        values.circuitHeat = flow < (found_.fahrenheit ? 59 : 15) ? CircuitHeat::Idle : values.heating ? CircuitHeat::Heating : CircuitHeat::Waiting;
+    }
 }
 
 void HeatingServiceImpl::pollHome(uint32_t now) {
@@ -663,7 +669,7 @@ void HeatingServiceImpl::pollHome(uint32_t now) {
             continue;
         }
         snprintf(name, sizeof(name), "hc%u", static_cast<unsigned>(hc % 10));
-        for (const char * value : {"currtemp", "seltemp", "mode", "airhumidity", "tempautotemp", "vacationmode"}) {
+        for (const char * value : {"currtemp", "seltemp", "mode", "airhumidity", "tempautotemp", "vacationmode", "targetflowtemp"}) {
             filter[name][value] = true;
         }
     }
