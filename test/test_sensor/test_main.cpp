@@ -294,7 +294,9 @@ void test_service_reports_loss_and_recovery() {
     TEST_ASSERT_LESS_THAN(10000, state.ageMs);
 
     plug(d.bus, Part::None);
-    d.run(30);
+    d.run(25);
+    TEST_ASSERT_TRUE(d.health() == SensorHealth::Ok); // Fehlversuche sind noch kein Ausfall
+    d.run(20);
     state = d.service.state(d.now);
     TEST_ASSERT_TRUE(state.health == SensorHealth::Failed);
     TEST_ASSERT_TRUE(state.model == SensorModel::Sht3x);
@@ -307,6 +309,36 @@ void test_service_reports_loss_and_recovery() {
     plug(d.bus, Part::Sht3x, kSht);
     d.run(10);
     TEST_ASSERT_TRUE(d.health() == SensorHealth::Ok);
+}
+
+void test_failed_read_is_repeated_soon() {
+    Device d;
+    plug(d.bus, Part::Dht, kDht22);
+    d.run(3);
+    TEST_ASSERT_EQUAL(1, d.service.state(d.now).good);
+    plug(d.bus, Part::None);
+    d.run(10);
+    TEST_ASSERT_GREATER_OR_EQUAL(1, d.service.state(d.now).failed);
+    plug(d.bus, Part::Dht, kDht22);
+    d.run(4); // nicht erst nach weiteren 10 s
+    TEST_ASSERT_EQUAL(2, d.service.state(d.now).good);
+    TEST_ASSERT_TRUE(d.health() == SensorHealth::Ok);
+}
+
+void test_dht_recording_becomes_intervals() {
+    const auto symbol = [](uint32_t level, uint32_t first, uint32_t second) { return level << 15 | first | (level ^ 1) << 31 | second << 16; };
+    uint16_t   us[4];
+    // Aufnahme beginnt mit dem Loslassen (HIGH), am Ende steht Dauer 0
+    const uint32_t high[] = {symbol(1, 30, 80), symbol(1, 80, 50), symbol(1, 26, 50), symbol(1, 70, 50), symbol(1, 0, 0)};
+    TEST_ASSERT_EQUAL(3, core::dhtIntervals(high, 5, us, 4));
+    TEST_ASSERT_EQUAL(160, us[0]);
+    TEST_ASSERT_EQUAL(76, us[1]);
+    TEST_ASSERT_EQUAL(120, us[2]);
+    // Aufnahme beginnt mit der Antwort (LOW)
+    const uint32_t low[] = {symbol(0, 80, 80), symbol(0, 50, 26), symbol(0, 50, 0)};
+    TEST_ASSERT_EQUAL(2, core::dhtIntervals(low, 3, us, 4));
+    TEST_ASSERT_EQUAL(76, us[1]);
+    TEST_ASSERT_EQUAL(1, core::dhtIntervals(low, 3, us, 1)); // nie über das Feld hinaus
 }
 
 void test_service_follows_settings() {
@@ -482,6 +514,8 @@ int main() {
     RUN_TEST(test_offsets_are_limited_and_apply_at_once);
     RUN_TEST(test_reading_newer_than_now_counts_as_fresh);
     RUN_TEST(test_service_reports_loss_and_recovery);
+    RUN_TEST(test_failed_read_is_repeated_soon);
+    RUN_TEST(test_dht_recording_becomes_intervals);
     RUN_TEST(test_service_follows_settings);
     RUN_TEST(test_job_writes_nothing_on_its_own);
     RUN_TEST(test_job_runs_a_full_cycle);

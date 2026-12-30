@@ -66,6 +66,24 @@ const char * sensorModelName(SensorModel model) {
     return "";
 }
 
+uint8_t dhtIntervals(const uint32_t * symbols, size_t count, uint16_t * us, uint8_t max) {
+    uint8_t  used = 0;
+    uint16_t low  = 0;
+    for (size_t i = 0; i < count * 2 && used < max; i++) {
+        const uint16_t part     = static_cast<uint16_t>(symbols[i / 2] >> (i % 2 * 16));
+        const uint16_t duration = part & 0x7FFF;
+        if (duration == 0) {
+            break;
+        }
+        if (!(part & 0x8000)) {
+            low = duration;
+        } else if (low > 0) { // vor der ersten fallenden Flanke liegt nur das Loslassen der Leitung
+            us[used++] = low + duration;
+        }
+    }
+    return used;
+}
+
 void RoomSensorDriver::configure(SensorType type, int8_t dataPin) {
     wanted_    = type;
     wantedPin_ = dataPin >= 0 && (dataPin == pinA_ || dataPin == pinB_) ? dataPin : -1;

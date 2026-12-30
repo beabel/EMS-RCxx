@@ -24,7 +24,7 @@ void RoomSensorService::applySettings() {
 
 void RoomSensorService::poll(uint32_t now) {
     applySettings();
-    if (type_ == SensorType::None || (!measured_ && now < kPowerUpMs) || (measured_ && now - lastMeasureAt_ < kPollIntervalMs)) {
+    if (type_ == SensorType::None || (!measured_ && now < kPowerUpMs) || (measured_ && now - lastMeasureAt_ < interval_)) {
         return;
     }
     measured_      = true;
@@ -34,16 +34,19 @@ void RoomSensorService::poll(uint32_t now) {
     const std::lock_guard<std::mutex> lock(mutex_);
     status_.model   = driver_.model();
     status_.dataPin = driver_.dataPin();
-    switch (result) {
-    case core::SensorManager::Update::Ok:
+    interval_       = kPollIntervalMs;
+    if (result == core::SensorManager::Update::Ok) {
         status_.health = SensorHealth::Ok;
-        break;
-    case core::SensorManager::Update::Implausible:
+        status_.good++;
+        return;
+    }
+    status_.failed++;
+    if (status_.health == SensorHealth::Ok && manager_.temperatureAge(now) < kFailedAfterMs) {
+        interval_ = kRetryMs; // einzelne Fehlversuche sind normal, vor allem beim DHT
+    } else if (result == core::SensorManager::Update::Implausible) {
         status_.health = SensorHealth::Implausible;
-        break;
-    case core::SensorManager::Update::ReadFailed:
+    } else {
         status_.health = status_.model == core::SensorModel::None ? SensorHealth::NotFound : SensorHealth::Failed;
-        break;
     }
 }
 

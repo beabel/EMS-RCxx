@@ -4,7 +4,7 @@
 
 The sensor is optional. Without it the display is purely a control unit. With it the display shows the room values and, only if explicitly requested, can pass them to the heating system as a remote thermostat, see [CORE_LOGIC.en.md](CORE_LOGIC.en.md).
 
-None of this has been checked on real hardware yet. Evaluation, search and sequence have been tested on the PC with simulated sensors.
+On real hardware, DHT11 and DHT22 have run on the 2.8" board so far. All other sensors have only been tested on the PC with simulated answers.
 
 ## Supported sensors
 
@@ -39,6 +39,8 @@ On 5" displays with more than three heating circuits the line is missing on the 
 ## Measurement
 
 - A measurement is taken every 10 seconds in a task of its own (`src/hal/room_sensor.cpp`). The display does not stutter while this happens.
+- The RMT unit of the ESP32 measures the pulses of the DHT in hardware, so Wi-Fi and display do not distort the timing.
+- After a failed attempt the next measurement follows after about 3 seconds.
 - Answers with a wrong checksum do not count.
 - Temperatures outside 0 to 50 °C do not count. This also drops the error values of the DS18B20 (85 and -127 °C).
 - A jump of more than 3 K only counts once the next measurement confirms it.
@@ -50,8 +52,10 @@ On 5" displays with more than three heating circuits the line is missing on the 
 | --- | --- |
 | `Off` | switched off in the settings |
 | `NotFound` | no sensor has answered |
-| `Ok` | last measurement valid |
-| `Failed` | was there, but no longer answers or only with errors |
+| `Ok` | valid measurement within the last 30 seconds, single failed attempts do not count as a failure |
+| `Failed` | was there, but has not answered for 30 seconds or only with errors |
 | `Implausible` | answers, but the values are not credible |
 
 The last valid value is kept for 4 minutes at most, after that there is none. Only new measurements go to the gateway.
+
+Every minute the serial port shows how many measurements succeeded and failed. If many fail, a pull-up of 4.7 to 10 kΩ between data line and 3.3 V and a short cable usually help with a DHT.

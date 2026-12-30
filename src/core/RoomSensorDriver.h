@@ -17,6 +17,10 @@ constexpr bool sensorMeasuresHumidity(SensorModel model) {
     return model != SensorModel::None && model != SensorModel::Ds18b20 && model != SensorModel::Bmp280;
 }
 
+/// Rechnet eine Aufnahme der RMT-Einheit in Abstände der fallenden Flanken um. Jedes Symbol enthält zwei Abschnitte
+/// zu 16 Bit, den ersten unten: Bit 15 = Pegel, darunter die Dauer in µs. Dauer 0 = Ende der Aufnahme.
+uint8_t dhtIntervals(const uint32_t * symbols, size_t count, uint16_t * us, uint8_t max);
+
 /// Einfache Leitungsbefehle: auf dem ESP32 in src/hal/room_sensor.cpp, in den Tests simuliert.
 class SensorBus {
   public:
@@ -41,7 +45,7 @@ class SensorBus {
 /// braucht also keinen Neustart. read() blockiert bis zu einer Sekunde (DS18B20), beim Suchen bis zu drei.
 class RoomSensorDriver : public RoomSensor {
   public:
-    static constexpr uint8_t kSearchAfterFailures = 6;
+    static constexpr uint8_t kSearchAfterFailures = 12; ///< rund eine Minute, siehe RoomSensorService::kRetryMs
 
     /// pinA und pinB sind die Sensorpins des Boards, -1 = nicht vorhanden. Andere Pins werden nie angesteuert.
     RoomSensorDriver(SensorBus & bus, int8_t pinA, int8_t pinB)

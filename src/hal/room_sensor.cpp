@@ -2,25 +2,22 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <driver/gpio.h>
+#include <esp32-hal-rmt.h>
 
 #include "board.h"
 
 namespace {
 
-// ---- DHT: Flanken per Interrupt mitschreiben. Interrupts bleiben an, das RGB-Display läuft also ungestört weiter. ----
+// ---- DHT: Die RMT-Einheit misst die Pulse in Hardware. Per Interrupt verfälscht das WLAN die Zeiten. ----
 
-constexpr uint8_t kMaxEdges = 48;
+constexpr uint32_t kDhtTickHz   = 1000000; // 1 Takt = 1 µs
+constexpr uint16_t kDhtIdleUs   = 1000;    // so lange Ruhe beendet die Aufnahme, die längste Pause im Signal hat rund 200 µs
+constexpr uint8_t  kDhtGlitchUs = 2;       // kürzere Störungen überhört die Hardware
+constexpr size_t   kDhtSymbols  = 48;      // eine Antwort braucht 43, der kleinste Speicherblock (ESP32-S3) fasst 48
 
-volatile uint32_t edges[kMaxEdges];
-volatile uint8_t  edgeCount = 0;
-
-void ARDUINO_ISR_ATTR onFallingEdge() {
-    const uint8_t count = edgeCount;
-    if (count < kMaxEdges) {
-        edges[count] = micros();
-        edgeCount    = count + 1;
-    }
-}
+constexpr uint32_t kReportMs = 60 * 1000;
+uint8_t            lastDhtPulses = 0; // für die Diagnosezeile, nur im Sensor-Task benutzt
 
 // ---- 1-Wire: Nur die wenigen µs eines Bits sind gegen Unterbrechung geschützt. ----
 
@@ -56,23 +53,33 @@ void openDrain(int8_t pin) {
 class GpioSensorBus : public core::SensorBus {
   public:
     uint8_t dhtPulses(int8_t pin, uint16_t * us, uint8_t max) override {
-        openDrain(pin);
-        digitalWrite(pin, LOW);
-        delay(20); // der DHT11 braucht mindestens 18 ms
-        edgeCount = 0;
-        digitalWrite(pin, HIGH);
-        delayMicroseconds(5);
-        attachInterrupt(pin, onFallingEdge, FALLING);
-        delay(10); // die Antwort dauert höchstens 6 ms
-        detachInterrupt(pin);
-
-        const uint8_t count = edgeCount > 0 ? edgeCount - 1 : 0;
-        const uint8_t used  = count < max ? count : max;
-        for (uint8_t i = 0; i < used; i++) {
-            const uint32_t gap = edges[i + 1] - edges[i];
-            us[i]              = gap < UINT16_MAX ? gap : UINT16_MAX;
+        const gpio_num_t gpio = static_cast<gpio_num_t>(pin);
+        rmt_data_t       symbols[kDhtSymbols];
+        size_t           count = kDhtSymbols;
+        lastDhtPulses          = 0;
+        if (!rmtInit(pin, RMT_RX_MODE, RMT_MEM_NUM_BLOCKS_1, kDhtTickHz)) {
+            return 0;
         }
-        return used;
+        // Nicht über pinMode(): Das nähme der RMT-Einheit den Pin wieder weg.
+        gpio_set_level(gpio, 1);
+        gpio_set_pull_mode(gpio, GPIO_PULLUP_ONLY);
+        gpio_set_direction(gpio, GPIO_MODE_INPUT_OUTPUT_OD);
+        gpio_set_level(gpio, 0);
+        delay(20); // der DHT11 braucht mindestens 18 ms
+        const bool started = rmtSetRxMaxThreshold(pin, kDhtIdleUs) && rmtSetRxMinThreshold(pin, kDhtGlitchUs) && rmtReadAsync(pin, symbols, &count);
+        gpio_set_level(gpio, 1);
+        delay(12); // die Antwort dauert höchstens 6 ms, dazu die Ruhe am Ende
+        const bool done = started && rmtReceiveCompleted(pin);
+        rmtDeinit(pin); // immer: gibt den Kanal frei und beendet Schreibzugriffe auf symbols
+        if (!done) {
+            return 0;
+        }
+        uint32_t raw[kDhtSymbols];
+        for (size_t i = 0; i < count; i++) {
+            raw[i] = symbols[i].val;
+        }
+        lastDhtPulses = core::dhtIntervals(raw, count, us, max);
+        return lastDhtPulses;
     }
 
     bool oneWireReset(int8_t pin) override {
@@ -129,9 +136,25 @@ class GpioSensorBus : public core::SensorBus {
     }
 };
 
-void sensorTask(void * service) {
+/// Einmal je Minute, passend zur Zeile in diagnostics.cpp. Ein DHT liefert 41 bis 42 Pulse, 0 heißt: keine Antwort.
+void report(const app::SensorState & state) {
+    if (state.model != core::SensorModel::None) {
+        Serial.printf("Raumsensor: %s an Pin %d, Messungen gut %u, gescheitert %u, letzter Wert vor %u s, Pulse zuletzt %u, Stapelreserve %u\n",
+                      core::sensorModelName(state.model), state.dataPin, static_cast<unsigned>(state.good), static_cast<unsigned>(state.failed),
+                      static_cast<unsigned>(state.ageMs / 1000), static_cast<unsigned>(lastDhtPulses),
+                      static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+    }
+}
+
+void sensorTask(void * parameter) {
+    auto &   service  = *static_cast<app::RoomSensorService *>(parameter);
+    uint32_t reportAt = millis();
     for (;;) {
-        static_cast<app::RoomSensorService *>(service)->poll(millis());
+        service.poll(millis());
+        if (millis() - reportAt >= kReportMs) {
+            reportAt = millis();
+            report(service.state(reportAt));
+        }
         delay(1000);
     }
 }

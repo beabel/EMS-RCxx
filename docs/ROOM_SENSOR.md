@@ -4,7 +4,7 @@ Deutsch | [English](ROOM_SENSOR.en.md)
 
 Der Sensor ist optional. Ohne ihn ist das Display eine reine Bedieneinheit. Mit ihm zeigt es die Raumwerte an und kann sie auf ausdrücklichen Wunsch als Fernthermostat an die Heizung geben, siehe [CORE_LOGIC.md](CORE_LOGIC.md).
 
-An echter Hardware ist noch nichts davon geprüft. Getestet sind Auswertung, Suche und Ablauf am PC mit simulierten Sensoren.
+An echter Hardware liefen bisher DHT11 und DHT22 am 2,8"-Board. Alle anderen Sensoren sind nur am PC mit simulierten Antworten getestet.
 
 ## Unterstützte Sensoren
 
@@ -39,6 +39,8 @@ Auf 5"-Displays mit mehr als drei Heizkreisen fehlt die Zeile auf der Startseite
 ## Messung
 
 - Gemessen wird alle 10 Sekunden in einem eigenen Task (`src/hal/room_sensor.cpp`). Das Display stockt dabei nicht.
+- Die Pulse des DHT misst die RMT-Einheit des ESP32 in Hardware. WLAN und Anzeige verfälschen die Zeiten so nicht.
+- Nach einem Fehlversuch folgt die nächste Messung schon nach rund 3 Sekunden.
 - Antworten mit falscher Prüfsumme zählen nicht.
 - Temperaturen außerhalb von 0 bis 50 °C zählen nicht. Damit fallen auch die Fehlerwerte des DS18B20 (85 und -127 °C) weg.
 - Ein Sprung um mehr als 3 K gilt erst, wenn die nächste Messung ihn bestätigt.
@@ -50,8 +52,10 @@ Auf 5"-Displays mit mehr als drei Heizkreisen fehlt die Zeile auf der Startseite
 | --- | --- |
 | `Off` | in den Einstellungen abgeschaltet |
 | `NotFound` | kein Sensor hat sich gemeldet |
-| `Ok` | letzte Messung gültig |
-| `Failed` | war da, antwortet aber nicht mehr oder nur fehlerhaft |
+| `Ok` | gültige Messung in den letzten 30 Sekunden, einzelne Fehlversuche zählen nicht als Ausfall |
+| `Failed` | war da, antwortet aber seit 30 Sekunden nicht mehr oder nur fehlerhaft |
 | `Implausible` | antwortet, die Werte sind aber unglaubwürdig |
 
 Der letzte gültige Wert bleibt höchstens 4 Minuten stehen, danach gibt es keinen mehr. An das Gateway gehen nur neue Messungen.
+
+Auf der seriellen Schnittstelle steht jede Minute, wie viele Messungen gelungen und gescheitert sind. Scheitern viele, helfen beim DHT meist ein Pull-up von 4,7 bis 10 kΩ zwischen Datenleitung und 3,3 V und ein kurzes Kabel.
