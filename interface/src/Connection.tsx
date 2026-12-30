@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 import { api, type Networks, type Settings, type SettingsChange, type Status } from './api';
-import { Card, Check, Field, Form, Notice, Select } from './components';
+import { Card, Check, Columns, Field, Form, Notice, Select } from './components';
 import { t } from './i18n';
 
 /** Bits wie ui::Part im Display */
@@ -193,15 +193,19 @@ export function ConnectionPage(props: PageProps) {
   return (
     <>
       <LinkState status={props.status} />
-      <Card title={t('wifi')}>
-        <WifiForm {...props} />
-      </Card>
-      <Card title={t('gateway')}>
-        <GatewayForm {...props} />
-      </Card>
-      <Card title={t(props.settings.wholePlant ? 'view' : 'circuit')}>
-        {props.settings.wholePlant ? <ViewForm {...props} /> : <CircuitForm {...props} />}
-      </Card>
+      <Columns>
+        <>
+          <Card title={t('wifi')}>
+            <WifiForm {...props} />
+          </Card>
+          <Card title={t('gateway')}>
+            <GatewayForm {...props} />
+          </Card>
+        </>
+        <Card title={t(props.settings.wholePlant ? 'view' : 'circuit')}>
+          {props.settings.wholePlant ? <ViewForm {...props} /> : <CircuitForm {...props} />}
+        </Card>
+      </Columns>
     </>
   );
 }

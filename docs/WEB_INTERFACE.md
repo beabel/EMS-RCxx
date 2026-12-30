@@ -18,6 +18,8 @@ Die Seite im Display dient der Einrichtung, dem Status und der Wartung. Heizungs
 
 Unter jeder Seite stehen nach der Einrichtung Links zum Spenden. Es sind reine Links, die Seite lädt nichts von fremden Servern. Dieselben Ziele stehen in `.github/FUNDING.yml` und in der README.
 
+In breiten Fenstern stehen die Karten nebeneinander, am Handy untereinander.
+
 Im Bündel steckt Preact statt React, der Quellcode bleibt React.
 
 ## Am PC ausprobieren
@@ -34,6 +36,8 @@ Danach http://localhost:8080 öffnen, der Einrichtungscode ist `TESTCODE`. Das W
 ## Displays für die ganze Anlage
 
 Auf den 5"-Displays steht unter „Verbindung“ statt der Wahl eines Heizkreises die Karte „Anzeige“: was das Display zeigt, eigene Namen der Heizkreise und der Raum, in dem das Display hängt. In der Einrichtung ist sie der letzte Schritt. Die Regeln dazu stehen in [USER_INTERFACE.md](USER_INTERFACE.md).
+
+Die Übersicht zeigt dort alle Heizkreise, Warmwasser, Wärmeerzeuger und Solar, ohne das unter „Anzeige“ Abgewählte. Die Werte stehen in `/api/status` unter `overview`. Das 2,8"-Display zeigt nur seinen Heizkreis.
 
 - `hiddenCircuits` und `hiddenParts` sind Bitmasken des Abgewählten, `circuitNames` enthält immer alle acht Namen mit je höchstens 16 Byte.
 - Auf dem 2,8"-Display gibt es diese Felder nicht, Schreiben lehnt es ab.

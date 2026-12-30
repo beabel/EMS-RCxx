@@ -56,7 +56,19 @@ export interface Status {
     parts?: number;
   };
   home?: { room?: number; target?: number; outdoor?: number; hotWater?: number; mode: string; fault: string; heating: boolean };
+  overview?: Overview;
   curve?: Curve;
+}
+
+/** Ganze Anlage ohne das Abgewählte, nur auf Displays für die ganze Anlage */
+export interface Overview {
+  outdoor?: number;
+  fault: string;
+  circuits: { id: number; room?: number; target?: number; humidity?: number; mode: string; vacation: boolean }[];
+  hotWater?: { current?: number; target?: number; heating: boolean };
+  generator?: { flow?: number; pressure?: number; heating: boolean };
+  /** today in Wh */
+  solar?: { collector?: number; today?: number };
 }
 
 export interface Settings {

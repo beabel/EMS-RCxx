@@ -13,6 +13,16 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
+/** Zwei Spalten in breiten Fenstern, sonst untereinander */
+export function Columns({ children }: { children: [ReactNode, ReactNode] }) {
+  return (
+    <div className="columns">
+      <div className="stack">{children[0]}</div>
+      <div className="stack">{children[1]}</div>
+    </div>
+  );
+}
+
 export function Notice({ kind = 'info', children }: { kind?: 'info' | 'warn' | 'good'; children: ReactNode }) {
   return (
     <div className={`notice ${kind}`} role="status">

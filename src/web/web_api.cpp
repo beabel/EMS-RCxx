@@ -541,6 +541,9 @@ int WebApi::status(JsonDocument & out) {
     if (board_.role == hal::DeviceRole::System) {
         system["parts"] = ui::availableParts(info, heating_.plant().hasHotWater); // Bits wie ui::Part
     }
+    if (link == app::Link::Online && board_.role == hal::DeviceRole::System) {
+        writeOverview(out["overview"].to<JsonObject>(), info, settings);
+    }
     if (link == app::Link::Online && settings.circuit) {
         const app::HomeValues values = heating_.home();
         JsonObject            home   = out["home"].to<JsonObject>();
@@ -554,6 +557,45 @@ int WebApi::status(JsonDocument & out) {
         writeAdvice(out["curve"].to<JsonObject>(), curve_.advice());
     }
     return 200;
+}
+
+/// Dasselbe wie die Startseite großer Displays: alles, was in der Einrichtung nicht abgewählt wurde
+void WebApi::writeOverview(JsonObject out, const core::SystemInfo & info, const app::Settings & settings) {
+    const app::HomeValues  common = heating_.home(); // Außentemperatur, Warmwasser und Störung gelten für die ganze Anlage
+    const app::PlantValues plant  = heating_.plant();
+    const uint8_t          parts  = ui::visibleParts(info, plant.hasHotWater, settings);
+    setNumber(out, "outdoor", common.outdoor);
+    out["fault"] = copy(common.fault);
+
+    JsonArray     circuits = out["circuits"].to<JsonArray>();
+    const uint8_t visible  = ui::visibleCircuits(info, settings);
+    for (uint8_t i = 0; const uint8_t hc = ui::circuitAt(visible, i); i++) {
+        const app::HomeValues values  = heating_.circuit(hc);
+        JsonObject            circuit = circuits.add<JsonObject>();
+        circuit["id"]                 = hc;
+        setNumber(circuit, "room", values.room);
+        setNumber(circuit, "target", values.roomTarget);
+        setNumber(circuit, "humidity", values.humidity);
+        circuit["mode"]     = copy(values.mode);
+        circuit["vacation"] = values.vacation;
+    }
+    if (parts & ui::PartHotWater) {
+        JsonObject water = out["hotWater"].to<JsonObject>();
+        setNumber(water, "current", common.hotWater);
+        setNumber(water, "target", plant.hotWaterTarget);
+        water["heating"] = plant.charging;
+    }
+    if (parts & ui::PartGenerator) {
+        JsonObject generator = out["generator"].to<JsonObject>();
+        setNumber(generator, "flow", plant.flow);
+        setNumber(generator, "pressure", plant.pressure);
+        generator["heating"] = common.heating;
+    }
+    if (parts & ui::PartSolar) {
+        JsonObject solar = out["solar"].to<JsonObject>();
+        setNumber(solar, "collector", plant.collector);
+        setNumber(solar, "today", plant.solarToday); // Wh
+    }
 }
 
 int WebApi::readNetworks(JsonDocument & out) {

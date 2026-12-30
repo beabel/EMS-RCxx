@@ -1,71 +1,146 @@
 /** Übersicht, Sensor, Heizkurve und Gerät */
 import { useState } from 'react';
 
-import { api } from './api';
-import { Card, Check, Field, Form, Notice, Row, Select } from './components';
+import { api, type Overview, type Settings, type Status } from './api';
+import { Card, Check, Columns, Field, Form, Notice, Row, Select } from './components';
 import { LinkState, type PageProps } from './Connection';
 import { FirmwareCard } from './Firmware';
 import { number, t } from './i18n';
 
+function Value({ label, main, children }: { label: string; main?: boolean; children: string }) {
+  return (
+    <div className={main ? 'main' : undefined}>
+      <span>{label}</span>
+      <b>{children}</b>
+    </div>
+  );
+}
+
+const yesNo = (value: boolean) => t(value ? 'heatingYes' : 'heatingNo');
+
+function SensorRow({ sensor }: Pick<Status, 'sensor'>) {
+  return sensor.temperature === undefined ? null : <Row label={t('sensor')}>{t(`use_${sensor.use}`, sensor.profile || 'RC')}</Row>;
+}
+
+/** Displays für die ganze Anlage: alle Heizkreise und Anlagenteile, die nicht abgewählt sind */
+function PlantOverview({ overview, status, settings, degree }: { overview: Overview; status: Status; settings: Settings; degree: string }) {
+  const { circuits, hotWater, generator, solar } = overview;
+  return (
+    <>
+      <div className="cards">
+        {circuits.map((circuit) => (
+          <Card key={circuit.id} title={circuitTitle(settings, circuit.id)}>
+            <div className="values">
+              <Value main label={t('room')}>
+                {number(circuit.room, degree)}
+              </Value>
+              <Value label={t('target')}>{number(circuit.target, degree)}</Value>
+              {circuit.humidity !== undefined && <Value label={t('humidity')}>{number(circuit.humidity, '%', 0)}</Value>}
+            </div>
+            <dl>
+              <Row label={t('mode')}>{circuit.mode || t('unknown')}</Row>
+              {circuit.vacation && <Row label={t('part_4')}>{yesNo(true)}</Row>}
+              {circuit.id === status.circuit && <SensorRow sensor={status.sensor} />}
+            </dl>
+          </Card>
+        ))}
+      </div>
+      <div className="cards">
+        {hotWater && (
+          <Card title={t('hotWater')}>
+            <div className="values">
+              <Value main label={t('now')}>
+                {number(hotWater.current, degree)}
+              </Value>
+              <Value label={t('target')}>{number(hotWater.target, degree)}</Value>
+            </div>
+            <dl>
+              <Row label={t('heating')}>{yesNo(hotWater.heating)}</Row>
+            </dl>
+          </Card>
+        )}
+        {generator && (
+          <Card title={t('part_8')}>
+            <div className="values">
+              <Value main label={t('flow')}>
+                {number(generator.flow, degree)}
+              </Value>
+              {generator.pressure !== undefined && <Value label={t('pressure')}>{number(generator.pressure, 'bar')}</Value>}
+            </div>
+            <dl>
+              <Row label={t('heating')}>{yesNo(generator.heating)}</Row>
+            </dl>
+          </Card>
+        )}
+        {solar && (
+          <Card title={t('part_16')}>
+            <div className="values">
+              <Value main label={t('collector')}>
+                {number(solar.collector, degree)}
+              </Value>
+              {solar.today !== undefined && <Value label={t('solarToday')}>{number(solar.today / 1000, 'kWh')}</Value>}
+            </div>
+          </Card>
+        )}
+      </div>
+    </>
+  );
+}
+
+const circuitTitle = (settings: Settings, hc: number) => settings.circuitNames?.[hc - 1] || t('circuitName', hc);
+
 export function StatusPage({ status, settings }: PageProps) {
-  const { home, system, network } = status;
+  const { home, overview, system, network } = status;
   const degree = system?.fahrenheit ? '°F' : '°C';
+  const fault = (overview ?? home)?.fault;
   return (
     <>
       {status.link !== 'online' && <LinkState status={status} />}
-      {home?.fault && (
+      {fault && (
         <Notice kind="warn">
-          {t('fault')}: {home.fault}
+          {t('fault')}: {fault}
         </Notice>
       )}
-      {home && (
-        <Card title={settings.circuitNames?.[status.circuit - 1] || t('circuitName', status.circuit)}>
-          <div className="values">
-            <div className="main">
-              <span>{t('room')}</span>
-              <b>{number(home.room, degree)}</b>
+      {overview && <PlantOverview overview={overview} status={status} settings={settings} degree={degree} />}
+      <div className="cards">
+        {home && !overview && (
+          <Card title={circuitTitle(settings, status.circuit)}>
+            <div className="values">
+              <Value main label={t('room')}>
+                {number(home.room, degree)}
+              </Value>
+              <Value label={t('target')}>{number(home.target, degree)}</Value>
+              <Value label={t('outdoor')}>{number(home.outdoor, degree)}</Value>
+              <Value label={t('hotWater')}>{number(home.hotWater, degree)}</Value>
             </div>
-            <div>
-              <span>{t('target')}</span>
-              <b>{number(home.target, degree)}</b>
-            </div>
-            <div>
-              <span>{t('outdoor')}</span>
-              <b>{number(home.outdoor, degree)}</b>
-            </div>
-            <div>
-              <span>{t('hotWater')}</span>
-              <b>{number(home.hotWater, degree)}</b>
-            </div>
-          </div>
+            <dl>
+              <Row label={t('mode')}>{home.mode || t('unknown')}</Row>
+              <SensorRow sensor={status.sensor} />
+              <Row label={t('heating')}>{yesNo(home.heating)}</Row>
+            </dl>
+          </Card>
+        )}
+        {system && (
+          <Card title={t('system')}>
+            <dl>
+              {overview && <Row label={t('outdoor')}>{number(overview.outdoor, degree)}</Row>}
+              <Row label={t('master')}>{system.master || t('unknown')}</Row>
+              <Row label={t('devices')}>{system.devices.map((device) => device.name).join(', ')}</Row>
+              <Row label={t('gatewayVersion')}>{system.version}</Row>
+            </dl>
+          </Card>
+        )}
+        <Card title={t('connection')}>
           <dl>
-            <Row label={t('mode')}>{home.mode || t('unknown')}</Row>
-            {status.sensor.temperature !== undefined && (
-              <Row label={t('sensor')}>{t(`use_${status.sensor.use}`, status.sensor.profile || 'RC')}</Row>
+            <Row label={t('wifi')}>{network.ssid || '–'}</Row>
+            <Row label={t('address')}>{network.ip || '–'}</Row>
+            {network.connected && <Row label={t('signal')}>{network.rssi} dBm</Row>}
+            {network.connected && (
+              <Row label={t('timeServer')}>{network.timeAnswered ? network.timeServer : t('timeServerWait', network.timeServer)}</Row>
             )}
-            <Row label={t('heating')}>{home.heating ? t('heatingYes') : t('heatingNo')}</Row>
           </dl>
         </Card>
-      )}
-      {system && (
-        <Card title={t('system')}>
-          <dl>
-            <Row label={t('master')}>{system.master || t('unknown')}</Row>
-            <Row label={t('devices')}>{system.devices.map((device) => device.name).join(', ')}</Row>
-            <Row label={t('gatewayVersion')}>{system.version}</Row>
-          </dl>
-        </Card>
-      )}
-      <Card title={t('connection')}>
-        <dl>
-          <Row label={t('wifi')}>{network.ssid || '–'}</Row>
-          <Row label={t('address')}>{network.ip || '–'}</Row>
-          {network.connected && <Row label={t('signal')}>{network.rssi} dBm</Row>}
-          {network.connected && (
-            <Row label={t('timeServer')}>{network.timeAnswered ? network.timeServer : t('timeServerWait', network.timeServer)}</Row>
-          )}
-        </dl>
-      </Card>
+      </div>
     </>
   );
 }
@@ -83,31 +158,33 @@ export function SensorPage({ status, settings, save }: PageProps) {
   const [humidity, setHumidity] = useState(String(settings.humidityOffset));
   const { sensor } = status;
   return (
-    <>
-      <Notice kind={sensor.health === 'ok' ? 'good' : sensor.health === 'off' ? 'info' : 'warn'}>
-        {t(`health_${sensor.health}`)}
-        {sensor.health === 'ok' && sensor.model && ` (${sensor.model})`}
-      </Notice>
-      {sensor.health === 'ok' && (
-        <Card>
-          <div className="values">
-            <div className="main">
-              <span>{t('temperature')}</span>
-              <b>{number(sensor.temperature, '°C')}</b>
+    <Columns>
+      <>
+        <Notice kind={sensor.health === 'ok' ? 'good' : sensor.health === 'off' ? 'info' : 'warn'}>
+          {t(`health_${sensor.health}`)}
+          {sensor.health === 'ok' && sensor.model && ` (${sensor.model})`}
+        </Notice>
+        {sensor.health === 'ok' && (
+          <Card>
+            <div className="values">
+              <div className="main">
+                <span>{t('temperature')}</span>
+                <b>{number(sensor.temperature, '°C')}</b>
+              </div>
+              <div>
+                <span>{t('humidity')}</span>
+                <b>{number(sensor.humidity, '%', 0)}</b>
+              </div>
             </div>
-            <div>
-              <span>{t('humidity')}</span>
-              <b>{number(sensor.humidity, '%', 0)}</b>
-            </div>
-          </div>
-        </Card>
-      )}
-      {sensor.health !== 'off' && (
-        <Card title={t('sensorUse')}>
-          <p className="lead">{t(`use_${sensor.use}`, sensor.profile || 'RC')}</p>
-          <p className="muted">{t('sensorUseHint')}</p>
-        </Card>
-      )}
+          </Card>
+        )}
+        {sensor.health !== 'off' && (
+          <Card title={t('sensorUse')}>
+            <p className="lead">{t(`use_${sensor.use}`, sensor.profile || 'RC')}</p>
+            <p className="muted">{t('sensorUseHint')}</p>
+          </Card>
+        )}
+      </>
       <Card title={t('sensor')}>
         <Form
           submit={t('save')}
@@ -166,7 +243,7 @@ export function SensorPage({ status, settings, save }: PageProps) {
           )}
         </Form>
       </Card>
-    </>
+    </Columns>
   );
 }
 
@@ -174,11 +251,13 @@ export function CurvePage({ status }: PageProps) {
   const { curve } = status;
   const unit = curve?.value === 'offset' ? 'K' : '°C';
   return (
-    <Card title={t('curveTitle')}>
-      <p className="muted">{t('curveIntro')}</p>
-      {!curve && <p>{t('curveNone')}</p>}
+    <Columns>
+      <Card title={t('curveTitle')}>
+        <p className="muted">{t('curveIntro')}</p>
+        {!curve && <p>{t('curveNone')}</p>}
+      </Card>
       {curve && (
-        <>
+        <Card>
           {curve.reason !== 'none' && <Notice kind="warn">{t(`reason_${curve.reason}`)}</Notice>}
           <p className="lead">{t(`curve_${curve.status}`)}</p>
           {curve.proposed !== undefined && curve.value !== 'none' && (
@@ -202,9 +281,9 @@ export function CurvePage({ status }: PageProps) {
             </div>
           )}
           <p className="muted">{t('curveNights', curve.nights, curve.minNights)}</p>
-        </>
+        </Card>
       )}
-    </Card>
+    </Columns>
   );
 }
 
@@ -331,19 +410,23 @@ function PasswordForm({ onChanged }: { onChanged: () => void }) {
 export function DevicePage(props: PageProps & { onPasswordChanged: () => void }) {
   const { status } = props;
   return (
-    <>
-      <Card title={t('display')}>
-        <DisplayForm {...props} />
-      </Card>
-      <Card title={t('webPassword')}>
-        <PasswordForm onChanged={props.onPasswordChanged} />
-      </Card>
-      <FirmwareCard status={status} />
-      <Card title={t('restart')}>
-        <Form submit={t('restart')} done={t('restarting')} onSubmit={api.restart}>
-          {null}
-        </Form>
-      </Card>
-    </>
+    <Columns>
+      <>
+        <Card title={t('display')}>
+          <DisplayForm {...props} />
+        </Card>
+        <Card title={t('webPassword')}>
+          <PasswordForm onChanged={props.onPasswordChanged} />
+        </Card>
+      </>
+      <>
+        <FirmwareCard status={status} />
+        <Card title={t('restart')}>
+          <Form submit={t('restart')} done={t('restarting')} onSubmit={api.restart}>
+            {null}
+          </Form>
+        </Card>
+      </>
+    </Columns>
   );
 }

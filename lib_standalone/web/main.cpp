@@ -79,7 +79,17 @@ class Heating : public app::HeatingService {
     app::PlantValues plant() override {
         app::PlantValues p;
         p.hasHotWater = link() == app::Link::Online;
+        p.hotWaterTarget = 55, p.flow = 38.4f, p.pressure = 1.6f, p.collector = 24.5f, p.solarToday = 3200;
         return p;
+    }
+    app::HomeValues circuit(uint8_t hc) override {
+        app::HomeValues v = home();
+        if (hc != 1) {
+            v.room = 18.0f + hc, v.roomTarget = 18.5f + hc, v.humidity = 40.0f + hc;
+            strcpy(v.mode, hc == 2 ? "eco" : "auto");
+            v.vacation = hc == 3;
+        }
+        return v;
     }
     bool system(core::SystemInfo & out) override {
         if (link() != app::Link::Online) {

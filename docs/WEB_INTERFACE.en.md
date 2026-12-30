@@ -18,6 +18,8 @@ The page served by the display is for setup, status and maintenance. Heating val
 
 After setup, every page ends with donation links. They are plain links, the page loads nothing from other servers. The same targets are listed in `.github/FUNDING.yml` and in the README.
 
+In wide windows the cards are placed side by side, on a phone below each other.
+
 The bundle contains Preact instead of React, the source code remains React.
 
 ## Trying it on the PC
@@ -34,6 +36,8 @@ Then open http://localhost:8080, the setup code is `TESTCODE`. The WiFi network 
 ## Displays for the whole heating system
 
 On the 5" displays the "Connection" tab has a "View" card instead of the choice of a heating circuit: what the display shows, your own names for the heating circuits and the room in which the display is mounted. During setup it is the last step. The rules are described in [USER_INTERFACE.en.md](USER_INTERFACE.en.md).
+
+The overview there shows all heating circuits, hot water, heat generator and solar, without anything deselected in the view settings. The values are in `/api/status` under `overview`. The 2.8" display only shows its own heating circuit.
 
 - `hiddenCircuits` and `hiddenParts` are bit masks of what has been deselected, `circuitNames` always contains all eight names with at most 16 bytes each.
 - The 2.8" display does not have these fields and refuses to write them.

@@ -147,7 +147,7 @@ export function App() {
           {t('logout')}
         </button>
       </nav>
-      <main>
+      <main className="wide">
         {banners}
         {status.writeLock && <Notice>{t('lockBanner')}</Notice>}
         {!session.ownPassword && tab !== 'device' && <Notice kind="warn">{t('codeBanner')}</Notice>}

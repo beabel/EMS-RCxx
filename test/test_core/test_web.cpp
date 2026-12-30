@@ -7,6 +7,7 @@
 #include "app/heat_curve_job.h"
 #include "app/firmware_receiver.h"
 #include "app/updater.h"
+#include "ui/logic/view_rules.h"
 #include "web/web_api.h"
 
 #include "MockEmsEspRestServer.h"
@@ -31,6 +32,7 @@ struct FakeStore : app::SettingsStore {
 
 struct FakeHeating : app::HeatingService {
     app::Link        linkState = app::Link::Online;
+    app::PlantValues values{};
     core::SystemInfo info{};
     bool             known   = true;
     int              changes = 0;
@@ -46,6 +48,14 @@ struct FakeHeating : app::HeatingService {
         app::HomeValues v;
         v.room = 21.25f;
         return v;
+    }
+    app::HomeValues circuit(uint8_t hc) override {
+        app::HomeValues v;
+        v.room = 20.0f + hc;
+        return v;
+    }
+    app::PlantValues plant() override {
+        return values;
     }
     bool system(core::SystemInfo & out) override {
         out = info;
@@ -477,6 +487,41 @@ void test_view_and_names_on_large_display() {
     TEST_ASSERT_EQUAL(cyrillic, f.post("/api/settings", R"({"circuitNames":["Кухня","","","","","","",""]})"));
 }
 
+void test_overview_shows_the_whole_plant_on_large_displays_only() {
+    Fixture f(hal::ESP32_8048S050C);
+    strcpy(f.heating.info.devices[0].type, "boiler");
+    strcpy(f.heating.info.devices[1].type, "solar");
+    f.heating.info.deviceCount    = 2;
+    f.heating.values.hasHotWater  = true;
+    f.heating.values.pressure     = 1.5f;
+    f.heating.values.solarToday   = 3200;
+    f.login();
+    const auto has = [&f](const char * text) { return f.last.body.find(text) != std::string::npos; };
+
+    f.get("/api/status"); // auch ohne gewählten Raum des Displays
+    TEST_ASSERT_TRUE_MESSAGE(has(R"("circuits":[{"id":1,"room":21,"mode":"","vacation":false},{"id":3,"room":23,)"), f.last.body.c_str());
+    TEST_ASSERT_TRUE(has(R"("hotWater":{"heating":false})"));
+    TEST_ASSERT_TRUE(has(R"("generator":{"pressure":1.5,"heating":false})"));
+    TEST_ASSERT_TRUE(has(R"("solar":{"today":3200})"));
+
+    f.store.value.hiddenCircuits = 1;
+    f.store.value.hiddenParts    = ui::PartSolar | ui::PartHotWater;
+    f.get("/api/status");
+    TEST_ASSERT_TRUE(has(R"("circuits":[{"id":3,)"));
+    TEST_ASSERT_TRUE(has(R"("generator":)"));
+    TEST_ASSERT_FALSE(has(R"("solar":)"));
+    TEST_ASSERT_FALSE(has(R"("hotWater":)"));
+
+    f.heating.linkState = app::Link::GatewayUnreachable;
+    f.get("/api/status");
+    TEST_ASSERT_FALSE(has("overview"));
+
+    Fixture small;
+    small.login();
+    small.get("/api/status");
+    TEST_ASSERT_EQUAL(std::string::npos, small.last.body.find("overview"));
+}
+
 void test_status_tells_whether_the_sensor_controls_the_heating() {
     Fixture    f;
     FakeRemote remote;
@@ -857,6 +902,7 @@ void run_web_tests() {
     RUN_TEST(test_invalid_settings_change_nothing);
     RUN_TEST(test_valid_settings_are_reported_once);
     RUN_TEST(test_view_and_names_on_large_display);
+    RUN_TEST(test_overview_shows_the_whole_plant_on_large_displays_only);
     RUN_TEST(test_status_tells_whether_the_sensor_controls_the_heating);
     RUN_TEST(test_small_display_has_no_view);
     RUN_TEST(test_status_without_values);

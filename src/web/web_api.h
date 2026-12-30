@@ -116,6 +116,7 @@ class WebApi {
     int logout(const Request & request, std::string & cookie);
     int changePassword(const Request & request, JsonDocument & in, JsonDocument & out);
     int status(JsonDocument & out);
+    void writeOverview(JsonObject out, const core::SystemInfo & info, const app::Settings & settings);
     int readSettings(JsonDocument & out);
     int writeSettings(JsonDocument & in, JsonDocument & out);
     int readNetworks(JsonDocument & out);
