@@ -74,7 +74,9 @@ The MD5 checksum detects damaged files, but not forged ones. When updating from 
 | Channel | Version | Tag | Type |
 | --- | --- | --- | --- |
 | Stable | `0.2.0` | `v0.2.0` | regular release, marked as latest |
-| Development | `0.3.0-dev.1` | always `dev`, replace the files | pre-release |
+| Development | `0.2.0-dev.2` | always `dev`, replace the files | pre-release |
+
+A development version carries the number of the stable version it builds on: `0.2.0-dev.2` is newer than `0.2.0` and older than `0.3.0`. Up to 0.1.0 it was the other way round, `0.2.0-dev.1` was released before 0.2.0.
 
 ## Endpoints
 

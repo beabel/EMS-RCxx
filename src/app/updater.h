@@ -58,7 +58,7 @@ struct UpdateState {
     Release       releases[kChannels];
 };
 
-/// Ist Version a neuer als b? Eine Vorabversion wie 0.2.0-dev.1 ist älter als 0.2.0. Wie isNewer() in interface/src/version.ts
+/// Ist Version a neuer als b? Eine Entwicklungsversion wie 0.2.0-dev.2 baut auf 0.2.0 auf und ist neuer als 0.2.0. Wie isNewer() in interface/src/version.ts
 bool isNewer(const char * a, const char * b);
 
 /// Kanal, der zur installierten Version gehört

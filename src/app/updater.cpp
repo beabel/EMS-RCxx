@@ -55,7 +55,7 @@ bool isUpdateUrl(const char * url) {
 }
 
 bool isNewer(const char * a, const char * b) {
-    // Drei Zahlen, dann 1 für eine fertige oder 0 für eine Vorabversion, dann deren Zahlen
+    // Drei Zahlen, dann 0 für eine fertige oder 1 für eine Entwicklungsversion, die darauf aufbaut, dann deren Zahlen
     const auto parse = [](const char * text, unsigned long (&out)[6]) {
         const char * pre = strchr(text, '-');
         size_t       n   = 0;
@@ -74,7 +74,7 @@ bool isNewer(const char * a, const char * b) {
                 at++;
             }
         }
-        out[3] = pre ? 0 : 1;
+        out[3] = pre ? 1 : 0;
     };
     unsigned long x[6] = {};
     unsigned long y[6] = {};

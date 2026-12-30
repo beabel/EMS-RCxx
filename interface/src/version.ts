@@ -1,9 +1,9 @@
-/** Ist Version a neuer als b? Eine Vorabversion wie 0.2.0-dev.1 ist älter als 0.2.0. */
+/** Ist Version a neuer als b? Eine Entwicklungsversion wie 0.2.0-dev.2 baut auf 0.2.0 auf und ist neuer als 0.2.0. */
 export function isNewer(a: string, b: string): boolean {
   const parse = (version: string) => {
     const [main, ...rest] = version.split('-');
     const pre = rest.join('-').match(/\d+/g);
-    return [...[0, 1, 2].map((i) => Number.parseInt(main.split('.')[i] ?? '0', 10) || 0), rest.length ? 0 : 1, ...(pre ?? []).map(Number)];
+    return [...[0, 1, 2].map((i) => Number.parseInt(main.split('.')[i] ?? '0', 10) || 0), rest.length ? 1 : 0, ...(pre ?? []).map(Number)];
   };
   const x = parse(a);
   const y = parse(b);

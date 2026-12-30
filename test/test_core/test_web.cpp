@@ -858,10 +858,11 @@ void test_versions_are_compared() {
     TEST_ASSERT_TRUE(app::isNewer("0.2.0", "0.1.9"));
     TEST_ASSERT_TRUE(app::isNewer("0.10.0", "0.9.0"));
     TEST_ASSERT_TRUE(app::isNewer("1.0", "0.9.9"));
-    TEST_ASSERT_TRUE(app::isNewer("0.2.0", "0.2.0-dev.7"));
+    TEST_ASSERT_TRUE(app::isNewer("0.2.0-dev.2", "0.2.0")); // baut auf 0.2.0 auf
     TEST_ASSERT_TRUE(app::isNewer("0.2.0-dev.10", "0.2.0-dev.9"));
     TEST_ASSERT_TRUE(app::isNewer("0.2.0-dev.1", "0.1.0"));
-    TEST_ASSERT_FALSE(app::isNewer("0.2.0-dev.1", "0.2.0"));
+    TEST_ASSERT_FALSE(app::isNewer("0.2.0", "0.2.0-dev.7"));
+    TEST_ASSERT_TRUE(app::isNewer("0.3.0", "0.2.0-dev.7"));
     TEST_ASSERT_FALSE(app::isNewer("0.2.0", "0.2.0"));
     TEST_ASSERT_FALSE(app::isNewer("", "0.1.0"));
 }
@@ -872,10 +873,12 @@ void test_newer_release_is_found_in_the_right_channel() {
     TEST_ASSERT_FALSE(app::findNewer(state, "0.2.0", channel));
     app::Release & stable = state.releases[0];
     app::Release & dev    = state.releases[1];
-    strcpy(dev.version, "0.3.0-dev.1");
+    strcpy(dev.version, "0.2.0-dev.5");
     TEST_ASSERT_FALSE(app::findNewer(state, "0.2.0", channel)); // Stabil bleibt bei stabilen Versionen
     TEST_ASSERT_TRUE(app::findNewer(state, "0.2.0-dev.4", channel));
     TEST_ASSERT_EQUAL(app::Channel::Dev, channel);
+    strcpy(stable.version, "0.2.0");
+    TEST_ASSERT_FALSE(app::findNewer(state, "0.2.0-dev.5", channel));
     strcpy(stable.version, "0.3.0");
     TEST_ASSERT_TRUE(app::findNewer(state, "0.2.0-dev.4", channel));
     TEST_ASSERT_EQUAL(app::Channel::Stable, channel);

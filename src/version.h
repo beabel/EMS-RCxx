@@ -1,6 +1,6 @@
 /**
  * @file version.h
- * Version der Firmware. Vor jeder Veröffentlichung hier erhöhen. Vorabversionen heißen z. B. "0.2.0-dev.1".
+ * Version der Firmware. Vor jeder Veröffentlichung hier erhöhen. "0.2.0-dev.2" ist eine Entwicklungsversion nach 0.2.0.
  */
 #pragma once
 

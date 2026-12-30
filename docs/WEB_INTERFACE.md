@@ -74,7 +74,9 @@ Die MD5-Summe erkennt beschädigte Dateien, aber keine gefälschten. Beim Weg ü
 | Kanal | Version | Tag | Art |
 | --- | --- | --- | --- |
 | Stabil | `0.2.0` | `v0.2.0` | normaler Release, als neuester markiert |
-| Entwicklung | `0.3.0-dev.1` | immer `dev`, Dateien ersetzen | Vorabversion |
+| Entwicklung | `0.2.0-dev.2` | immer `dev`, Dateien ersetzen | Vorabversion |
+
+Eine Entwicklungsversion trägt die Nummer der stabilen Version, auf der sie aufbaut: `0.2.0-dev.2` ist neuer als `0.2.0` und älter als `0.3.0`. Bis 0.1.0 war es umgekehrt, `0.2.0-dev.1` erschien noch vor 0.2.0.
 
 ## Endpunkte
 

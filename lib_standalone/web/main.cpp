@@ -244,7 +244,7 @@ class PcPlatform : public web::Platform {
 };
 PcPlatform platform;
 
-/// Nachgestellte Releases: stabil 0.2.0, Vorabversion 0.3.0-dev.1. Installiert wird nichts, nur geprüft.
+/// Nachgestellte Releases: stabil 0.2.0, Vorabversion 0.2.0-dev.9. Installiert wird nichts, nur geprüft.
 class SlowDownloader : public MockDownloader {
   public:
     int open(const char * url) override {
@@ -380,7 +380,7 @@ int main(int argc, char ** argv) {
     const std::string image = '\xE9' + std::string(900 * 1000, 'x') + app::firmwareMarker();
     downloader.addRelease(base, "v0.2.0", "0.2.0", app::firmwareBoard(), image);
     if (!network.setupMode) { // mit --neu fehlt die Vorabversion
-        downloader.addRelease(base, "dev", "0.3.0-dev.1", app::firmwareBoard(), image);
+        downloader.addRelease(base, "dev", "0.2.0-dev.9", app::firmwareBoard(), image);
     }
     strcpy(store.value.setupCode, "TESTCODE");
     if (!network.setupMode) {
