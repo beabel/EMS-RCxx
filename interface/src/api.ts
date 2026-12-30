@@ -194,7 +194,7 @@ async function call<T>(path: string, body?: object): Promise<T> {
 
 export const api = {
   session: () => call<Session>('/api/session'),
-  login: (password: string) => call('/api/login', { password }),
+  login: (password: string, stay: boolean) => call('/api/login', { password, stay }),
   logout: () => call('/api/logout', {}),
   changePassword: (current: string, password: string) => call('/api/password', { current, password }),
   status: () => call<Status>('/api/status'),

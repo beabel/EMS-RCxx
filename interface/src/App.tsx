@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError, type Session, type Settings, type SettingsChange, type Status } from './api';
-import { Card, Donate, Field, Form, Notice } from './components';
+import { Card, Check, Donate, Field, Form, Notice } from './components';
 import { ConnectionPage, Setup } from './Connection';
 import { t, type TextKey } from './i18n';
 import { CurvePage, DevicePage, SensorPage, StatusPage } from './pages';
@@ -27,6 +27,7 @@ function currentTab(): Tab {
 
 function Login({ session, signedOut, onDone }: { session: Session; signedOut: boolean; onDone: () => void }) {
   const [password, setPassword] = useState('');
+  const [stay, setStay] = useState(false);
   return (
     <main className="narrow">
       <h1>EMS-RCxx</h1>
@@ -36,7 +37,7 @@ function Login({ session, signedOut, onDone }: { session: Session; signedOut: bo
           submit={t('login')}
           done=""
           onSubmit={async () => {
-            await api.login(session.ownPassword ? password : password.trim());
+            await api.login(session.ownPassword ? password : password.trim(), stay);
             onDone();
           }}
         >
@@ -49,6 +50,7 @@ function Login({ session, signedOut, onDone }: { session: Session; signedOut: bo
             value={password}
             onChange={setPassword}
           />
+          <Check label={t('stay')} checked={stay} onChange={() => setStay(!stay)} />
         </Form>
       </Card>
     </main>
@@ -61,6 +63,8 @@ export function App() {
   const [settings, setSettings] = useState<Settings>();
   const [offline, setOffline] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [starts, setStarts] = useState(0); // Neustarts, bei denen die Anmeldung erhalten blieb
+  const uptime = useRef(0);
   const [tab, setTab] = useState(currentTab);
 
   const load = useCallback(async () => {
@@ -92,7 +96,14 @@ export function App() {
     const poll = async () => {
       if (!document.hidden) {
         try {
-          setStatus(await api.status());
+          const next = await api.status();
+          if (next.uptime < uptime.current) {
+            await load(); // neu gestartet, die Einstellungen können jetzt andere sein
+            setRestarting(false);
+            setStarts((count) => count + 1);
+          }
+          uptime.current = next.uptime;
+          setStatus(next);
           setOffline(false);
         } catch (error) {
           // Abgemeldet oder nach einem Neustart: neu laden. load() setzt auch "offline".
@@ -173,10 +184,14 @@ export function App() {
           {t('logout')}
         </button>
       </nav>
-      <main className="wide">
+      <main className="wide" key={starts}>
         {banners}
         {status.writeLock && <Notice>{t('lockBanner')}</Notice>}
-        {!session.ownPassword && tab !== 'device' && <Notice kind="warn">{t('codeBanner')}</Notice>}
+        {!session.ownPassword && tab !== 'device' && (
+          <Notice kind="warn">
+            {t('codeBanner')} <a href="#device">{t('codeBannerLink')}</a>
+          </Notice>
+        )}
         {tab === 'status' && <StatusPage {...page} />}
         {tab === 'programs' && <ProgramsPage {...page} />}
         {tab === 'connection' && <ConnectionPage {...page} />}

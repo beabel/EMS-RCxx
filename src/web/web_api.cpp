@@ -277,6 +277,32 @@ bool WebApi::sameOrigin(const Request & request) const {
     return strcmp(origin + 7, request.host) == 0;
 }
 
+static constexpr size_t kTokenSize = 32;
+
+/// Stelle einer dauerhaften Anmeldung in Settings::webLogins, nullptr = keine
+static char * findLogin(app::Settings & settings, const char * token) {
+    for (char * entry = settings.webLogins; strlen(entry) >= kTokenSize; entry += kTokenSize) {
+        char known[kTokenSize + 1];
+        snprintf(known, sizeof(known), "%.*s", static_cast<int>(kTokenSize), entry);
+        if (equalText(known, token)) {
+            return entry;
+        }
+    }
+    return nullptr;
+}
+
+/// Beendet alle Sitzungen, wenn am Display der Webzugang zurückgesetzt wurde.
+void WebApi::dropStaleSessions(const app::Settings & settings) {
+    char access[sizeof(access_)];
+    snprintf(access, sizeof(access), "%s%s", settings.setupCode, settings.webPassword);
+    if (strcmp(access, access_) != 0) {
+        copyText(access_, access);
+        for (Session & session : sessions_) {
+            session = Session{};
+        }
+    }
+}
+
 int WebApi::sessionIndex(const char * cookie) {
     const char * found = strstr(cookie, "session=");
     if (!found || (found != cookie && found[-1] != ' ' && found[-1] != ';')) {
@@ -287,6 +313,8 @@ int WebApi::sessionIndex(const char * cookie) {
     if (strlen(token) != 32) {
         return -1;
     }
+    const auto settings = loadSettings();
+    dropStaleSessions(*settings);
     const uint32_t now = platform_.now();
     for (uint8_t i = 0; i < kSessions; i++) {
         Session & session = sessions_[i];
@@ -297,7 +325,7 @@ int WebApi::sessionIndex(const char * cookie) {
             return i;
         }
     }
-    return -1;
+    return findLogin(*settings, token) ? static_cast<int>(&addSession(token) - sessions_) : -1;
 }
 
 bool WebApi::loggedIn(const char * cookie) {
@@ -342,7 +370,7 @@ void WebApi::handle(const Request & request, Response & response) {
     } else if (!loggedIn(request.cookie)) {
         response.status = fail(out, 401, "login");
     } else if (is(true, "/api/logout")) {
-        response.status = logout(request, response.cookie);
+        response.status = logout(request, out, response.cookie);
     } else if (is(true, "/api/password")) {
         response.status = changePassword(request, in, out);
     } else if (is(false, "/api/status")) {
@@ -399,7 +427,7 @@ bool WebApi::passwordMatches(const app::Settings & settings, const char * passwo
     return equalText(settings.webPassword + 2 * kSaltSize, hex);
 }
 
-void WebApi::startSession(std::string & cookie) {
+WebApi::Session & WebApi::addSession(const char * token) {
     const uint32_t now    = platform_.now();
     Session *      oldest = &sessions_[0];
     for (Session & session : sessions_) {
@@ -411,11 +439,26 @@ void WebApi::startSession(std::string & cookie) {
             oldest = &session;
         }
     }
-    uint8_t token[16];
-    platform_.random(token, sizeof(token));
-    toHex(token, sizeof(token), oldest->token);
+    copyText(oldest->token, token);
     oldest->usedAt = now;
-    cookie         = std::string("session=") + oldest->token + "; HttpOnly; SameSite=Strict; Path=/";
+    return *oldest;
+}
+
+void WebApi::startSession(bool stay, std::string & cookie) {
+    uint8_t random[kTokenSize / 2];
+    char    token[kTokenSize + 1];
+    platform_.random(random, sizeof(random));
+    toHex(random, sizeof(random), token);
+
+    const auto settings = loadSettings();
+    dropStaleSessions(*settings);
+    if (stay) { // die älteste fällt hinten heraus
+        memmove(settings->webLogins + kTokenSize, settings->webLogins, sizeof(settings->webLogins) - 1 - kTokenSize);
+        memcpy(settings->webLogins, token, kTokenSize);
+        stay = settings_.save(*settings);
+    }
+    addSession(token);
+    cookie = std::string("session=") + token + (stay ? "; Max-Age=31536000" : "") + "; HttpOnly; SameSite=Strict; Path=/";
 }
 
 /// Prüft ein Passwort und bremst das Durchprobieren.
@@ -440,14 +483,26 @@ int WebApi::checkPassword(const app::Settings & settings, const char * password,
 int WebApi::login(JsonDocument & in, JsonDocument & out, std::string & cookie) {
     const int result = checkPassword(*loadSettings(), in["password"] | "", out);
     if (result == 200) {
-        startSession(cookie);
+        startSession(in["stay"] | false, cookie);
     }
     return result;
 }
 
-int WebApi::logout(const Request & request, std::string & cookie) {
-    sessions_[sessionIndex(request.cookie)] = Session{}; // angemeldet, das hat handle() geprüft
-    cookie                                  = "session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/";
+int WebApi::logout(const Request & request, JsonDocument & out, std::string & cookie) {
+    const int index = sessionIndex(request.cookie);
+    if (index < 0) { // seit der Prüfung in handle() am Display zurückgesetzt
+        return fail(out, 401, "login");
+    }
+    Session &  session  = sessions_[index];
+    const auto settings = loadSettings();
+    if (char * entry = findLogin(*settings, session.token)) {
+        memmove(entry, entry + kTokenSize, strlen(entry + kTokenSize) + 1);
+        if (!settings_.save(*settings)) {
+            return fail(out, 500, "save");
+        }
+    }
+    session = Session{};
+    cookie  = "session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/";
     return 200;
 }
 
@@ -472,17 +527,19 @@ int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocum
     toHex(hash, sizeof(hash), settings.webPassword + 2 * kSaltSize);
     // Das Rechnen dauert. Was inzwischen am Display geändert wurde, darf nicht verloren gehen.
     const auto latest = loadSettings();
+    const int  index  = sessionIndex(request.cookie);
+    if (index < 0) { // inzwischen am Display zurückgesetzt, das gilt
+        return fail(out, 401, "login");
+    }
+    const Session own  = sessions_[index];
+    const bool    stay = findLogin(*latest, own.token) != nullptr;
     copyText(latest->webPassword, settings.webPassword);
+    copyText(latest->webLogins, stay ? own.token : "");
     if (!settings_.save(*latest)) {
         return fail(out, 500, "save");
     }
-    // Alle anderen Geräte abmelden
-    const int own = sessionIndex(request.cookie);
-    for (int i = 0; i < kSessions; i++) {
-        if (i != own) {
-            sessions_[i] = Session{};
-        }
-    }
+    dropStaleSessions(*latest); // alle anderen Geräte abmelden
+    addSession(own.token);
     return 200;
 }
 

@@ -58,6 +58,7 @@ Die Übersicht zeigt dort alle Heizkreise, Warmwasser, Wärmeerzeuger und Solar,
 
 - Erstes Passwort ist der Einrichtungscode, den das Display zeigt. Unter „Gerät“ lässt sich ein eigenes festlegen.
 - Nach 5 falschen Versuchen ist die Anmeldung eine Minute gesperrt. Ohne Anfrage endet eine Sitzung nach einer Stunde, bei einem Neustart sofort.
+- „Angemeldet bleiben“ gilt bis zu ein Jahr und übersteht Neustarts. Das Display merkt sich die drei neuesten solchen Anmeldungen. Sie enden beim Abmelden, wenn das Passwort geändert wird (außer im eigenen Browser) und wenn am Display der Webzugang zurückgesetzt wird.
 - WLAN-Passwort, API-Key, PIN, Einrichtungscode und Webpasswort gibt kein Endpunkt aus. Ein leeres Feld lässt den Wert unverändert, `null` löscht ihn.
 - Wird die Adresse des Gateways geändert, muss der API-Key neu eingegeben werden. Sonst ließe er sich an eine fremde Adresse schicken.
 - Ändernde Anfragen brauchen eine Kopfzeile `Origin`, die zur Adresse des Displays passt. Das hält fremde Webseiten ab.

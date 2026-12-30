@@ -743,6 +743,7 @@ class SettingsPage : public RowsPage {
                 push(makeConfirmPage(tr(Text::WebAccess), tr(Text::WebResetNote), tr(Text::Reset), [] {
                     app::Settings settings = services().settings.load();
                     memset(settings.webPassword, 0, sizeof(settings.webPassword));
+                    memset(settings.webLogins, 0, sizeof(settings.webLogins));
                     if (saveSettings(settings)) {
                         push(new PhonePage);
                     }

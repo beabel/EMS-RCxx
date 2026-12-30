@@ -58,6 +58,7 @@ The overview there shows all heating circuits, hot water, heat generator and sol
 
 - The first password is the setup code shown on the display. You can set your own under "Device".
 - After 5 wrong attempts sign-in is locked for one minute. A session ends after one hour without a request, and immediately on a restart.
+- "Stay signed in" lasts up to one year and survives restarts. The display remembers the three most recent ones. They end when you sign out, when the password is changed (except in your own browser) and when web access is reset on the display.
 - No endpoint returns the WiFi password, API key, PIN, setup code or web password. An empty field leaves the value unchanged, `null` deletes it.
 - If the gateway address is changed, the API key must be entered again. Otherwise it could be sent to a foreign address.
 - Requests that change something need an `Origin` header that matches the address of the display. This keeps foreign websites out.

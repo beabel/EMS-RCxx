@@ -21,6 +21,7 @@ struct Settings {
     char setupCode[9]    = {}; ///< geheim. Würfelt der SettingsStore beim ersten Start: Passwort des Zugangspunkts und
                                ///< erstes Passwort der Weboberfläche. Nur das Display zeigt ihn.
     char webPassword[97] = {}; ///< geheim. Salz und Prüfsumme als Hex, leer = setupCode gilt
+    char webLogins[97]   = {}; ///< geheim. Bis zu drei Anmeldungen mit "Angemeldet bleiben", je 32 Zeichen, neueste vorn
     char timezone[48]    = "CET-1CEST,M3.5.0,M10.5.0/3"; ///< POSIX-Zeitzone
     char timeServer[64]  = {}; ///< eigener Zeitserver, leer = automatisch, siehe time_server.h
 

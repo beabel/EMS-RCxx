@@ -114,9 +114,11 @@ class WebApi {
 
     std::unique_ptr<app::Settings> loadSettings();
 
-    void startSession(std::string & cookie);
+    void   startSession(bool stay, std::string & cookie);
+    Session & addSession(const char * token);
+    void   dropStaleSessions(const app::Settings & settings);
     int login(JsonDocument & in, JsonDocument & out, std::string & cookie);
-    int logout(const Request & request, std::string & cookie);
+    int logout(const Request & request, JsonDocument & out, std::string & cookie);
     int changePassword(const Request & request, JsonDocument & in, JsonDocument & out);
     int status(JsonDocument & out);
     void writeOverview(JsonObject out, const core::SystemInfo & info, const app::Settings & settings);
@@ -137,6 +139,7 @@ class WebApi {
 
     // Nur im Task des Webservers
     Session  sessions_[kSessions];
+    char     access_[sizeof(app::Settings::setupCode) + sizeof(app::Settings::webPassword)] = {}; ///< Zugangsdaten, zu denen sessions_ gehört
     uint8_t  failedLogins_ = 0;
     uint32_t lockedAt_     = 0;
 

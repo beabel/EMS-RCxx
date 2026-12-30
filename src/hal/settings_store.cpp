@@ -26,6 +26,7 @@ constexpr struct {
     {"gatewayKey", sizeof(Settings::gatewayKey), [](Settings & s) -> char * { return s.gatewayKey; }},
     {"setupCode", sizeof(Settings::setupCode), [](Settings & s) -> char * { return s.setupCode; }},
     {"webPassword", sizeof(Settings::webPassword), [](Settings & s) -> char * { return s.webPassword; }},
+    {"webLogins", sizeof(Settings::webLogins), [](Settings & s) -> char * { return s.webLogins; }},
     {"timezone", sizeof(Settings::timezone), [](Settings & s) -> char * { return s.timezone; }},
     {"timeServer", sizeof(Settings::timeServer), [](Settings & s) -> char * { return s.timeServer; }},
     {"language", sizeof(Settings::language), [](Settings & s) -> char * { return s.language; }},

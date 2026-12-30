@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -135,6 +136,7 @@ struct FakePlatform : web::Platform {
     uint32_t time     = 1000;
     uint8_t  next     = 0;
     int      restarts = 0;
+    std::function<void()> onHash; ///< passiert, während gerechnet wird
 
     void random(uint8_t * out, size_t size) override {
         while (size--) {
@@ -142,6 +144,9 @@ struct FakePlatform : web::Platform {
         }
     }
     bool hash(const char * password, const char * salt, uint8_t (&out)[kHashSize]) override {
+        if (onHash) {
+            onHash();
+        }
         for (size_t i = 0; i < kHashSize; i++) {
             out[i] = static_cast<uint8_t>(std::hash<std::string>{}(std::to_string(i) + salt + password));
         }
@@ -348,6 +353,59 @@ void test_session_expires() {
     TEST_ASSERT_EQUAL(200, f.get("/api/status"));
     f.platform.time += web::WebApi::kSessionMs;
     TEST_ASSERT_EQUAL(401, f.get("/api/status"));
+}
+
+void test_stay_signed_in() {
+    const char * login = R"({"password":"CODE2345","stay":true})";
+    Fixture      f;
+    TEST_ASSERT_EQUAL(200, f.post("/api/login", login));
+    TEST_ASSERT_TRUE(f.last.cookie.find("Max-Age=31536000") != std::string::npos);
+    const std::string first = f.cookie;
+
+    Fixture restarted; // neues Display-Programm, gleicher Speicher
+    restarted.store.value = f.store.value;
+    restarted.cookie      = first;
+    TEST_ASSERT_EQUAL(200, restarted.get("/api/status"));
+    restarted.platform.time += web::WebApi::kSessionMs;
+    TEST_ASSERT_EQUAL(200, restarted.get("/api/status"));
+    TEST_ASSERT_EQUAL(200, restarted.post("/api/logout"));
+    restarted.cookie = first;
+    TEST_ASSERT_EQUAL(401, restarted.get("/api/status"));
+    TEST_ASSERT_EQUAL_STRING("", restarted.store.value.webLogins);
+
+    // Nur die drei neuesten bleiben, auch über einen Neustart
+    std::string cookies[4] = {first};
+    for (int i = 1; i < 4; i++) {
+        TEST_ASSERT_EQUAL(200, f.post("/api/login", login));
+        cookies[i] = f.cookie;
+    }
+    Fixture again;
+    again.store.value = f.store.value;
+    for (int i = 0; i < 4; i++) {
+        again.cookie = cookies[i];
+        TEST_ASSERT_EQUAL(i == 0 ? 401 : 200, again.get("/api/status"));
+    }
+
+    // Neues Passwort: Nur der eigene Browser bleibt angemeldet
+    TEST_ASSERT_EQUAL(200, again.post("/api/password", R"({"current":"CODE2345","password":"neues-passwort"})"));
+    TEST_ASSERT_EQUAL(200, again.get("/api/status"));
+    again.cookie = cookies[2];
+    TEST_ASSERT_EQUAL(401, again.get("/api/status"));
+
+    // Webzugang am Display zurückgesetzt
+    memset(again.store.value.webPassword, 0, sizeof(again.store.value.webPassword));
+    memset(again.store.value.webLogins, 0, sizeof(again.store.value.webLogins));
+    again.cookie = cookies[3];
+    TEST_ASSERT_EQUAL(401, again.get("/api/status"));
+}
+
+void test_reset_on_display_wins_over_password_change() {
+    Fixture f;
+    f.login();
+    TEST_ASSERT_EQUAL(200, f.post("/api/password", R"({"current":"CODE2345","password":"neues-passwort"})"));
+    f.platform.onHash = [&] { memset(f.store.value.webPassword, 0, sizeof(f.store.value.webPassword)); };
+    TEST_ASSERT_EQUAL(401, f.post("/api/password", R"({"current":"neues-passwort","password":"noch-ein-passwort"})"));
+    TEST_ASSERT_EQUAL_STRING("", f.store.value.webPassword);
 }
 
 void test_change_password() {
@@ -976,6 +1034,8 @@ void run_web_tests() {
     RUN_TEST(test_secrets_never_leave);
     RUN_TEST(test_login_lock);
     RUN_TEST(test_session_expires);
+    RUN_TEST(test_stay_signed_in);
+    RUN_TEST(test_reset_on_display_wins_over_password_change);
     RUN_TEST(test_change_password);
     RUN_TEST(test_empty_secret_keeps_and_null_deletes);
     RUN_TEST(test_new_address_needs_key_again);
