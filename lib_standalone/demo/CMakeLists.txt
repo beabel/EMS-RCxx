@@ -2,11 +2,12 @@
 cmake_minimum_required(VERSION 3.20)
 project(ems_rcxx_demo C CXX)
 
-# LIBRARIES: Ordner mit lvgl und ArduinoJson, LOCALE_DIR: erzeugte Texte, SIZE: 320X240 oder 800X480, COMMIT: Git-Stand
+# LIBRARIES: Ordner mit lvgl und ArduinoJson, LOCALE_DIR: erzeugte Texte, SIZE: 320X240 oder 800X480, COMMIT: Git-Stand,
+# FONTS: Schalter für kyrillische und chinesische Schriften
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_CXX_STANDARD 17)
 
-add_compile_definitions(LV_CONF_INCLUDE_SIMPLE BOARD_SIMULATOR SIMULATOR_HEADLESS BOARD_SIMULATOR_${SIZE} TEST_SAFE_MODE=0)
+add_compile_definitions(LV_CONF_INCLUDE_SIMPLE BOARD_SIMULATOR SIMULATOR_HEADLESS BOARD_SIMULATOR_${SIZE} TEST_SAFE_MODE=0 ${FONTS})
 if(SIZE STREQUAL "320X240")
     add_compile_definitions(DEVICE_ROLE_SINGLE_ZONE_RC2XX=1)
 endif()

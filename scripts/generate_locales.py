@@ -21,6 +21,8 @@ except NameError:
 LOCALES = ROOT / "locales"
 SOURCE = "de"  # bestimmt, welche Texte es gibt und in welcher Reihenfolge
 MAX_BYTES = 360  # so viel fassen die Puffer für Hinweise und Rückfragen
+# Schriften, die nur eine Sprache braucht, liegen in src/ui/fonts/ und bleiben sonst außen vor.
+FONT_SWITCHES = {"bg": "LOCALE_CYRILLIC", "zh": "LOCALE_CHINESE"}
 PLACEHOLDERS = {"display": re.compile(r"%(?:%|[-+ #0]*\d*(?:\.\d+)?[a-z]+)"), "web": re.compile(r"\{\d\}")}
 
 
@@ -61,9 +63,17 @@ def literal(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
+def font_switches(codes):
+    """Diese Schalter muss jeder Build setzen, der die Sprachen enthält."""
+    return [name for code, name in FONT_SWITCHES.items() if code in codes]
+
+
 def header(codes, locales):
     keys = list(locales[SOURCE]["display"])
-    lines = ["// Erzeugt von scripts/generate_locales.py, nicht bearbeiten.", "#pragma once", "", "#include <cstdint>", "", "namespace ui {", ""]
+    lines = ["// Erzeugt von scripts/generate_locales.py, nicht bearbeiten.", "#pragma once", "", "#include <cstdint>", ""]
+    for name in font_switches(codes):  # sonst erscheinen Kästchen statt Buchstaben
+        lines += [f"#if !{name}", f"#error {name}=1 fehlt, siehe font_switches() in scripts/generate_locales.py", "#endif", ""]
+    lines += ["namespace ui {", ""]
     lines += ["enum class Text : uint16_t {", *(f"    {constant(key)}," for key in keys), "    Count", "};", ""]
     lines += ["struct Language {", "    const char * code;", "    const char * name;", "    const char * const * texts;", "};", ""]
     for code in codes:
@@ -92,8 +102,7 @@ if env:
     folder = ROOT / ".pio" / "locales" / env["PIOENV"]
     codes = generate(env.GetProjectOption("custom_locales"), folder)
     env.Append(CPPPATH=[str(folder)])
-    # Schriften, die nur eine Sprache braucht, liegen in src/ui/fonts/ und bleiben sonst außen vor.
-    env.Append(CPPDEFINES=[(name, 1) for code, name in (("bg", "LOCALE_CYRILLIC"), ("zh", "LOCALE_CHINESE")) if code in codes])
+    env.Append(CPPDEFINES=[(name, 1) for name in font_switches(codes)])
 elif __name__ == "__main__":
     generate(sys.argv[1] if len(sys.argv) > 1 else ",".join(available()), sys.argv[2] if len(sys.argv) > 2 else ROOT / ".pio" / "locales" / "all")
     print("Sprachdateien in Ordnung:", ", ".join(available()))

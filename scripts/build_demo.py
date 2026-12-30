@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from generate_locales import font_switches
+
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / ".pio" / "demo"
 DEMO = ROOT / "website" / "demo"
@@ -35,8 +37,9 @@ def build_displays():
     for size, codes in DISPLAYS.items():
         locales, folder = WORK / f"locales_{size}", WORK / size
         run(sys.executable, ROOT / "scripts" / "generate_locales.py", codes, locales)
+        fonts = ";".join(f"{name}=1" for name in font_switches(codes.split(",")))
         run("emcmake", "cmake", "-S", ROOT / "lib_standalone" / "demo", "-B", folder, "-DCMAKE_BUILD_TYPE=Release",
-            f"-DSIZE={size}", f"-DLOCALE_DIR={locales}", f"-DLIBRARIES={LIBRARIES}", f"-DCOMMIT={commit()}")
+            f"-DSIZE={size}", f"-DLOCALE_DIR={locales}", f"-DFONTS={fonts}", f"-DLIBRARIES={LIBRARIES}", f"-DCOMMIT={commit()}")
         run("cmake", "--build", folder, "--parallel", os.cpu_count() or 2)
         shutil.copy(folder / "display.js", OUTPUT / f"display_{size.lower()}.js")
 

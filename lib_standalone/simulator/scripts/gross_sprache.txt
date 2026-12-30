@@ -1,0 +1,10 @@
+# nur 800x480, Anlage 6 mit --new und ohne --lang: alle Sprachen auf einer Seite, auch die mit eigener Schrift
+expect Language / Sprache
+expect Magyar
+expect Български
+expect 中文
+shot gross_sprache_start
+tap Български
+wait 300
+expect Настройка
+shot gross_sprache_bulgarisch

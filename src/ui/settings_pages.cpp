@@ -146,8 +146,9 @@ class LanguagePage : public RowsPage {
     void note(char * out, size_t size) override { // Ohne Einrichtung gibt es noch keine Verbindung, die Zeile brächte nichts.
         snprintf(out, size, "%s", services().settings.load().gatewayHost[0] ? tr(Text::LanguageNote) : "");
     }
+    /// Alle Sprachen auf einer Seite: Beim ersten Start läge der Knopf zum Drehen auf der Blätterleiste.
     uint8_t columns() override {
-        return 2;
+        return 3;
     }
     size_t count() override {
         return kLanguageCount;
