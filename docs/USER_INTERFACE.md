@@ -10,7 +10,7 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutze
 | --- | --- |
 | Hauptseite | Raum- und Wunschtemperatur, Zustand, Störung, Sprung zu den übrigen Seiten |
 | Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
-| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Raumsensor, Handy, WLAN und Gateway, Fachmann-PIN, Zurücksetzen |
+| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Bild drehen, Raumsensor, Handy, WLAN und Gateway, Fachmann-PIN, Zurücksetzen |
 | Einrichtung | erscheint beim ersten Start nach der Wahl der Sprache: am Handy oder direkt am Display |
 
 ## Seiten auf 800×480
@@ -62,7 +62,7 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 - `HeatingService::circuit()`, `plant()` und `circuitProgram()` liefern die Werte der ganzen Anlage. Das 2,8"-Board liest weiterhin nur seinen Heizkreis.
 - `src/ui/logic/` kommt ohne LVGL aus und wird in `test/test_ui/` geprüft.
 
-Der Simulator bringt neun erfundene Anlagen mit (`--plant 0` bis `--plant 8`), stellt bei Skripten die Uhr auf Dienstag, 29.12.2026, 17:10 und spielt Skripte ab:
+Der Simulator bringt neun erfundene Anlagen mit (`--plant 0` bis `--plant 8`, `--plant -1` ist die Simulation aus der Firmware), stellt bei Skripten die Uhr auf Dienstag, 29.12.2026, 17:10 und spielt Skripte ab:
 
 ```sh
 .pio/build/simulator_320x240/program --plant 1

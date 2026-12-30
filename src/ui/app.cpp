@@ -32,6 +32,7 @@ lv_obj_t * toastBox   = nullptr;
 uint32_t   toastSince = 0;
 lv_obj_t * screenOff  = nullptr; // fängt die Berührung ab, die nur das Display wecken soll
 uint8_t    brightness = 0;
+bool       flipped    = false;
 Section    shown      = Section::Overview;
 uint8_t    viewed     = 0;
 
@@ -40,7 +41,7 @@ Page * top() {
 }
 
 bool needsSetup(const app::Settings & s) {
-    return !s.wifiSsid[0] || !s.gatewayHost[0] || !s.gatewayKey[0];
+    return !s.demo && (!s.wifiSsid[0] || !s.gatewayHost[0] || !s.gatewayKey[0]);
 }
 
 void showTop() {
@@ -165,6 +166,7 @@ void begin(const Services & value) {
     active               = &copy;
 
     setLanguage(copy.settings.load().language);
+    flipped = copy.settings.load().flipped;
 
     lv_obj_t * screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, lv_color_hex(color::kBackground), 0);
@@ -212,6 +214,10 @@ void update() {
     }
     const app::Settings settings = services().settings.load();
     checkScreenOff(settings);
+    if (flipped != (settings.flipped != 0) && services().flip) { // auch nach einer Änderung im Browser
+        flipped = settings.flipped != 0;
+        services().flip(flipped);
+    }
     if (top()->expertOnly() && !guard.isUnlocked(settings.pin, now)) {
         goHome();
     } else {

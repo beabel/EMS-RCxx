@@ -6,6 +6,7 @@ void run_heat_curve_tests();
 void run_connection_tests();
 void run_web_tests();
 void run_display_model_tests();
+void run_demo_tests();
 
 void setUp() {
 }
@@ -20,5 +21,6 @@ int main() {
     run_connection_tests();
     run_web_tests();
     run_display_model_tests();
+    run_demo_tests();
     return UNITY_END();
 }

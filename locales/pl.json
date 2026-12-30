@@ -306,7 +306,15 @@
     "names": "Nazwy obiegów",
     "location": "Pokój wyświetlacza",
     "locationNote": "W którym obiegu grzewczym wisi wyświetlacz? Ważne dla czujnika pokojowego i uczącej się krzywej grzania.",
-    "optional": "nie wybrano"
+    "optional": "nie wybrano",
+    "flipScreen": "Obróć obraz",
+    "gateway": "Bramka",
+    "simulation": "Symulacja",
+    "simulationNote": "Symulacja pokazuje zmyślone ogrzewanie. Przy przełączaniu wyświetlacz uruchomi się ponownie.",
+    "gatewayConnect": "Połącz z bramką",
+    "simulationStart": "Test bez bramki",
+    "simulationEnd": "Zakończ symulację",
+    "restarting": "Wyświetlacz uruchamia się ponownie"
   },
   "web": {
     "loading": "Wczytywanie …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub jest nieosiągalny. Wyświetlacz potrzebuje do tego internetu.",
     "error_updateNone": "Na GitHubie nie ma jeszcze wersji dla tej płytki albo repozytorium nie jest publiczne.",
     "error_updateMemory": "Za mało wolnej pamięci. Dotknij „Szukaj ponownie”, a wyświetlacz uruchomi się w tym celu ponownie.",
-    "error_unknown": "Nie udało się."
+    "error_unknown": "Nie udało się.",
+    "flipScreen": "Obróć obraz o 180°",
+    "simulationStart": "Wypróbuj bez bramki",
+    "simulationEnd": "Zakończ symulację",
+    "simulationHint": "Symulacja pokazuje zmyślone ogrzewanie, na którym można bezpiecznie wszystko wypróbować. Przy przełączaniu wyświetlacz uruchomi się ponownie, potem odśwież tę stronę."
   }
 }

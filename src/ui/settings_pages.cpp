@@ -103,6 +103,7 @@ void factoryReset() {
                 app::Settings       fresh;
                 memcpy(fresh.setupCode, old.setupCode, sizeof(fresh.setupCode)); // sonst käme niemand mehr auf den Zugangspunkt
                 memcpy(fresh.language, old.language, sizeof(fresh.language));
+                fresh.flipped = old.flipped; // das Display hängt noch genauso
                 if (saveSettings(fresh, true)) {
                     pinGuard().lock();
                     goHome();
@@ -113,8 +114,30 @@ void factoryReset() {
     });
 }
 
+void flipScreen() {
+    app::Settings settings = services().settings.load();
+    settings.flipped       = !settings.flipped;
+    saveSettings(settings);
+}
+
+/// Rechts in der Kopfzeile. Ohne Worte, denn beim ersten Start ist noch keine Sprache gewählt.
+void addFlipButton(lv_obj_t * root) {
+    lv_obj_t * flip = button(root, "", [](lv_event_t *) { flipScreen(); }, nullptr);
+    lv_label_set_text_fmt(lv_obj_get_child(flip, 0), "%s 180°", icon::kReset);
+    lv_obj_set_size(flip, metrics().header * 9 / 4, metrics().header);
+    lv_obj_align(flip, LV_ALIGN_TOP_RIGHT, 0, 0);
+}
+
 /// Auch vor der Einrichtung, deshalb steht jede Sprache in ihrer eigenen Schreibweise da.
 class LanguagePage : public RowsPage {
+  public:
+    void build(lv_obj_t * root) override {
+        RowsPage::build(root);
+        if (!services().settings.load().language[0]) { // später steht es unter "Mehr"
+            addFlipButton(root);
+        }
+    }
+
   protected:
     void title(char * out, size_t size) override {
         const bool chosen = services().settings.load().language[0];
@@ -316,6 +339,26 @@ void askGateway() {
     }));
 }
 
+/// Echtes Gateway oder erfundene Anlage. Der Wechsel wirkt nach einem Neustart, den main.cpp auslöst.
+void chooseGateway() {
+    const bool demo = services().settings.load().demo;
+    auto *     page = new OptionsPage(tr(Text::Gateway), tr(Text::SimulationNote), app::List::None, [demo](uint8_t index, const char *) {
+        pop();
+        if (index == 0) {
+            askGateway();
+            return;
+        }
+        app::Settings settings = services().settings.load();
+        settings.demo          = !demo;
+        if (saveSettings(settings)) {
+            toast(tr(Text::Restarting), color::kGood);
+        }
+    });
+    page->add(tr(Text::GatewayConnect), false);
+    page->add(demo ? tr(Text::SimulationEnd) : tr(Text::SimulationStart), false);
+    push(page);
+}
+
 /// Überblick der Einrichtung: Jede Zeile zeigt, ob der Schritt erledigt ist.
 class SetupPage : public RowsPage {
   public:
@@ -323,6 +366,7 @@ class SetupPage : public RowsPage {
         link_    = services().heating.link();
         circuit_ = services().settings.load().circuit;
         RowsPage::build(root);
+        addFlipButton(root);
     }
     void tick() override {
         const app::Settings settings = services().settings.load();
@@ -365,7 +409,7 @@ class SetupPage : public RowsPage {
             break;
         case 2:
             snprintf(out.label, sizeof(out.label), "%s", tr(Text::SetupGateway));
-            state(s.gatewayHost[0] && s.gatewayKey[0], s.gatewayHost);
+            state(s.gatewayHost[0] && s.gatewayKey[0], s.demo ? tr(Text::Simulation) : s.gatewayHost);
             break;
         case 3:
             if (kLarge) {
@@ -409,7 +453,7 @@ class SetupPage : public RowsPage {
         case 1:
             return s.wifiSsid[0] ? withPin([] { push(new WifiPage); }) : push(new WifiPage);
         case 2:
-            return s.gatewayHost[0] ? withPin(askGateway) : askGateway();
+            return s.gatewayHost[0] ? withPin(chooseGateway) : chooseGateway();
         default:
             if (link_ != app::Link::Online) {
                 toast(tr(Text::SetupFirst), color::kWarning);
@@ -497,7 +541,7 @@ class CircuitPage : public RowsPage {
 
 class SettingsPage : public RowsPage {
   protected:
-    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Setup, Web, WebReset, Pin, Reset };
+    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Flip, Setup, Web, WebReset, Pin, Reset };
 
     void title(char * out, size_t size) override {
         snprintf(out, size, "%s", tr(Text::More));
@@ -507,7 +551,7 @@ class SettingsPage : public RowsPage {
     }
     size_t count() override {
         count_ = 0;
-        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
+        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
             const bool missing = (entry == Entry::Language && kLanguageCount < 2) || (entry == Entry::Curve && !services().curve) || (entry == Entry::History && !services().history) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
                                  || (kLarge ? entry == Entry::Values : entry == Entry::View || entry == Entry::Names);
             if (!missing) {
@@ -549,6 +593,8 @@ class SettingsPage : public RowsPage {
                 }
             }
             return fill(icon::kPower, tr(Text::ScreenOff));
+        case Entry::Flip:
+            return fill(icon::kReset, tr(Text::FlipScreen), s.flipped ? "180°" : "0°");
         case Entry::Remote:
             return fill(icon::kRemote, tr(Text::RoomSensor));
         case Entry::Web:
@@ -583,6 +629,9 @@ class SettingsPage : public RowsPage {
             return chooseBrightness();
         case Entry::ScreenOff:
             return chooseTimeout();
+        case Entry::Flip:
+            flipScreen();
+            return rebuild();
         case Entry::Remote:
             if (services().sensor) {
                 return push(makeSensorPage());
@@ -629,7 +678,7 @@ class SettingsPage : public RowsPage {
     }
 
   private:
-    Entry   entries_[15];
+    Entry   entries_[16];
     uint8_t count_ = 0;
 };
 

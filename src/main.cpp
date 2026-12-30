@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <lvgl.h>
 
+#include "app/demo_gateway.h"
+#include "app/demo_store.h"
 #include "app/heat_curve_job.h"
 #include "app/heating_service_impl.h"
 #include "app/remote_job.h"
@@ -21,10 +23,9 @@
 
 namespace {
 
-hal::NvsSettingsStore   settings;
-hal::EspHttpTransport   transport;
-hal::Wifi               wifi(settings);
-app::HeatingServiceImpl heating(transport, settings);
+hal::NvsSettingsStore   storedSettings;
+app::DemoStore          settings(storedSettings); // für alle außer dem WLAN
+hal::Wifi               wifi(storedSettings);
 hal::RemoteSessionNvs   remoteStore;
 hal::NvsCurveStore      curveStore;
 hal::OtaTarget          firmwareTarget;
@@ -34,7 +35,7 @@ hal::FirmwareUpdater    updater(downloader, firmwareTarget, UPDATE_REPOSITORY);
 bool                     displayReady = false;
 app::UpdateJob           updateJob    = app::UpdateJob::None; // sonst läuft nur das Update
 app::RoomSensorService * roomSensor   = nullptr; // steht, bevor Heizkurve und Webserver starten
-
+app::HeatingServiceImpl * heating     = nullptr; // echtes Gateway oder erfundene Anlage, steht nach setup()
 app::History *           history      = nullptr; // nur auf Displays für die ganze Anlage
 
 float roomTemperature() {
@@ -47,18 +48,46 @@ web::RoomReading roomReading() {
     return {state.temperature, state.humidity, kHealth[static_cast<uint8_t>(state.health)], core::sensorModelName(state.model)};
 }
 
-app::HeatCurveJob heatCurve(heating, settings, curveStore, roomTemperature);
+uint32_t clockMs() {
+    return millis();
+}
+
+/// Der Schreibschutz ist nur für die erfundene Anlage offen. Mit einem echten Transport ließe sich das nicht übersetzen.
+app::HeatingServiceImpl & startHeating() {
+    if (settings.active()) {
+        static app::DemoGateway demo(settings, hal::BOARD.role == hal::DeviceRole::System, clockMs);
+        return *new app::HeatingServiceImpl(demo, settings, core::WritePolicy::Production, core::kBuildSingleCircuit);
+    }
+    static hal::EspHttpTransport transport;
+    auto &                       service = *new app::HeatingServiceImpl(transport, settings);
+    transport.begin(service.gatewayHost());
+    return service;
+}
+
+/// Startet neu, sobald die Simulation ein- oder ausgeschaltet wurde. Die Antwort an den Browser geht vorher noch raus.
+void checkSimulation() {
+    static uint32_t checkedAt = 0;
+    static uint8_t  seen      = 0;
+    if (millis() - checkedAt < 1000) {
+        return;
+    }
+    checkedAt = millis();
+    seen      = settings.restartNeeded() ? seen + 1 : 0;
+    if (seen == 3) {
+        ESP.restart();
+    }
+}
 
 } // namespace
 
 void setup() {
     Serial.begin(115200);
     hal::diagnosticsBegin();
-    if (!settings.begin()) {
+    if (!storedSettings.begin()) {
         Serial.println("Einstellungen lassen sich nicht speichern");
     }
-    transport.begin(heating.gatewayHost());
-    displayReady = hal::displayBegin();
+    settings.begin();
+    displayReady = hal::displayBegin(settings.load().flipped);
     updateJob = hal::takeUpdateJob(updater);
     if (updateJob != app::UpdateJob::None) {
         Serial.println("Update-Modus");
@@ -75,20 +104,27 @@ void setup() {
 
     // Der Sensor braucht die geladenen Einstellungen, das Fernthermostat den Sensor.
     roomSensor = &hal::roomSensorBegin(settings);
-    static app::RemoteJob remote(roomSensor->manager(), settings, remoteStore);
-    heating.addJob(remote);
-    heating.addJob(heatCurve);
+    static app::RemoteJob    remote(roomSensor->manager(), settings, remoteStore);
+    const bool               simulated = settings.active();
+    heating                            = &startHeating();
+    static app::HeatCurveJob heatCurve(*heating, settings, curveStore, roomTemperature);
+    if (simulated) {
+        Serial.println("Simulierte Anlage, keine Verbindung zum Gateway");
+    } else { // Fernthermostat und Heizkurve merken sich etwas im Flash, das gehört nur zur echten Anlage
+        heating->addJob(remote);
+        heating->addJob(heatCurve);
+    }
     if (displayReady) {
         if constexpr (hal::BOARD.role == hal::DeviceRole::System) {
             history = new app::History; // 40 KB, liegen im PSRAM
         }
-        ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness, history});
+        ui::begin({*heating, settings, wifi, simulated ? nullptr : &remote, simulated ? nullptr : &heatCurve, roomSensor, hal::displayBrightness, history, hal::displayFlip});
     }
 
-    if (!web::begin(settings, heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {
+    if (!web::begin(settings, *heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {
         Serial.println("Weboberfläche startet nicht");
     }
-    if (!hal::startNetworkTask(wifi, heating)) {
+    if (!hal::startNetworkTask(wifi, *heating, simulated)) {
         Serial.println("Netzwerk-Task startet nicht");
     }
     hal::watchdogBegin();
@@ -106,14 +142,15 @@ void loop() {
         return;
     }
     web::loop();
-    hal::diagnosticsUpdate(heating.link() == app::Link::Online, displayReady);
+    hal::diagnosticsUpdate(heating->link() == app::Link::Online, displayReady);
     hal::displayButton();
+    checkSimulation();
     if (!displayReady) {
         delay(5);
         return;
     }
     if (history) {
-        history->tick(millis(), heating);
+        history->tick(millis(), *heating);
     }
     ui::update();
     const uint32_t wait = lv_timer_handler();

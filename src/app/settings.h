@@ -35,6 +35,8 @@ struct Settings {
     char    pin[5]           = {}; ///< Fachmann-PIN, geheim wie wifiPassword. Leer = keine PIN
     uint8_t brightness       = 80; ///< %
     uint8_t screenOffMinutes = 5;  ///< 0 = nie
+    uint8_t flipped          = 0;  ///< 1 = Bild und Touch um 180° gedreht
+    uint8_t demo             = 0;  ///< 1 = erfundene Anlage statt Gateway, siehe demo_gateway.h
 
     // Nur auf Displays für die ganze Anlage
     static constexpr uint8_t kNamedCircuits = 8;

@@ -306,7 +306,15 @@
     "names": "Namen der Heizkreise",
     "location": "Raum dieses Displays",
     "locationNote": "In welchem Heizkreis hängt das Display? Wichtig für den Raumsensor und die lernende Heizkurve.",
-    "optional": "nicht gewählt"
+    "optional": "nicht gewählt",
+    "flipScreen": "Bild drehen",
+    "gateway": "Gateway",
+    "simulation": "Simulation",
+    "simulationNote": "Die Simulation zeigt eine erfundene Heizung. Zum Umschalten startet das Display neu.",
+    "gatewayConnect": "Mit Gateway verbinden",
+    "simulationStart": "Ohne Gateway testen",
+    "simulationEnd": "Simulation beenden",
+    "restarting": "Das Display startet neu"
   },
   "web": {
     "loading": "Wird geladen …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub ist nicht erreichbar. Das Display braucht dafür eine Internetverbindung.",
     "error_updateNone": "Auf GitHub ist noch keine Version für dieses Board veröffentlicht, oder das Repository ist nicht öffentlich.",
     "error_updateMemory": "Zu wenig freier Speicher. Tippe auf „Neu suchen“, dann startet das Display dafür neu.",
-    "error_unknown": "Das hat nicht geklappt."
+    "error_unknown": "Das hat nicht geklappt.",
+    "flipScreen": "Bild um 180° drehen",
+    "simulationStart": "Ohne Gateway ausprobieren",
+    "simulationEnd": "Simulation beenden",
+    "simulationHint": "Die Simulation zeigt eine erfundene Heizung, an der sich alles gefahrlos ausprobieren lässt. Zum Umschalten startet das Display neu, danach diese Seite neu laden."
   }
 }

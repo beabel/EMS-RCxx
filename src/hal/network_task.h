@@ -10,7 +10,8 @@
 namespace hal {
 
 /// Beide Objekte müssen dauerhaft bestehen. Alle Jobs vorher anmelden.
-bool startNetworkTask(Wifi & wifi, app::HeatingServiceImpl & heating);
+/// simulated: Hinter dem Dienst steckt die erfundene Anlage, er läuft auch ohne WLAN.
+bool startNetworkTask(Wifi & wifi, app::HeatingServiceImpl & heating, bool simulated);
 
 /// Kleinster bisher freier Rest des Stapels in Byte, 0 ohne Task
 uint32_t networkStackReserve();

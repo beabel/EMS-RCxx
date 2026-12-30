@@ -306,7 +306,15 @@
     "names": "供暖回路名称",
     "location": "此显示屏的房间",
     "locationNote": "显示屏位于哪个供暖回路？这对室温传感器和学习型供暖曲线很重要。",
-    "optional": "未选择"
+    "optional": "未选择",
+    "flipScreen": "转动屏幕",
+    "gateway": "网关",
+    "simulation": "模拟",
+    "simulationNote": "模拟显示示例供暖系统。切换时显示屏会重新启动。",
+    "gatewayConnect": "连接网关",
+    "simulationStart": "无网关试用",
+    "simulationEnd": "结束模拟",
+    "restarting": "显示屏正在重新启动"
   },
   "web": {
     "loading": "正在加载 …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "无法连接 GitHub。显示屏需要互联网才能执行此操作。",
     "error_updateNone": "GitHub 上还没有适用于此主板的版本，或仓库未公开。",
     "error_updateMemory": "可用内存不足。点按“重新搜索”，显示屏将为此重新启动。",
-    "error_unknown": "操作未成功。"
+    "error_unknown": "操作未成功。",
+    "flipScreen": "屏幕转动180°",
+    "simulationStart": "无网关试用",
+    "simulationEnd": "结束模拟",
+    "simulationHint": "模拟显示示例供暖系统，可以放心试用所有功能。切换时显示屏会重新启动，之后请刷新本页。"
   }
 }

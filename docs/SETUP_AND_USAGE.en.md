@@ -26,6 +26,19 @@ This also transfers the flash layout. Settings are kept. Later versions arrive w
 
 The main page then shows the room temperature and the selected temperature. All pages are described in [USER_INTERFACE.en.md](USER_INTERFACE.en.md).
 
+## The picture is upside down
+
+Some displays are installed the other way round. The "↺ 180°" button at the top right of the language selection and the setup page rotates picture and touch by 180°. Later it is under "More" > "Rotate screen" or in the web interface under "Device". If the picture is mirrored or has wrong colours instead, the BOOT button of the 2.8" display helps, see [display model](HARDWARE_AND_PINS.en.md).
+
+## Trying it without a gateway
+
+In the setup choose "2. Gateway" > "Try without gateway", or "Try without a gateway" in the web interface. The display restarts and shows an invented heating system: an RC310 with three heating circuits and hot water, on the 5" displays also mixers and solar. WiFi is not needed for this.
+
+- The start page shows "Simulation". Everything can be operated, including changes the write protection normally blocks. Rooms and hot water slowly warm up.
+- The display never talks to the real gateway meanwhile. Its address and key stay stored, and so does the selected heating circuit.
+- Changes to the invented system last until the next restart. The room sensor as remote thermostat and the learning heat curve are off in the simulation.
+- "End simulation" in the same place leads back.
+
 ## Room sensor
 
 A connected sensor is detected automatically. Pins and types are listed in [ROOM_SENSOR.en.md](ROOM_SENSOR.en.md). If the display is to pass its readings to the heating system as a remote thermostat, enable the remote thermostat timeout in the gateway. It is off by default. Without it, the heating system keeps using the last temperature forever if the display fails.

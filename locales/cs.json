@@ -306,7 +306,15 @@
     "names": "Názvy topných okruhů",
     "location": "Místnost displeje",
     "locationNote": "Ve kterém topném okruhu displej visí? Důležité pro prostorové čidlo a učící se topnou křivku.",
-    "optional": "nevybráno"
+    "optional": "nevybráno",
+    "flipScreen": "Otočit obraz",
+    "gateway": "Brána",
+    "simulation": "Simulace",
+    "simulationNote": "Simulace ukazuje vymyšlené topení. Při přepnutí se displej restartuje.",
+    "gatewayConnect": "Připojit k bráně",
+    "simulationStart": "Vyzkoušet bez brány",
+    "simulationEnd": "Ukončit simulaci",
+    "restarting": "Displej se restartuje"
   },
   "web": {
     "loading": "Načítání …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub není dostupný. Displej k tomu potřebuje internet.",
     "error_updateNone": "Na GitHubu zatím není verze pro tuto desku, nebo repozitář není veřejný.",
     "error_updateMemory": "Málo volné paměti. Klepni na „Hledat znovu“ a displej se kvůli tomu restartuje.",
-    "error_unknown": "To se nepodařilo."
+    "error_unknown": "To se nepodařilo.",
+    "flipScreen": "Otočit obraz o 180°",
+    "simulationStart": "Vyzkoušet bez brány",
+    "simulationEnd": "Ukončit simulaci",
+    "simulationHint": "Simulace ukazuje vymyšlené topení, na kterém lze vše bezpečně vyzkoušet. Při přepnutí se displej restartuje, potom obnovte tuto stránku."
   }
 }

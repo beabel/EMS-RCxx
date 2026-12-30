@@ -4,7 +4,7 @@
 
 Touch display for operating a heating system through the REST API of an existing [EMS-ESP32](https://github.com/emsesp/EMS-ESP32) gateway.
 
-**Status:** First user interface, not yet tried on the real device. The write protection `TEST_SAFE_MODE` is on: changes are shown but not sent to the heating system.
+**Status:** In development. The firmware runs on the 2.8" display, the 5" boards have not been tried on real hardware yet. The write protection `TEST_SAFE_MODE` is on: changes are shown but not sent to the heating system.
 
 ## Boards
 
@@ -34,7 +34,7 @@ npm run dev                           # web interface in the browser, see docs/W
 
 The simulator is then located at `.pio/build/<environment>/program`.
 
-Setup and troubleshooting are described in [docs/SETUP_AND_USAGE.en.md](docs/SETUP_AND_USAGE.en.md).
+Setup, trying it without a gateway and troubleshooting are described in [docs/SETUP_AND_USAGE.en.md](docs/SETUP_AND_USAGE.en.md).
 
 WiFi and the connection to the gateway are described in [docs/CONNECTION.en.md](docs/CONNECTION.en.md), the web interface in [docs/WEB_INTERFACE.en.md](docs/WEB_INTERFACE.en.md), operation on the display in [docs/USER_INTERFACE.en.md](docs/USER_INTERFACE.en.md) and the learning heating curve in [docs/HEAT_CURVE.en.md](docs/HEAT_CURVE.en.md).
 

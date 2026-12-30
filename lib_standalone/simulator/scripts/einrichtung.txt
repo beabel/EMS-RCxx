@@ -1,5 +1,11 @@
 # mit --new
 expect Einrichtung
+tap 180°
+wait 600
+turned 1
+tap 180°
+wait 600
+turned 0
 shot einrichtung
 tap Bequem
 expect k7mwq4xr
@@ -16,6 +22,8 @@ shot wlan_passwort
 enter
 wait 6000
 tap 2. Gateway
+wait 300
+tap Mit Gateway verbinden
 shot gateway
 enter
 keys simulation

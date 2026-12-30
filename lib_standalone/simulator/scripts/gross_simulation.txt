@@ -1,0 +1,15 @@
+# nur 800x480, Anlage -1: die Anlage aus der Firmware
+wait 6000
+expect Simulation
+expect Solar
+shot gross_sim_start
+tap Anlage
+wait 6000
+shot gross_sim_anlage
+tap Mehr
+wait 500
+shot gross_sim_mehr
+tap Bild drehen
+wait 600
+turned 1
+expect 180°

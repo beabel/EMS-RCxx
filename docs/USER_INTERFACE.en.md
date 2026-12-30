@@ -10,7 +10,7 @@ The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the 
 | --- | --- |
 | Main page | room temperature and selected room temperature, state, fault, access to the other pages |
 | Heizung, Wasser, Urlaub (heating, hot water, vacation) | everything the gateway reports for the heating circuit, domestic hot water (DHW) and vacations |
-| Mehr (more) | heating curve, readings, menu depth, language, brightness, room sensor, phone, WiFi and gateway, installer PIN, reset |
+| Mehr (more) | heating curve, readings, menu depth, language, brightness, rotate screen, room sensor, phone, WiFi and gateway, installer PIN, reset |
 | Einrichtung (setup) | appears on first start after the choice of language: on the phone or directly on the display |
 
 ## Pages on 800×480
@@ -62,7 +62,7 @@ The bar on the left always shows the sections Start (home), Wasser (hot water), 
 - `HeatingService::circuit()`, `plant()` and `circuitProgram()` provide the values of the whole heating system. The 2.8" board still reads only its own heating circuit.
 - `src/ui/logic/` does not need LVGL and is checked in `test/test_ui/`.
 
-The simulator comes with nine invented heating systems (`--plant 0` to `--plant 8`), sets the clock to Tuesday, 29 December 2026, 17:10 for scripts, and plays scripts:
+The simulator comes with nine invented heating systems (`--plant 0` to `--plant 8`, `--plant -1` is the simulation from the firmware), sets the clock to Tuesday, 29 December 2026, 17:10 for scripts, and plays scripts:
 
 ```sh
 .pio/build/simulator_320x240/program --plant 1

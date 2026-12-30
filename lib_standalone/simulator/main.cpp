@@ -1,7 +1,7 @@
 /**
  * Bedienoberfläche am PC mit simulierter Heizungsanlage. Öffnet keine Netzwerkverbindung.
  *
- *   program [--plant 0..8] [--lang de] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
+ *   program [--plant -1..8] [--lang de] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
  *   program --script datei --out ordner [...]                  ohne Fenster, spielt ein Skript ab
  *
  * --new startet ohne Einrichtung, --locked mit dem Schreibschutz der Testfirmware.
@@ -9,7 +9,7 @@
  * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
  * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten",
- * "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
+ * "turned 0|1" und "simulation 0|1" (erwartete Einstellung), "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
  * Endet mit Fehler, wenn ein Text fehlt. Bilder entstehen als PPM.
  */
 #include <lvgl.h>
@@ -30,6 +30,7 @@
 #endif
 
 #include "MockSensorBus.h"
+#include "app/demo_gateway.h"
 #include "app/room_sensor_service.h"
 #include "app/heating_service_impl.h"
 #include "app/remote_job.h"
@@ -121,6 +122,7 @@ struct MemorySession : app::RemoteSessionStorage {
     }
 };
 
+bool     flipped  = false; // zuletzt an das Display gemeldete Drehung
 bool     scripted = false;
 uint32_t clockMs  = 0; // eigene Uhr, damit Skripte schneller als in Echtzeit laufen
 
@@ -141,6 +143,7 @@ namespace {
 
 struct Simulation {
     simulator::Plant        plant;
+    app::DemoGateway        demo;
     MemoryStore             store;
     SimulatedNetwork        network{store};
     SimulatedCurve          curve;
@@ -153,8 +156,10 @@ struct Simulation {
     uint32_t                networkAt = 0;
     uint32_t                networkMs = 100;
 
+    /// Anlage -1 ist die aus der Firmware, siehe demo_gateway.h
     Simulation(int number, bool configured, bool locked)
-        : heating(plant, store, locked ? core::WritePolicy::TestEntitiesOnly : core::WritePolicy::Production, hal::BOARD.maxHeatingCircuits() == 1) {
+        : demo(store, hal::BOARD.role == hal::DeviceRole::System, [] { return clockMs; })
+        , heating(number < 0 ? static_cast<core::SimulatedTransport &>(demo) : plant, store, locked ? core::WritePolicy::TestEntitiesOnly : core::WritePolicy::Production, hal::BOARD.maxHeatingCircuits() == 1) {
         loadPlant(plant, number);
         plant.apiKey = "simulation";
         snprintf(store.value.setupCode, sizeof(store.value.setupCode), "k7mwq4xr");
@@ -163,8 +168,9 @@ struct Simulation {
             snprintf(store.value.wifiSsid, sizeof(store.value.wifiSsid), "Zuhause");
             snprintf(store.value.gatewayHost, sizeof(store.value.gatewayHost), "ems-esp.local");
             snprintf(store.value.gatewayKey, sizeof(store.value.gatewayKey), "simulation");
-            store.value.circuit    = number == 0 ? 2 : 1;
+            store.value.circuit    = number == 0 ? 2 : number < 0 ? 0 : 1;
             store.value.viewChosen = 1;
+            store.value.demo       = number < 0;
         }
         sensorBus.part  = MockSensorBus::Part::Sht3x;
         sensorBus.frame = {0x61, 0x22, 0xC4, 0x78, 0x51, 0xC2}; // 21,4 °C, 47 %
@@ -557,6 +563,14 @@ struct Runner {
                 sim.store.value.hiddenParts    = static_cast<uint8_t>(std::stoi(rest.substr(next)));
             } else if (command == "history") {
                 sim.recordHistory(std::stoi(rest));
+            } else if (command == "turned") {
+                if (sim.store.value.flipped != atoi(rest.c_str()) || flipped != (sim.store.value.flipped != 0)) {
+                    fail(line, "Bild ist nicht wie erwartet gedreht");
+                }
+            } else if (command == "simulation") {
+                if (sim.store.value.demo != atoi(rest.c_str())) {
+                    fail(line, "Simulation ist nicht wie erwartet geschaltet");
+                }
             } else if (command == "screenoff") {
                 sim.store.value.screenOffMinutes = static_cast<uint8_t>(std::stoi(rest));
             } else {
@@ -619,7 +633,8 @@ int main(int argc, char ** argv) {
     tzset();
     lv_init();
     static Simulation  sim(plant, configured, locked);
-    const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }, hal::BOARD.role == hal::DeviceRole::System ? &sim.history : nullptr};
+    const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }, hal::BOARD.role == hal::DeviceRole::System ? &sim.history : nullptr,
+                                [](bool turned) { flipped = turned; }};
     snprintf(sim.store.value.language, sizeof(sim.store.value.language), "%s", lang);
     if (script) {
         return runScript(sim, services, script, out);

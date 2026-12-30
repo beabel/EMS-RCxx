@@ -1,5 +1,11 @@
 # nur 800x480, Anlage 6 mit --new
 expect Einrichtung
+tap 180°
+wait 600
+turned 1
+tap 180°
+wait 600
+turned 0
 absent Start
 shot gross_einrichtung
 tap 1. WLAN
@@ -9,6 +15,8 @@ shot gross_tastatur
 keys geheim12
 enter
 tap 2. Gateway
+wait 300
+tap Mit Gateway verbinden
 enter
 wait 400
 keys simulation

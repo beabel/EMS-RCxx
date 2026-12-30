@@ -4,7 +4,7 @@ Deutsch | [English](README.en.md)
 
 Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [EMS-ESP32](https://github.com/emsesp/EMS-ESP32)-Gateways.
 
-**Stand:** Erste Bedienoberfläche, noch nicht am echten Gerät erprobt. Der Schreibschutz `TEST_SAFE_MODE` ist an: Änderungen werden angezeigt, aber nicht an die Heizung gesendet.
+**Stand:** In Entwicklung. Die Firmware läuft auf dem 2,8"-Display, die 5"-Boards sind noch nicht am Gerät erprobt. Der Schreibschutz `TEST_SAFE_MODE` ist an: Änderungen werden angezeigt, aber nicht an die Heizung gesendet.
 
 ## Boards
 
@@ -34,7 +34,7 @@ npm run dev                           # Weboberfläche im Browser, siehe docs/WE
 
 Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
 
-Einrichtung und Hilfe bei Problemen stehen in [docs/SETUP_AND_USAGE.md](docs/SETUP_AND_USAGE.md).
+Einrichtung, Ausprobieren ohne Gateway und Hilfe bei Problemen stehen in [docs/SETUP_AND_USAGE.md](docs/SETUP_AND_USAGE.md).
 
 WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md), die Bedienung am Display [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md), die lernende Heizkurve [docs/HEAT_CURVE.md](docs/HEAT_CURVE.md).
 

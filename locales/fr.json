@@ -306,7 +306,15 @@
     "names": "Noms des circuits",
     "location": "Pièce de cet écran",
     "locationNote": "Dans quel circuit de chauffage se trouve l'écran ? Important pour la sonde d'ambiance et la courbe auto-adaptative.",
-    "optional": "non choisi"
+    "optional": "non choisi",
+    "flipScreen": "Pivoter l'image",
+    "gateway": "Passerelle",
+    "simulation": "Simulation",
+    "simulationNote": "La simulation montre un chauffage inventé. L'écran redémarre pour changer de mode.",
+    "gatewayConnect": "Connecter la passerelle",
+    "simulationStart": "Tester sans passerelle",
+    "simulationEnd": "Quitter la simulation",
+    "restarting": "L'écran redémarre"
   },
   "web": {
     "loading": "Chargement …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub est injoignable. L'écran a besoin d'Internet pour cela.",
     "error_updateNone": "Aucune version pour cette carte n'est encore publiée sur GitHub, ou le dépôt n'est pas public.",
     "error_updateMemory": "Pas assez de mémoire libre. Appuie sur « Rechercher à nouveau » et l'écran redémarre pour le faire.",
-    "error_unknown": "Cela n'a pas fonctionné."
+    "error_unknown": "Cela n'a pas fonctionné.",
+    "flipScreen": "Pivoter l'image de 180°",
+    "simulationStart": "Essayer sans passerelle",
+    "simulationEnd": "Quitter la simulation",
+    "simulationHint": "La simulation montre un chauffage inventé où tout peut être essayé sans risque. L'écran redémarre pour changer de mode, rechargez ensuite cette page."
   }
 }

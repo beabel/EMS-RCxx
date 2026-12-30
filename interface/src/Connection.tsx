@@ -99,6 +99,10 @@ function GatewayForm({ settings, save }: PageProps) {
         setKey('');
       }}
     >
+      <p className="muted">{t('simulationHint')}</p>
+      <button type="button" className="plain" onClick={() => void save({ simulation: !settings.simulation }).catch(() => undefined)}>
+        {settings.simulation ? t('simulationEnd') : t('simulationStart')}
+      </button>
       <Field label={t('gatewayHost')} hint={t('gatewayHostHint')} value={host} onChange={setHost} maxLength={63} required inputMode="url" />
       <Field
         label={t('gatewayKey')}
@@ -208,14 +212,14 @@ export function Setup(props: PageProps) {
   const [chosen, setChosen] = useState<number>();
 
   const gatewayFailed = ['gatewayUnreachable', 'unauthorized', 'unsupportedFirmware'].includes(status.link);
-  const missing = !settings.wifiSsid || status.link === 'wifiFailed' ? 0 : !settings.gatewayHost || gatewayFailed ? 1 : 2;
+  const missing = settings.simulation ? 2 : !settings.wifiSsid || status.link === 'wifiFailed' ? 0 : !settings.gatewayHost || gatewayFailed ? 1 : 2;
   // Nach dem Speichern geht es von selbst weiter
   useEffect(() => setChosen(undefined), [settings, missing]);
   const current = chosen ?? missing;
 
   const steps = [
     { title: t('wifi'), value: settings.wifiSsid, form: <WifiForm {...props} /> },
-    { title: t('gateway'), value: settings.gatewayHost, form: <GatewayForm {...props} /> },
+    { title: t('gateway'), value: settings.simulation ? t('simulationStart') : settings.gatewayHost, form: <GatewayForm {...props} /> },
     settings.wholePlant
       ? { title: t('view'), value: '', form: <ViewForm {...props} /> }
       : { title: t('circuit'), value: '', form: <CircuitForm {...props} /> }

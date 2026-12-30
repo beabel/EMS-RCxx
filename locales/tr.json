@@ -306,7 +306,15 @@
     "names": "Devrelerin adları",
     "location": "Bu ekranın odası",
     "locationNote": "Ekran hangi ısıtma devresinde? Oda sensörü ve öğrenen ısıtma eğrisi için önemlidir.",
-    "optional": "seçilmedi"
+    "optional": "seçilmedi",
+    "flipScreen": "Ekranı döndür",
+    "gateway": "Ağ geçidi",
+    "simulation": "Simülasyon",
+    "simulationNote": "Simülasyon uydurma bir ısıtma sistemi gösterir. Geçiş için ekran yeniden başlar.",
+    "gatewayConnect": "Ağ geçidine bağlan",
+    "simulationStart": "Ağ geçidi olmadan dene",
+    "simulationEnd": "Simülasyonu bitir",
+    "restarting": "Ekran yeniden başlıyor"
   },
   "web": {
     "loading": "Yükleniyor …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub'a ulaşılamıyor. Ekranın bunun için internete ihtiyacı var.",
     "error_updateNone": "GitHub'da bu kart için henüz sürüm yayımlanmadı veya depo herkese açık değil.",
     "error_updateMemory": "Yeterli boş bellek yok. \"Yeniden ara\" düğmesine dokun, ekran bunun için yeniden başlar.",
-    "error_unknown": "Olmadı."
+    "error_unknown": "Olmadı.",
+    "flipScreen": "Ekranı 180° döndür",
+    "simulationStart": "Ağ geçidi olmadan dene",
+    "simulationEnd": "Simülasyonu bitir",
+    "simulationHint": "Simülasyon, her şeyin güvenle denenebileceği uydurma bir ısıtma sistemi gösterir. Geçiş için ekran yeniden başlar, ardından bu sayfayı yenileyin."
   }
 }

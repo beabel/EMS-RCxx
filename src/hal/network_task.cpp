@@ -16,6 +16,7 @@ constexpr time_t   kClockValid = 1767225600; // 2026: davor wurde die Uhr noch n
 struct Context {
     Wifi *                    wifi;
     app::HeatingServiceImpl * heating;
+    bool                      simulated;
 } context;
 
 TaskHandle_t task = nullptr;
@@ -26,7 +27,7 @@ void run(void *) {
     while (true) {
         networkAlive();
         const app::WifiPhase phase = context.wifi->tick(millis());
-        context.heating->tick(millis(), phase);
+        context.heating->tick(millis(), context.simulated ? app::WifiPhase::Connected : phase);
 
         const app::Link link = context.heating->link();
         if (link == app::Link::Online && time(nullptr) < kClockValid && context.heating->gatewayClock() > kClockValid) {
@@ -45,8 +46,8 @@ void run(void *) {
 
 } // namespace
 
-bool startNetworkTask(Wifi & wifi, app::HeatingServiceImpl & heating) {
-    context = {&wifi, &heating};
+bool startNetworkTask(Wifi & wifi, app::HeatingServiceImpl & heating, bool simulated) {
+    context = {&wifi, &heating, simulated};
     // Kern 0 wie das Funkmodul, loop() mit der Oberfläche läuft auf Kern 1
     return xTaskCreatePinnedToCore(run, "netz", kStackBytes, nullptr, 1, &task, 0) == pdPASS;
 }

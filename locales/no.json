@@ -306,7 +306,15 @@
     "names": "Navn på varmekretsene",
     "location": "Displayets rom",
     "locationNote": "I hvilken varmekrets henger displayet? Viktig for romføleren og den lærende varmekurven.",
-    "optional": "ikke valgt"
+    "optional": "ikke valgt",
+    "flipScreen": "Roter bildet",
+    "gateway": "Gateway",
+    "simulation": "Simulering",
+    "simulationNote": "Simuleringen viser et oppdiktet varmeanlegg. Displayet starter på nytt ved bytte.",
+    "gatewayConnect": "Koble til gateway",
+    "simulationStart": "Test uten gateway",
+    "simulationEnd": "Avslutt simulering",
+    "restarting": "Displayet starter på nytt"
   },
   "web": {
     "loading": "Laster …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub kan ikke nås. Displayet trenger internett til dette.",
     "error_updateNone": "På GitHub finnes ingen versjon for dette kortet ennå, eller så er arkivet ikke offentlig.",
     "error_updateMemory": "For lite ledig minne. Trykk på «Søk igjen», så starter displayet på nytt for dette.",
-    "error_unknown": "Det gikk ikke."
+    "error_unknown": "Det gikk ikke.",
+    "flipScreen": "Roter bildet 180°",
+    "simulationStart": "Prøv uten gateway",
+    "simulationEnd": "Avslutt simulering",
+    "simulationHint": "Simuleringen viser et oppdiktet varmeanlegg der alt kan prøves uten risiko. Displayet starter på nytt ved bytte, last deretter siden på nytt."
   }
 }

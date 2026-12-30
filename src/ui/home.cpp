@@ -71,6 +71,10 @@ void HomePage::build(lv_obj_t * root) {
     lv_obj_align(name_, LV_ALIGN_TOP_MID, 0, m.pad);
     link_ = label(root, "", color::kMuted);
     lv_obj_align(link_, LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
+    if (services().settings.load().demo) {
+        lv_obj_align(label(root, tr(Text::Simulation), color::kWarning), LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
+        lv_obj_set_hidden(link_, true);
+    }
 
     const int32_t top    = line + 2 * m.pad;
     const int32_t status = line + 2 * m.pad;

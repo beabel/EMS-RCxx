@@ -128,6 +128,15 @@ bool readInteger(JsonDocument & in, const char * key, int min, int max, T & targ
     return true;
 }
 
+bool readFlag(JsonDocument & in, const char * key, uint8_t & target) {
+    JsonVariantConst value = in.as<JsonObjectConst>()[key];
+    if (!value.isUnbound() && !value.is<bool>()) {
+        return false;
+    }
+    target = value.isUnbound() ? target : value.as<bool>();
+    return true;
+}
+
 /// Wie readInteger() für Korrekturwerte von -limit bis +limit
 bool readOffset(JsonDocument & in, const char * key, float limit, float & target) {
     JsonVariantConst value = in.as<JsonObjectConst>()[key];
@@ -474,7 +483,7 @@ int WebApi::status(JsonDocument & out) {
     out["version"]   = APP_VERSION;
     out["uptime"]    = platform_.now() / 1000;
     out["freeHeap"]  = platform_.freeHeap();
-    out["writeLock"] = core::kBuildWritePolicy == core::WritePolicy::TestEntitiesOnly;
+    out["writeLock"] = !settings.demo && core::kBuildWritePolicy == core::WritePolicy::TestEntitiesOnly;
     out["localTime"] = heating_.localTime();
     out["circuit"]   = settings.circuit;
     out["link"]      = linkName(link);
@@ -619,6 +628,8 @@ int WebApi::readSettings(JsonDocument & out) {
     out["pinSet"]            = settings.pin[0] != '\0';
     out["brightness"]        = settings.brightness;
     out["screenOffMinutes"]  = settings.screenOffMinutes;
+    out["flipped"]           = settings.flipped != 0;
+    out["simulation"]        = settings.demo != 0;
 
     out["wholePlant"] = board_.role == hal::DeviceRole::System;
     if (board_.role == hal::DeviceRole::System) {
@@ -708,6 +719,9 @@ int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
 
     if (!readInteger(in, "menuLevel", 0, 2, next.menuLevel) || !readInteger(in, "brightness", 10, 100, next.brightness)
         || !readInteger(in, "screenOffMinutes", 0, 60, next.screenOffMinutes)) {
+        return fail(out, 400, "display");
+    }
+    if (!readFlag(in, "flipped", next.flipped) || !readFlag(in, "simulation", next.demo)) {
         return fail(out, 400, "display");
     }
     if (!readSecret(in, "pin", text) || (text && (strlen(text) != sizeof(next.pin) - 1 || !allowedChars(text, isDigit)))) {

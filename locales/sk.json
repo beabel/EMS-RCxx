@@ -306,7 +306,15 @@
     "names": "Názvy okruhov",
     "location": "Miestnosť displeja",
     "locationNote": "V ktorom vykurovacom okruhu displej visí? Dôležité pre priestorový snímač a učiacu sa vykurovaciu krivku.",
-    "optional": "nevybrané"
+    "optional": "nevybrané",
+    "flipScreen": "Otočiť obraz",
+    "gateway": "Brána",
+    "simulation": "Simulácia",
+    "simulationNote": "Simulácia ukazuje vymyslené kúrenie. Pri prepnutí sa displej reštartuje.",
+    "gatewayConnect": "Pripojiť k bráne",
+    "simulationStart": "Vyskúšať bez brány",
+    "simulationEnd": "Ukončiť simuláciu",
+    "restarting": "Displej sa reštartuje"
   },
   "web": {
     "loading": "Načítava sa …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub nie je dostupný. Displej na to potrebuje internet.",
     "error_updateNone": "Na GitHube zatiaľ nie je verzia pre túto dosku alebo repozitár nie je verejný.",
     "error_updateMemory": "Málo voľnej pamäte. Ťukni na „Hľadať znova“ a displej sa na to reštartuje.",
-    "error_unknown": "To sa nepodarilo."
+    "error_unknown": "To sa nepodarilo.",
+    "flipScreen": "Otočiť obraz o 180°",
+    "simulationStart": "Vyskúšať bez brány",
+    "simulationEnd": "Ukončiť simuláciu",
+    "simulationHint": "Simulácia ukazuje vymyslené kúrenie, na ktorom možno všetko bezpečne vyskúšať. Pri prepnutí sa displej reštartuje, potom obnovte túto stránku."
   }
 }

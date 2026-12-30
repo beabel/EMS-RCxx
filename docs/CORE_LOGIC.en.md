@@ -25,7 +25,7 @@
 3. GET is limited to a fixed list as well, because EMS-ESP executes commands through GET, for example `/api/system/restart` or `/api?device=...&data=...`. The only commands allowed are `switchprogram` and `circswitchprogram`, which merely return the weekly program.
 4. Blocked requests return `ApiStatus::BlockedBySafetyGuard`. Nothing goes out to the network.
 
-The protection cannot be switched off at runtime. The policy can only be chosen freely with a `SimulatedTransport`, that is, without a real gateway. The remote thermostat test needs this. A transport that sends to the network must never inherit from `SimulatedTransport` and must not follow redirects.
+The protection cannot be switched off at runtime. The policy can only be chosen freely with a `SimulatedTransport`, that is, without a real gateway. The remote thermostat test and the [simulation on the display](SETUP_AND_USAGE.en.md#trying-it-without-a-gateway) (`src/app/demo_gateway.*`) need this. A transport that sends to the network must never inherit from `SimulatedTransport` and must not follow redirects.
 
 System commands stay blocked in the production firmware too.
 

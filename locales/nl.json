@@ -306,7 +306,15 @@
     "names": "Namen van de circuits",
     "location": "Kamer van dit display",
     "locationNote": "In welk verwarmingscircuit hangt het display? Belangrijk voor de ruimtesensor en de lerende stooklijn.",
-    "optional": "niet gekozen"
+    "optional": "niet gekozen",
+    "flipScreen": "Beeld draaien",
+    "gateway": "Gateway",
+    "simulation": "Simulatie",
+    "simulationNote": "De simulatie toont een verzonnen verwarming. Voor het omschakelen start het display opnieuw.",
+    "gatewayConnect": "Met gateway verbinden",
+    "simulationStart": "Testen zonder gateway",
+    "simulationEnd": "Simulatie beëindigen",
+    "restarting": "Het display start opnieuw"
   },
   "web": {
     "loading": "Laden …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub is niet bereikbaar. Het display heeft hiervoor internet nodig.",
     "error_updateNone": "Op GitHub is nog geen versie voor dit board gepubliceerd, of de repository is niet openbaar.",
     "error_updateMemory": "Te weinig vrij geheugen. Tik op \"Opnieuw zoeken\", dan start het display daarvoor opnieuw.",
-    "error_unknown": "Dat is niet gelukt."
+    "error_unknown": "Dat is niet gelukt.",
+    "flipScreen": "Beeld 180° draaien",
+    "simulationStart": "Proberen zonder gateway",
+    "simulationEnd": "Simulatie beëindigen",
+    "simulationHint": "De simulatie toont een verzonnen verwarming waarmee je alles veilig kunt proberen. Voor het omschakelen start het display opnieuw, laad daarna deze pagina opnieuw."
   }
 }

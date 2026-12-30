@@ -10,7 +10,8 @@
 
 namespace {
 
-Panel panel;
+Panel   panel;
+uint8_t upright = 0; ///< Drehung von LovyanGFX, in der das Bild bei üblichem Einbau aufrecht steht
 
 /// Zeilen je Teilpuffer: ein Zehntel der Bildschirmhöhe.
 constexpr uint32_t BUFFER_LINES = hal::BOARD.height / 10;
@@ -122,16 +123,15 @@ void displayButton() {
 #endif
 }
 
-bool displayBegin() {
+bool displayBegin(bool flipped) {
 #if defined(BOARD_ESP32_2432S028)
     chooseModel();
 #endif
     if (!panel.init()) {
         return false;
     }
-    if (panel.width() < panel.height()) {
-        panel.setRotation(1); // das 2,8"-Panel startet im Hochformat
-    }
+    upright = panel.width() < panel.height() ? 1 : 0; // das 2,8"-Panel startet im Hochformat
+    panel.setRotation(flipped ? upright + 2 : upright);
     displayBrightness(80);
     if constexpr (BOARD.hasPsram) {
         // Listen und Oberfläche bestehen aus vielen kleinen Blöcken. Ohne diese Grenze füllten sie das interne RAM,
@@ -156,6 +156,12 @@ bool displayBegin() {
     lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(touch, readTouch);
     return true;
+}
+
+void displayFlip(bool flipped) {
+    panel.setRotation(flipped ? upright + 2 : upright);
+    lv_obj_invalidate(lv_screen_active());
+    lv_obj_invalidate(lv_layer_top());
 }
 
 void displayBrightness(uint8_t percent) {

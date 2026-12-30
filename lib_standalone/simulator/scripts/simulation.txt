@@ -1,0 +1,8 @@
+# mit --new: statt eines Gateways die erfundene Anlage einschalten. Umschalten würde das Gerät erst nach einem Neustart.
+tap 2. Gateway
+wait 300
+shot simulation_wahl
+simulation 0
+tap Ohne Gateway testen
+wait 300
+simulation 1

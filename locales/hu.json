@@ -306,7 +306,15 @@
     "names": "A fűtőkörök nevei",
     "location": "A kijelző szobája",
     "locationNote": "Melyik fűtőkörben van a kijelző? Fontos a szobaérzékelőhöz és a tanuló fűtési görbéhez.",
-    "optional": "nincs kiválasztva"
+    "optional": "nincs kiválasztva",
+    "flipScreen": "Kép elforgatása",
+    "gateway": "Átjáró",
+    "simulation": "Szimuláció",
+    "simulationNote": "A szimuláció egy kitalált fűtést mutat. Az átváltáshoz a kijelző újraindul.",
+    "gatewayConnect": "Csatlakozás átjáróhoz",
+    "simulationStart": "Próba átjáró nélkül",
+    "simulationEnd": "Szimuláció vége",
+    "restarting": "A kijelző újraindul"
   },
   "web": {
     "loading": "Betöltés …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "A GitHub nem érhető el. A kijelzőnek ehhez internet kell.",
     "error_updateNone": "A GitHubon még nincs verzió ehhez a panelhez, vagy a tároló nem nyilvános.",
     "error_updateMemory": "Kevés a szabad memória. Koppints erre: „Új keresés”, és a kijelző ehhez újraindul.",
-    "error_unknown": "Nem sikerült."
+    "error_unknown": "Nem sikerült.",
+    "flipScreen": "Kép elforgatása 180°-kal",
+    "simulationStart": "Kipróbálás átjáró nélkül",
+    "simulationEnd": "Szimuláció vége",
+    "simulationHint": "A szimuláció egy kitalált fűtést mutat, amelyen minden veszély nélkül kipróbálható. Az átváltáshoz a kijelző újraindul, utána töltse újra ezt az oldalt."
   }
 }

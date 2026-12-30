@@ -447,6 +447,10 @@ void test_valid_settings_are_reported_once() {
     TEST_ASSERT_EQUAL(22, f.store.value.sensorDataPin);
     TEST_ASSERT_EQUAL_FLOAT(-1.5f, f.store.value.temperatureOffset);
     TEST_ASSERT_EQUAL(50, f.store.value.brightness);
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"flipped":true,"simulation":true})"));
+    TEST_ASSERT_EQUAL(1, f.store.value.flipped);
+    TEST_ASSERT_EQUAL(1, f.store.value.demo);
+    TEST_ASSERT_EQUAL(400, f.post("/api/settings", R"({"flipped":2})"));
     TEST_ASSERT_TRUE(f.api.update());
     TEST_ASSERT_FALSE(f.api.update());
     TEST_ASSERT_EQUAL(1, f.heating.changes);

@@ -25,6 +25,7 @@ struct Services {
     app::RoomSensorService * sensor = nullptr; ///< nullptr: kein eigener Raumsensor
     void (*brightness)(uint8_t percent) = nullptr; ///< 0 = aus
     const app::History *     history = nullptr; ///< nullptr: keine Verlaufskurven
+    void (*flip)(bool flipped) = nullptr; ///< dreht Bild und Touch um 180°
 };
 
 /// Die Dienste müssen so lange leben wie die Oberfläche.

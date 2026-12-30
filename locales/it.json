@@ -306,7 +306,15 @@
     "names": "Nomi dei circuiti",
     "location": "Stanza del display",
     "locationNote": "In quale circuito si trova il display? Importante per il sensore ambiente e la curva ad apprendimento.",
-    "optional": "non scelta"
+    "optional": "non scelta",
+    "flipScreen": "Ruota immagine",
+    "gateway": "Gateway",
+    "simulation": "Simulazione",
+    "simulationNote": "La simulazione mostra un riscaldamento inventato. Per cambiare, il display si riavvia.",
+    "gatewayConnect": "Collega il gateway",
+    "simulationStart": "Prova senza gateway",
+    "simulationEnd": "Termina simulazione",
+    "restarting": "Il display si riavvia"
   },
   "web": {
     "loading": "Caricamento …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub non è raggiungibile. Per questo il display ha bisogno di Internet.",
     "error_updateNone": "Su GitHub non è ancora pubblicata una versione per questa scheda, oppure il repository non è pubblico.",
     "error_updateMemory": "Memoria libera insufficiente. Tocca \"Cerca di nuovo\" e il display si riavvia per farlo.",
-    "error_unknown": "Non ha funzionato."
+    "error_unknown": "Non ha funzionato.",
+    "flipScreen": "Ruota l'immagine di 180°",
+    "simulationStart": "Prova senza gateway",
+    "simulationEnd": "Termina simulazione",
+    "simulationHint": "La simulazione mostra un riscaldamento inventato su cui provare tutto senza rischi. Per cambiare, il display si riavvia, poi ricarica questa pagina."
   }
 }

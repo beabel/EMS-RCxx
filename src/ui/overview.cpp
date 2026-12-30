@@ -117,6 +117,9 @@ void OverviewPage::build(lv_obj_t * root) {
     lv_label_set_long_mode(statusText_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_flex_grow(statusText_, 1);
     lv_obj_set_height(statusText_, line);
+    if (services().settings.load().demo) {
+        label(head, tr(Text::Simulation), color::kWarning);
+    }
     outdoor_ = label(head, "");
     if (countBits(layout_.circuits) > kPerPage) {
         lv_obj_t * more = button(

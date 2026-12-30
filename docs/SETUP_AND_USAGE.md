@@ -26,6 +26,19 @@ Das überträgt auch die Aufteilung des Flash. Einstellungen bleiben erhalten. S
 
 Danach zeigt die Hauptseite Raum- und Wunschtemperatur. Alle Seiten beschreibt [USER_INTERFACE.md](USER_INTERFACE.md).
 
+## Bild steht auf dem Kopf
+
+Manche Displays sind verdreht eingebaut. Der Knopf „↺ 180°“ oben rechts bei der Sprachwahl und in der Einrichtung dreht Bild und Touch um 180°. Später geht es unter „Mehr“ > „Bild drehen“ oder in der Weboberfläche unter „Gerät“. Ist das Bild dagegen gespiegelt oder hat es falsche Farben, hilft beim 2,8"-Display die BOOT-Taste, siehe [Displaymodell](HARDWARE_AND_PINS.md).
+
+## Ohne Gateway ausprobieren
+
+In der Einrichtung „2. Gateway“ > „Ohne Gateway testen“ wählen, oder in der Weboberfläche „Ohne Gateway ausprobieren“. Das Display startet neu und zeigt eine erfundene Anlage: einen RC310 mit drei Heizkreisen und Warmwasser, auf den 5"-Displays dazu Mischer und Solar. WLAN ist dafür nicht nötig.
+
+- Auf der Startseite steht „Simulation“. Alles lässt sich bedienen, auch Änderungen, die der Schreibschutz sonst sperrt. Räume und Speicher werden langsam warm.
+- Mit dem echten Gateway spricht das Display dabei nie. Dessen Adresse und Schlüssel bleiben gespeichert, ebenso der gewählte Heizkreis.
+- Änderungen an der erfundenen Anlage gelten bis zum Neustart. Raumsensor als Fernthermostat und lernende Heizkurve sind in der Simulation aus.
+- Zurück geht es an derselben Stelle mit „Simulation beenden“.
+
 ## Raumsensor
 
 Ein angeschlossener Sensor wird von selbst erkannt. Pins und Typen stehen in [ROOM_SENSOR.md](ROOM_SENSOR.md). Soll das Display seine Werte als Raumgerät an die Heizung geben, schalte im Gateway den Timeout für Raumgeräte ein. Ab Werk ist er aus. Fällt das Display aus, rechnet die Heizung sonst endlos mit der letzten Temperatur.

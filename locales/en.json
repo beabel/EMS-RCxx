@@ -306,7 +306,15 @@
     "names": "Names of heating circuits",
     "location": "Room of this display",
     "locationNote": "Which heating circuit is the display in? Important for the room sensor and the learning heating curve.",
-    "optional": "not chosen"
+    "optional": "not chosen",
+    "flipScreen": "Rotate screen",
+    "gateway": "Gateway",
+    "simulation": "Simulation",
+    "simulationNote": "The simulation shows a made-up heating system. The display restarts to switch.",
+    "gatewayConnect": "Connect to gateway",
+    "simulationStart": "Try without gateway",
+    "simulationEnd": "End simulation",
+    "restarting": "The display is restarting"
   },
   "web": {
     "loading": "Loading …",
@@ -511,6 +519,10 @@
     "error_updateOffline": "GitHub cannot be reached. The display needs an internet connection for this.",
     "error_updateNone": "No version for this board has been published on GitHub yet, or the repository is not public.",
     "error_updateMemory": "Not enough free memory. Tap \"Search again\" and the display restarts to do it.",
-    "error_unknown": "That did not work."
+    "error_unknown": "That did not work.",
+    "flipScreen": "Rotate screen by 180°",
+    "simulationStart": "Try without a gateway",
+    "simulationEnd": "End simulation",
+    "simulationHint": "The simulation shows a made-up heating system where you can safely try everything. The display restarts to switch, reload this page afterwards."
   }
 }

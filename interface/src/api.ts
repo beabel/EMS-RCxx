@@ -75,6 +75,10 @@ export interface Settings {
   pinSet: boolean;
   brightness: number;
   screenOffMinutes: number;
+  /** Bild und Touch um 180° gedreht */
+  flipped: boolean;
+  /** erfundene Anlage statt Gateway, wirkt nach einem Neustart des Displays */
+  simulation: boolean;
   /** true auf Displays, die alle Heizkreise verwalten. Nur dort gibt es die folgenden Felder. */
   wholePlant: boolean;
   viewChosen?: boolean;

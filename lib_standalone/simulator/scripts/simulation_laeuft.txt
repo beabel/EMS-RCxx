@@ -1,0 +1,38 @@
+# Anlage -1: die Anlage aus der Firmware
+wait 3000
+shot sim_erster_start
+at 160 175
+wait 500
+shot sim_heizkreis
+tap Heizkreis 1
+wait 12000
+shot sim_start
+expect Simulation
+expect Komfort bis 22:00
+expect 21,5
+tap Wasser
+wait 4000
+shot sim_wasser
+back
+tap Urlaub
+wait 3000
+shot sim_urlaub
+back
+tap Heizung
+wait 3000
+shot sim_heizung
+back
+tap Mehr
+wait 300
+at 270 219
+wait 300
+at 270 219
+wait 300
+shot sim_mehr
+tap WLAN und Gateway
+wait 300
+tap 2. Gateway
+wait 300
+tap Simulation beenden
+wait 300
+simulation 0
