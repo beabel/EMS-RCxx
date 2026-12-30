@@ -293,7 +293,7 @@ void OverviewPage::openStatus() {
     if (services().heating.link() != app::Link::Online) {
         push(makeSetupPage());
     } else if (common_.fault[0]) {
-        push(makeConfirmPage(tr(Text::Fault), common_.fault, tr(Text::Understood), pop, color::kCard));
+        push(makeFaultPage(common_.fault));
     } else if (layout_.parts & PartGenerator) {
         push(makeEntityListPage(app::List::Generator, tr(Text::Generator)));
     }

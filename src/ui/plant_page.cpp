@@ -28,6 +28,11 @@ class PlantPage : public Page {
             paragraph(content, parts || heating.link() != app::Link::Online ? linkText(heating.link()) : tr(Text::NoParts));
             return;
         }
+        if (services().history) {
+            lv_obj_t * curves = button(root, tr(Text::History), [](lv_event_t *) { push(makeHistoryPage()); }, nullptr);
+            lv_obj_set_size(curves, 160, metrics().header);
+            lv_obj_align(curves, LV_ALIGN_TOP_RIGHT, -metrics().pad, 0);
+        }
         lv_obj_set_flex_flow(content, LV_FLEX_FLOW_ROW);
         const struct {
             Part         part;

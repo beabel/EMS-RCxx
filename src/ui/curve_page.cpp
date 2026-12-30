@@ -51,7 +51,8 @@ class CurvePage : public Page {
             break;
         }
         paragraph(content, text);
-        if (shown_.status == Advice::Status::Suggest || shown_.status == Advice::Status::SwitchCurve) {
+        const bool advised = shown_.status == Advice::Status::Suggest || shown_.status == Advice::Status::SwitchCurve;
+        if (advised && (kLarge || !room)) { // neben dem Hinweis reicht der Platz auf 320×240 nicht in jeder Sprache
             paragraph(content, tr(Text::CurveNoChange), color::kMuted);
         }
     }

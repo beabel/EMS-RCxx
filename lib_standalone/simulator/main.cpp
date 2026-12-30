@@ -9,11 +9,13 @@
  * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
  * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten",
- * "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen).
+ * "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
  * Endet mit Fehler, wenn ein Text fehlt. Bilder entstehen als PPM.
  */
 #include <lvgl.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -147,6 +149,7 @@ struct Simulation {
     MemorySession           session;
     app::RemoteJob          remote{sensor.manager(), store, session};
     app::HeatingServiceImpl heating;
+    app::History            history;
     uint32_t                networkAt = 0;
     uint32_t                networkMs = 100;
 
@@ -175,8 +178,30 @@ struct Simulation {
             sensor.poll(clockMs);
             heating.tick(clockMs, store.value.wifiSsid[0] ? app::WifiPhase::Connected : app::WifiPhase::NotConfigured);
         }
+        history.tick(clockMs, heating);
         ui::update();
         lv_timer_handler();
+    }
+
+    /// Erfundene Tage: kalte Nächte, Nachtabsenkung und eine Stunde ohne Verbindung
+    void recordHistory(int steps) {
+        for (int i = steps; i-- > 0;) {
+            const float hour  = fmodf(41 - i / 6.0f + 24 * 8, 24);
+            const float sun   = cosf((hour - 14) / 24 * 6.2832f);
+            const bool  night = hour >= 22 || hour < 5.5f;
+            float       values[app::History::kSeries];
+            std::fill(std::begin(values), std::end(values), NAN);
+            if (i < 60 || i > 66) {
+                values[app::History::Outdoor]  = 2 + 4 * sun + 2 * sinf(i / 200.0f);
+                values[app::History::HotWater] = 48 + 6 * cosf(i / 9.0f);
+                values[app::History::Flow]     = night ? 30 : 42 - 3 * sun;
+                for (int hc = 0; hc < 4; hc++) {
+                    values[app::History::Target + hc] = night ? 17.0f : 21.0f - hc;
+                    values[app::History::Room + hc]   = (night ? 19.4f : 20.8f) - hc + 0.3f * sinf(i / 7.0f);
+                }
+            }
+            history.push(values);
+        }
     }
 };
 
@@ -509,6 +534,8 @@ struct Runner {
                 sim.plant.set("thermostat", "errorcode", rest.c_str());
             } else if (command == "offline" || command == "online") {
                 sim.plant.offline = command == "offline" ? -1 : 0;
+            } else if (command == "refuse") {
+                sim.plant.forcedStatus = atoi(rest.c_str());
             } else if (command == "sensor") {
                 sim.sensorBus.part = rest == "ab" ? MockSensorBus::Part::None : MockSensorBus::Part::Sht3x;
             } else if (command == "curve") {
@@ -528,6 +555,8 @@ struct Runner {
                 size_t next                    = 0;
                 sim.store.value.hiddenCircuits = static_cast<uint8_t>(std::stoi(rest, &next));
                 sim.store.value.hiddenParts    = static_cast<uint8_t>(std::stoi(rest.substr(next)));
+            } else if (command == "history") {
+                sim.recordHistory(std::stoi(rest));
             } else if (command == "screenoff") {
                 sim.store.value.screenOffMinutes = static_cast<uint8_t>(std::stoi(rest));
             } else {
@@ -590,7 +619,7 @@ int main(int argc, char ** argv) {
     tzset();
     lv_init();
     static Simulation  sim(plant, configured, locked);
-    const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }};
+    const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }, hal::BOARD.role == hal::DeviceRole::System ? &sim.history : nullptr};
     snprintf(sim.store.value.language, sizeof(sim.store.value.language), "%s", lang);
     if (script) {
         return runScript(sim, services, script, out);

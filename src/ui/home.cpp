@@ -105,7 +105,10 @@ void HomePage::build(lv_obj_t * root) {
         lv_obj_set_height(tile, LV_PCT(100));
         lv_obj_set_style_pad_all(tile, m.pad / 4, 0);
         lv_obj_align(label(tile, item.icon, item.color, &ui_font_20), LV_ALIGN_TOP_MID, 0, 0);
-        lv_obj_align(label(tile, item.text), LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_t * text = label(tile, item.text);
+        lv_obj_align(text, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_update_layout(text); // lange Wörter bekommen mehr Platz, etwa "Riscaldamento"
+        lv_obj_set_style_min_width(tile, lv_obj_get_width(text) + 2 * (m.pad / 4 + 1), 0);
         lv_obj_add_event_cb(
             tile,
             [](lv_event_t * event) {
@@ -133,7 +136,7 @@ void HomePage::openStatus() {
     } else if (settings.circuit == 0) {
         push(makeCircuitPage());
     } else if (values_.fault[0]) {
-        push(makeConfirmPage(tr(Text::Fault), values_.fault, tr(Text::Understood), pop, color::kCard));
+        push(makeFaultPage(values_.fault));
     } else {
         push(makeEntityListPage(app::List::Circuit, tr(Text::Heating)));
     }

@@ -35,6 +35,8 @@ bool                     displayReady = false;
 app::UpdateJob           updateJob    = app::UpdateJob::None; // sonst läuft nur das Update
 app::RoomSensorService * roomSensor   = nullptr; // steht, bevor Heizkurve und Webserver starten
 
+app::History *           history      = nullptr; // nur auf Displays für die ganze Anlage
+
 float roomTemperature() {
     return roomSensor->state(millis()).temperature;
 }
@@ -77,7 +79,10 @@ void setup() {
     heating.addJob(remote);
     heating.addJob(heatCurve);
     if (displayReady) {
-        ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness});
+        if constexpr (hal::BOARD.role == hal::DeviceRole::System) {
+            history = new app::History; // 40 KB, liegen im PSRAM
+        }
+        ui::begin({heating, settings, wifi, &remote, &heatCurve, roomSensor, hal::displayBrightness, history});
     }
 
     if (!web::begin(settings, heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {
@@ -106,6 +111,9 @@ void loop() {
     if (!displayReady) {
         delay(5);
         return;
+    }
+    if (history) {
+        history->tick(millis(), heating);
     }
     ui::update();
     const uint32_t wait = lv_timer_handler();

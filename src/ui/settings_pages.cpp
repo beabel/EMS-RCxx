@@ -497,7 +497,7 @@ class CircuitPage : public RowsPage {
 
 class SettingsPage : public RowsPage {
   protected:
-    enum class Entry : uint8_t { Language, Level, Curve, Values, View, Names, Remote, Brightness, ScreenOff, Setup, Web, WebReset, Pin, Reset };
+    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Setup, Web, WebReset, Pin, Reset };
 
     void title(char * out, size_t size) override {
         snprintf(out, size, "%s", tr(Text::More));
@@ -507,8 +507,8 @@ class SettingsPage : public RowsPage {
     }
     size_t count() override {
         count_ = 0;
-        for (Entry entry : {Entry::Curve, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
-            const bool missing = (entry == Entry::Language && kLanguageCount < 2) || (entry == Entry::Curve && !services().curve) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
+        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
+            const bool missing = (entry == Entry::Language && kLanguageCount < 2) || (entry == Entry::Curve && !services().curve) || (entry == Entry::History && !services().history) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
                                  || (kLarge ? entry == Entry::Values : entry == Entry::View || entry == Entry::Names);
             if (!missing) {
                 entries_[count_++] = entry;
@@ -527,6 +527,8 @@ class SettingsPage : public RowsPage {
         switch (entries_[index]) {
         case Entry::Curve:
             return fill(icon::kCurve, tr(Text::CurveTitle));
+        case Entry::History:
+            return fill(icon::kGauge, tr(Text::History));
         case Entry::Values:
             return fill(icon::kInfo, tr(Text::Values));
         case Entry::View:
@@ -565,6 +567,8 @@ class SettingsPage : public RowsPage {
         switch (entries_[index]) {
         case Entry::Curve:
             return push(makeCurvePage());
+        case Entry::History:
+            return push(makeHistoryPage());
         case Entry::Values:
             return push(makeEntityListPage(app::List::Info, tr(Text::GroupValues)));
         case Entry::View:
@@ -625,7 +629,7 @@ class SettingsPage : public RowsPage {
     }
 
   private:
-    Entry   entries_[14];
+    Entry   entries_[15];
     uint8_t count_ = 0;
 };
 

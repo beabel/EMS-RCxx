@@ -16,10 +16,25 @@ void hintFor(const app::Item & item, char * out, size_t size) {
     out[0] = '\0';
     if (core::entityPath(item.device, item.name, path, sizeof(path)) && core::isSystemWideHoliday(path)) {
         snprintf(out, size, "%s", tr(Text::HintWholePlant));
-    } else if (!strcmp(entityKey(item), "tempautotemp")) {
-        snprintf(out, size, "%s", tr(Text::HintUntilNext));
-    } else if (!strcmp(entityKey(item), "controlmode")) {
-        snprintf(out, size, "%s", tr(Text::HintControlMode));
+        return;
+    }
+    constexpr struct {
+        const char * key;
+        Text         text;
+    } hints[] = {{"tempautotemp", Text::HintUntilNext},
+                 {"controlmode", Text::HintControlMode},
+                 {"designtemp", Text::HintDesign},
+                 {"offsettemp", Text::HintOffset},
+                 {"roominfluence", Text::HintRoomInfluence},
+                 {"maxflowtemp", Text::HintMaxFlow},
+                 {"summertemp", Text::HintSummer},
+                 {"switchonoptimization", Text::HintEarlyStart},
+                 {"disinfecting", Text::HintHygiene},
+                 {"disinfectiontemp", Text::HintHygiene}};
+    for (const auto & hint : hints) {
+        if (!strcmp(entityKey(item), hint.key)) {
+            snprintf(out, size, "%s", tr(hint.text));
+        }
     }
 }
 

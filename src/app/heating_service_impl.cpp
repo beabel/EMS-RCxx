@@ -67,6 +67,9 @@ bool isOn(JsonVariantConst value) {
 
 void copyFault(JsonVariantConst value, char (&out)[sizeof(HomeValues::fault)]) {
     const char * text = value | "";
+    if (strstr(text, "(0)")) { // Zusatzcode 0 heißt ebenfalls: keine Störung
+        return;
+    }
     for (const char * p = text; *p; p++) {
         if (isalnum(static_cast<unsigned char>(*p))) { // "" und "-" heißen: keine Störung
             snprintf(out, sizeof(out), "%s", text);

@@ -18,6 +18,7 @@ uint32_t modeColor(const char * mode) {
 
 namespace {
 
+// Ohne bekannte Woche muss der Regler jeden Tag erst anzeigen. Dann geht Kopieren nur Tag für Tag.
 Schedule clipboard; // kopierter Tag, bleibt über Seiten hinweg erhalten
 char     clipboardOwner[sizeof(app::Item::name)]; // nur im selben Programm einfügen, Stufen und Plätze unterscheiden sich
 
@@ -54,6 +55,8 @@ class SchedulePage : public Page {
 
   private:
     static constexpr uint32_t kReadTimeoutMs = 40000;
+    static constexpr uint32_t kPauseMs       = 20000; ///< Das Gateway zählt Änderungen je Minute
+    static constexpr uint8_t  kMaxWaits      = 4; ///< ohne einen einzigen Erfolg dazwischen
 
     enum class Busy : uint8_t { No, Selecting, Saving };
 
@@ -80,7 +83,10 @@ class SchedulePage : public Page {
     void selectDay(uint8_t day);
     void select(int direction);
     void save();
+    bool nextDay();
+    void endCopy();
     void sendSlot();
+    void buildCopy(lv_obj_t * content);
     void changeMode();
     void addPoint();
     void edit(uint8_t index);
@@ -101,6 +107,11 @@ class SchedulePage : public Page {
     app::WeekProgram week_;
     Schedule  stored_; ///< Tag, wie ihn der Regler kennt
     bool      dirty_     = false;
+    bool      copying_   = false; ///< Auswahl der Tage, die plan_ übernehmen
+    uint8_t   copyDays_  = 0;     ///< Bit 0 = Montag
+    uint8_t   shownDay_  = 0;     ///< Tag, der nach dem Kopieren wieder zu sehen ist
+    bool      waiting_   = false;
+    uint8_t   waits_     = 0;     ///< Pausen, weil das Gateway keine weiteren Änderungen annahm
     Busy      busy_      = Busy::No;
     uint32_t  revision_  = 0;
     uint32_t  busySince_ = 0;
@@ -115,6 +126,11 @@ void SchedulePage::build(lv_obj_t * root) {
         paragraph(content, item_.value, color::kMuted);
     } else if (busy_ != Busy::No) {
         paragraph(content, busy_ == Busy::Saving ? tr(Text::ScheduleSaving) : tr(Text::ScheduleReading));
+        if (busy_ == Busy::Saving && copying_) {
+            paragraph(content, tr(Text::DayMonday, plan_.day), color::kMuted);
+        }
+    } else if (copying_) {
+        buildCopy(content);
     } else if (!isDay() || editing_ >= 0) {
         buildPoint(content);
     } else {
@@ -233,6 +249,12 @@ void SchedulePage::buildDay(lv_obj_t * content) {
         actions,
         icon::kCopy,
         [](lv_event_t * e) {
+            if (self(e)->hasWeek_) {
+                self(e)->copying_  = true;
+                self(e)->copyDays_ = 0;
+                rebuild();
+                return;
+            }
             clipboard = self(e)->plan_;
             snprintf(clipboardOwner, sizeof(clipboardOwner), "%s", self(e)->item_.name);
             toast(tr(Text::DayCopied), color::kGood);
@@ -240,7 +262,7 @@ void SchedulePage::buildDay(lv_obj_t * content) {
         },
         this);
     lv_obj_set_width(copy, m.button * 3 / 2);
-    if (clipboard.format == Schedule::Format::Day && clipboard.day != plan_.day && clipboard.fixedSlots == plan_.fixedSlots && !strcmp(clipboardOwner, item_.name)) {
+    if (!hasWeek_ && clipboard.format == Schedule::Format::Day && clipboard.day != plan_.day && clipboard.fixedSlots == plan_.fixedSlots && !strcmp(clipboardOwner, item_.name)) {
         lv_obj_t * paste = button(
             actions,
             icon::kPaste,
@@ -256,6 +278,61 @@ void SchedulePage::buildDay(lv_obj_t * content) {
     }
     lv_obj_t * store = button(actions, tr(Text::Save), [](lv_event_t * e) { self(e)->save(); }, this, dirty_ ? color::kHeat : color::kCard);
     lv_obj_set_flex_grow(store, 1);
+}
+
+/// Tage antippen, dann alle in einem Zug speichern
+void SchedulePage::buildCopy(lv_obj_t * content) {
+    const Metrics & m = metrics();
+    char            text[64];
+    snprintf(text, sizeof(text), tr(Text::CopyDayTo), tr(Text::DayMonday, plan_.day));
+    paragraph(content, text);
+    lv_obj_t * grid = box(content);
+    lv_obj_set_width(grid, LV_PCT(100));
+    lv_obj_set_flex_grow(grid, 1);
+    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_gap(grid, m.pad, 0);
+    const int32_t width = (area().width - 5 * m.pad) / 4;
+    for (uint8_t day = 0; day < 7; day++) {
+        const bool chosen = copyDays_ >> day & 1;
+        lv_obj_t * key    = button(
+            grid,
+            tr(Text::ShortMonday, day),
+            [](lv_event_t * e) {
+                SchedulePage * page = self(e);
+                const auto     day  = static_cast<uint8_t>(lv_obj_get_index(lv_event_get_current_target_obj(e)));
+                if (day != page->plan_.day) {
+                    page->copyDays_ ^= static_cast<uint8_t>(1u << day);
+                    rebuild();
+                }
+            },
+            this,
+            chosen ? color::kHeat : color::kCard);
+        lv_obj_set_size(key, width, m.button);
+        if (day == plan_.day) {
+            lv_obj_set_style_opa(key, LV_OPA_30, 0);
+        }
+    }
+    lv_obj_t * actions = bar(content);
+    lv_obj_set_flex_grow(button(
+                             actions,
+                             tr(Text::Cancel),
+                             [](lv_event_t * e) {
+                                 self(e)->copying_ = false;
+                                 rebuild();
+                             },
+                             this),
+                         1);
+    lv_obj_set_flex_grow(button(
+                             actions,
+                             tr(Text::Save),
+                             [](lv_event_t * e) {
+                                 if (self(e)->copyDays_) {
+                                     self(e)->save();
+                                 }
+                             },
+                             this,
+                             copyDays_ ? color::kHeat : color::kCard),
+                         1);
 }
 
 void SchedulePage::buildWeek(lv_obj_t * parent, int32_t width) {
@@ -516,17 +593,42 @@ void SchedulePage::save() {
         toast(tr(Text::TimesDuplicate), color::kWarning);
         return;
     }
-    if (!dirty_ || locked()) {
+    if ((!dirty_ && !copying_) || locked()) {
         pop();
         return;
     }
-    step_   = 0;
-    writes_ = isDay() ? writeOrder(stored_, plan_, order_) : 1;
-    if (writes_ == 0) {
+    step_     = 0;
+    waits_    = 0;
+    shownDay_ = plan_.day;
+    writes_   = !dirty_ ? 0 : isDay() ? writeOrder(stored_, plan_, order_) : 1;
+    if (writes_ || nextDay()) {
+        sendSlot();
+    } else if (copying_) { // alle gewählten Tage sind schon gleich
+        endCopy();
+        toast(tr(Text::Saved), color::kGood);
+        rebuild();
+    } else {
         pop();
-        return;
     }
-    sendSlot();
+}
+
+/// Stellt den nächsten gewählten Tag bereit. false, wenn alle geschrieben sind.
+bool SchedulePage::nextDay() {
+    while (copyDays_) {
+        uint8_t day = 0;
+        while (!(copyDays_ >> day & 1)) {
+            day++;
+        }
+        copyDays_ = static_cast<uint8_t>(copyDays_ & ~(1u << day));
+        plan_.day = day;
+        stored_   = fromWeek(week_, day);
+        step_     = 0;
+        writes_   = writeOrder(stored_, plan_, order_);
+        if (writes_) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void SchedulePage::sendSlot() {
@@ -535,15 +637,31 @@ void SchedulePage::sendSlot() {
         busy_ = Busy::Saving;
     } else {
         busy_ = Busy::No;
+        endCopy();
     }
     rebuild();
 }
 
+void SchedulePage::endCopy() {
+    if (copying_ && !dirty_) { // sonst scheiterte schon der Tag, der gerade bearbeitet wurde
+        stored_ = plan_ = fromWeek(week_, shownDay_);
+    }
+    copying_ = false;
+}
+
 void SchedulePage::written(bool ok) {
     if (!ok) {
-        if (busy_ == Busy::Saving && step_ > 0) {
+        // Mehrere Tage sind viele Aufträge. Weist das Gateway sie ab, geht es nach einer Pause weiter.
+        if (busy_ == Busy::Saving && services().heating.writeResult() == core::ApiStatus::TooManyWrites && waits_ < kMaxWaits) {
+            waits_++;
+            busySince_ = lv_tick_get();
+            waiting_   = true;
+            return;
+        }
+        if (busy_ == Busy::Saving && (step_ > 0 || copying_)) {
             toast(tr(Text::SavedPartly), color::kError);
         }
+        endCopy();
         busy_ = Busy::No;
         rebuild();
         return;
@@ -552,16 +670,22 @@ void SchedulePage::written(bool ok) {
     if (busy_ != Busy::Saving) {
         return;
     }
+    waits_ = 0;
     if (++step_ < writes_) {
         sendSlot();
         return;
     }
-    busy_  = Busy::No;
     dirty_ = false;
     if (hasWeek_) {
         toWeek(plan_, week_);
         stored_ = plan_;
     }
+    if (copying_ && nextDay()) {
+        sendSlot();
+        return;
+    }
+    endCopy();
+    busy_ = Busy::No;
     toast(tr(Text::Saved), color::kGood);
     rebuild();
 }
@@ -578,6 +702,11 @@ bool SchedulePage::readBack(Schedule & out) {
 }
 
 void SchedulePage::tick() {
+    if (waiting_ && lv_tick_get() - busySince_ >= kPauseMs) {
+        waiting_ = false;
+        sendSlot();
+        return;
+    }
     if (busy_ != Busy::Selecting || busySince_ == 0) {
         return;
     }

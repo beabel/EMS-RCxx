@@ -252,6 +252,7 @@ class OptionsPage : public RowsPage {
 Page * makeHomePage();     ///< ein Heizkreis
 Page * makeOverviewPage(); ///< ganze Anlage
 Page * makePlantPage();
+Page * makeHistoryPage(); ///< nullptr, wenn das Display nichts aufzeichnet
 Page * makeViewPage(); ///< Auswahl, was zu sehen ist
 Page * makeNamesPage();
 Page * makeEntityListPage(app::List list, const char * title);
@@ -263,6 +264,7 @@ Page * makeDateRangePage(const app::Item & item, app::List list);
 Page * makeKeyboardPage(const char * title, const char * text, size_t maxLength, bool secret, std::function<void(const char *)> done);
 Page * makePinPage(const char * title, std::function<bool(const char *)> done); ///< done liefert false bei falscher PIN
 Page * makeConfirmPage(const char * title, const char * text, const char * action, std::function<void()> done, uint32_t color = color::kHeat);
+Page * makeFaultPage(const char * fault); ///< Störungscode mit Erklärung
 Page * makeLanguagePage();
 Page * makeSettingsPage();
 Page * makeSetupPage();

@@ -1,0 +1,73 @@
+# Anlage 0: einen geänderten Tag in einem Zug auf zwei andere übernehmen
+level 1
+tap Heizung
+wait 3000
+tap Zeitprogramm
+tap Programmschaltzeit
+expect Dienstag
+tap 05:30
+at 290 55
+tap Übernehmen
+expect 05:45
+at 25 220
+wait 300
+expect Dienstag kopieren auf
+# der Tag selbst lässt sich nicht wählen
+tap Di
+tap Mi
+tap Sa
+shot kopieren
+slow 600
+tap Speichern
+wait 1000
+shot kopieren_laeuft
+back
+expect es wird noch gespeichert
+wait 25000
+expect Dienstag
+written thermostat/hc2/switchtime=tu 0 05:45 comfort | thermostat/hc2/switchtime=tu 1 08:00 eco | thermostat/hc2/switchtime=tu 2 15:30 comfort | thermostat/hc2/switchtime=tu 3 22:00 eco | thermostat/hc2/switchtime=tu 4 not_set | thermostat/hc2/switchtime=tu 5 not_set | thermostat/hc2/switchtime=we 0 05:45 comfort | thermostat/hc2/switchtime=we 1 08:00 eco | thermostat/hc2/switchtime=we 2 15:30 comfort | thermostat/hc2/switchtime=we 3 22:00 eco | thermostat/hc2/switchtime=we 4 not_set | thermostat/hc2/switchtime=we 5 not_set | thermostat/hc2/switchtime=sa 0 05:45 comfort | thermostat/hc2/switchtime=sa 1 08:00 eco | thermostat/hc2/switchtime=sa 2 15:30 comfort | thermostat/hc2/switchtime=sa 3 22:00 eco | thermostat/hc2/switchtime=sa 4 not_set | thermostat/hc2/switchtime=sa 5 not_set
+at 290 55
+wait 300
+expect Mittwoch
+expect 05:45
+# Schreibbegrenzung des Gateways: Pause, dann geht es weiter
+slow 100
+at 25 220
+wait 300
+tap Fr
+refuse 429
+tap Speichern
+wait 12000
+expect Wird gespeichert
+refuse 0
+wait 25000
+expect Mittwoch
+written thermostat/hc2/switchtime=fr 0 05:45 comfort | thermostat/hc2/switchtime=fr 1 08:00 eco | thermostat/hc2/switchtime=fr 2 15:30 comfort | thermostat/hc2/switchtime=fr 3 22:00 eco | thermostat/hc2/switchtime=fr 4 not_set | thermostat/hc2/switchtime=fr 5 not_set
+# bleibt es dabei, meldet das Display den Fehler
+at 25 220
+wait 300
+tap Mo
+refuse 429
+tap Speichern
+wait 100000
+absent Wird gespeichert
+expect Mittwoch
+refuse 0
+back
+back
+back
+wait 500
+# Störungscodes in Klartext
+fault A01(816)
+wait 12000
+expect Störung A01(816)
+shot stoerung_code
+tap A01
+expect keine Verbindung
+shot stoerung_erklaert
+tap Verstanden
+fault 6A(227)
+wait 12000
+tap 6A
+expect Brenner
+shot stoerung_brenner

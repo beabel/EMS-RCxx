@@ -1,0 +1,49 @@
+# nur 800x480, Anlage 6: Verlaufskurven und Kopieren auf mehrere Tage
+name 1 Erdgeschoss
+level 1
+tap Anlage
+wait 5000
+tap Verlauf
+wait 300
+expect Die Aufzeichnung hat gerade begonnen
+shot verlauf_leer
+history 1008
+wait 500
+expect Vorlauf
+shot verlauf_anlage
+tap 7 Tage
+wait 300
+shot verlauf_woche
+at 448 95
+wait 300
+expect Erdgeschoss
+shot verlauf_heizkreis
+tap 24 Stunden
+wait 300
+shot verlauf_heizkreis_tag
+back
+tap Start
+wait 500
+tap Erdgeschoss
+wait 4000
+tap Zeitprogramm
+wait 400
+tap Programmschaltzeit
+wait 1500
+expect Dienstag
+tap 05:30
+wait 300
+at 755 80
+wait 300
+tap Übernehmen
+wait 300
+at 148 442
+wait 300
+expect Dienstag kopieren auf
+shot tage_kopieren
+tap Mo
+tap Do
+tap Speichern
+wait 25000
+expect Dienstag
+shot tage_kopiert

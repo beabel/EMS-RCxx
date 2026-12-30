@@ -33,7 +33,9 @@ Status statusOf(app::Link link, const app::HomeValues & values) {
         return {icon::kOffline, color::kWarning, linkText(link), false};
     }
     if (values.fault[0]) {
-        return {icon::kWarning, color::kError, values.fault, false};
+        static char text[sizeof(values.fault) + 24]; // nur loop() baut Seiten
+        snprintf(text, sizeof(text), "%s %s", tr(Text::Fault), values.fault);
+        return {icon::kWarning, color::kError, text, false};
     }
     if (values.heating) {
         return {icon::kFire, color::kHeat, tr(Text::StatusHeating), true};

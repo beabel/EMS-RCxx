@@ -23,6 +23,7 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 | Heizkreis, Wasser, Urlaub | Themen links, Einträge rechts |
 | Zeitprogramm | die ganze Woche neben dem gewählten Tag, wenn das Gateway sie liefert |
 | Anlage | Messwerte von Kessel oder Wärmepumpe, Solar und Regelung. Antippen öffnet alle Werte |
+| Verlauf | Kurven über 24 Stunden oder 7 Tage: Anlage (Außen, Vorlauf, Warmwasser, Kollektor) oder ein Heizkreis (Raum, Wunsch) |
 | Mehr | wie auf 320×240, dazu „Anzeige“ und „Namen der Heizkreise“ |
 
 - In der Einrichtung und unter „Mehr“ > „Anzeige“ wird gewählt, was das Display zeigt. Gespeichert wird das Abgewählte, deshalb erscheint ein neu eingebautes Gerät von selbst. Ist eine PIN vergeben, schützt sie die Auswahl.
@@ -46,6 +47,9 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 
 - Die Hauptseite zeigt den heutigen Tag als Leiste mit der aktuellen Uhrzeit. Dafür liest das Display `thermostat/hc<x>/switchprogram` (EMS-ESP ab 3.10, Regler der Reihen RC300 und RC100/CW100). Fehlt das, zeigt es nur die Betriebsart.
 - Eine geänderte Wunschtemperatur gilt im Automatikbetrieb bis zum nächsten Schaltpunkt, wenn der Regler `tempautotemp` kennt. In den anderen Betriebsarten gilt sie dauerhaft.
+- Ein Tag des Zeitprogramms lässt sich in einem Zug auf mehrere andere kopieren, wenn das Gateway die ganze Woche liefert. Sonst geht es Tag für Tag. Jeder Schaltpunkt ist ein eigener Auftrag, mehrere Tage dauern deshalb. Lehnt das Gateway weitere Aufträge ab (Schreibbegrenzung), wartet das Display und macht dann weiter.
+- Störungen meldet EMS-ESP nur als Code, zum Beispiel `A01(816)`. Antippen erklärt häufige Codes und was zu tun ist. Grundlage sind die Servicehandbücher zu Logamatic EMS und EMS plus. Die Zuordnung steht in `src/ui/logic/fault.cpp`. Unbekannte Codes verweisen auf die Anleitung des Geräts.
+- Die Verlaufskurven zeichnet das Display selbst auf, je 10 Minuten ein Mittelwert. Sie liegen im RAM (40 KB) und beginnen nach einem Neustart von vorn.
 - Ein Urlaubszeitraum lässt sich über das Gateway nicht löschen. „Beenden“ setzt ihn deshalb in die Vergangenheit.
 - Die Fachmann-Ebene bleibt nach der PIN fünf Minuten ohne Bedienung offen. Nach fünf falschen Eingaben ist sie eine Minute gesperrt.
 - Mit `TEST_SAFE_MODE` meldet das Display bei Änderungen „Testbetrieb“ und sendet nichts an die Heizung.

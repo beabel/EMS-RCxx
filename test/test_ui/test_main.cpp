@@ -6,7 +6,10 @@
 #include <string>
 
 #include "EntityCatalog.h"
+#include "app/history.h"
+#include "ui/logic/chart_scale.h"
 #include "ui/logic/entity_rules.h"
+#include "ui/logic/fault.h"
 #include "ui/logic/pin_guard.h"
 #include "ui/logic/schedule.h"
 #include "ui/logic/texts.h"
@@ -541,6 +544,50 @@ void test_own_circuit_names() {
     TEST_ASSERT_EQUAL_STRING("", ownCircuitName(settings, 9));
 }
 
+void test_fault_codes_are_explained() {
+    setLanguage("de");
+    TEST_ASSERT_EQUAL(816, faultNumber("A01(816)"));
+    TEST_ASSERT_EQUAL(227, faultNumber("6A 227"));
+    TEST_ASSERT_EQUAL(0, faultNumber("A21"));
+    TEST_ASSERT_EQUAL(0, faultNumber(""));
+    TEST_ASSERT_EQUAL(0, faultNumber("A21 Fühler"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultBus), faultHelp("A01(816)"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultRoomSensor), faultHelp("A62(3092)"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultBurner), faultHelp("6A(227)"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultPressure), faultHelp("H07"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultService), faultHelp("H03(1017)"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultUnknown), faultHelp("A21 Fühler"));
+    TEST_ASSERT_EQUAL_STRING(tr(Text::FaultUnknown), faultHelp("6C(228)"));
+}
+
+void test_chart_scale_covers_all_values() {
+    for (float low = -30; low < 60; low += 0.7f) {
+        for (float span = 0; span < 120; span += 1.3f) {
+            const Scale scale = scaleFor(low, low + span);
+            TEST_ASSERT_TRUE(scale.low <= low && scale.high() >= low + span);
+        }
+    }
+    TEST_ASSERT_EQUAL_FLOAT(0.5f, scaleFor(20.1f, 20.9f).step);
+}
+
+void test_history_keeps_gaps_and_the_last_week() {
+    static app::History history;
+    float               values[app::History::kSeries];
+    for (float & value : values) {
+        value = NAN;
+    }
+    TEST_ASSERT_TRUE(std::isnan(history.at(app::History::Outdoor, 0)));
+    for (size_t i = 0; i < app::History::kPoints + 5; i++) {
+        values[app::History::Outdoor] = i % 2 ? NAN : static_cast<float>(i) / 10;
+        history.push(values);
+    }
+    TEST_ASSERT_EQUAL(app::History::kPoints, history.size());
+    TEST_ASSERT_FLOAT_WITHIN(0.01f, (app::History::kPoints + 4) / 10.0f, history.at(app::History::Outdoor, 0));
+    TEST_ASSERT_TRUE(std::isnan(history.at(app::History::Outdoor, 1)));
+    TEST_ASSERT_TRUE(std::isnan(history.at(app::History::Outdoor, app::History::kPoints)));
+    TEST_ASSERT_TRUE(std::isnan(history.at(app::History::kSeries, 0)));
+}
+
 } // namespace
 
 int main() {
@@ -581,5 +628,8 @@ int main() {
     RUN_TEST(test_view_shows_new_devices_by_itself);
     RUN_TEST(test_view_circuits_may_have_gaps);
     RUN_TEST(test_own_circuit_names);
+    RUN_TEST(test_fault_codes_are_explained);
+    RUN_TEST(test_chart_scale_covers_all_values);
+    RUN_TEST(test_history_keeps_gaps_and_the_last_week);
     return UNITY_END();
 }

@@ -8,6 +8,7 @@
 
 #include "app/curve_service.h"
 #include "app/heating_service.h"
+#include "app/history.h"
 #include "app/network.h"
 #include "app/remote_service.h"
 #include "app/room_sensor_service.h"
@@ -23,6 +24,7 @@ struct Services {
     app::CurveService *   curve  = nullptr; ///< nullptr: keine lernende Heizkurve
     app::RoomSensorService * sensor = nullptr; ///< nullptr: kein eigener Raumsensor
     void (*brightness)(uint8_t percent) = nullptr; ///< 0 = aus
+    const app::History *     history = nullptr; ///< nullptr: keine Verlaufskurven
 };
 
 /// Die Dienste müssen so lange leben wie die Oberfläche.

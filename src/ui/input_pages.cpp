@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "hal/board.h"
+#include "ui/logic/fault.h"
 #include "ui/logic/texts.h"
 #include "ui/ui.h"
 
@@ -247,6 +248,12 @@ Page * makeKeyboardPage(const char * title, const char * text, size_t maxLength,
 
 Page * makePinPage(const char * title, std::function<bool(const char *)> done) {
     return new PinPage(title, std::move(done));
+}
+
+Page * makeFaultPage(const char * fault) {
+    char text[480];
+    snprintf(text, sizeof(text), "%s\n%s", fault, faultHelp(fault));
+    return new ConfirmPage(tr(Text::Fault), text, tr(Text::Understood), [] {}, color::kCard);
 }
 
 Page * makeConfirmPage(const char * title, const char * text, const char * action, std::function<void()> done, uint32_t actionColor) {
