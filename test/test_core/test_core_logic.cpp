@@ -431,6 +431,33 @@ void test_remote_does_not_limit_what_can_be_changed() {
     TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
 }
 
+// Eine beendete Simulation des Gateways bleibt bis zu dessen Neustart als Gerät stehen. Sie darf den Start nur mit Zustimmung zulassen.
+void test_leftover_of_a_simulated_remote() {
+    const auto result = [](const char * product, const char * version, const char * remotetemp, bool confirmed) {
+        Rig rig;
+        buildRc300Plant(rig.gateway, false);
+        const std::string from = "\"0x3A\"";
+        const size_t      from_ = rig.gateway.devices.find(from);
+        TEST_ASSERT_TRUE(from_ != std::string::npos);
+        const size_t start = rig.gateway.devices.rfind('{', from_);
+        const size_t end   = rig.gateway.devices.find('}', from_);
+        rig.gateway.devices.replace(start, end - start + 1,
+                                    std::string(R"({"type":"thermostat","name":"RC200","deviceID":"0x3A","productID":)") + product + R"(,"version":")" + version + "\"}");
+        if (remotetemp) {
+            rig.gateway.values["thermostat/hc3/remotetemp"] = remotetemp;
+        } else {
+            rig.gateway.values.erase("thermostat/hc3/remotetemp");
+        }
+        rig.sensors.update(0);
+        return rig.remote.start(3, "RC100", 0, confirmed);
+    };
+    TEST_ASSERT_TRUE(result("157", "32.02", "-1", false) == RemoteResult::ConfirmationRequired);
+    TEST_ASSERT_TRUE(result("157", "32.02", "-1", true) == RemoteResult::Ok);
+    TEST_ASSERT_TRUE(result("157", "32.02", "15.5", true) == RemoteResult::CircuitOccupied);  // sendet noch
+    TEST_ASSERT_TRUE(result("157", "32.02", nullptr, true) == RemoteResult::CircuitOccupied); // vor 3.10 nicht erkennbar
+    TEST_ASSERT_TRUE(result("157", "32.05", "-1", true) == RemoteResult::CircuitOccupied);    // echtes Raumgerät
+}
+
 // Das kleine Display verwaltet einen Heizkreis, Warmwasser und Urlaub. Lesen darf es alles, etwa die Außentemperatur.
 void test_single_circuit_display() {
     MockEmsEspRestServer gateway;
@@ -829,6 +856,7 @@ void run_core_logic_tests() {
     RUN_TEST(test_plant_circuit_without_any_value_is_listed);
     RUN_TEST(test_plant_offers_simulation_only_without_real_room_device);
     RUN_TEST(test_remote_does_not_limit_what_can_be_changed);
+    RUN_TEST(test_leftover_of_a_simulated_remote);
     RUN_TEST(test_single_circuit_display);
     RUN_TEST(test_single_circuit_display_runs_remote_only_in_its_circuit);
     RUN_TEST(test_entity_path);

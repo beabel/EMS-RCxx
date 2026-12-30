@@ -23,7 +23,33 @@ bool SystemInfo::hasPhysicalRemote(uint8_t hc) const {
     return hc >= 1 && hc <= kMaxHeatingCircuits && (physicalRemotes & (1 << (hc - 1)));
 }
 
+bool SystemInfo::hasCertainRemote(uint8_t hc) const {
+    return hc >= 1 && hc <= kMaxHeatingCircuits && (certainRemotes & (1 << (hc - 1)));
+}
+
 namespace {
+
+// Womit sich EMS-ESP meldet, wenn es ein Raumgerät simuliert: Roomctrl::version() in roomcontrol.cpp.
+// Auch ein echtes Gerät kann genau diesen Stand haben. Fehlt etwas oder passt es nicht, gilt es als echt.
+bool mayBeSimulated(uint8_t deviceId, uint16_t productId, const char * version) {
+    constexpr struct {
+        uint8_t      base; ///< Adresse für hc1
+        uint16_t     product;
+        const char * version;
+    } remotes[] = {{0x38, 157, "32.02"}, // RC200
+                   {0x38, 165, "40.03"}, // RC100
+                   {0x38, 200, "40.04"}, // RC100H
+                   {0x38, 249, "16.02"}, // RC120RF
+                   {0x38, 3, "21.03"},   // RT800
+                   {0x18, 113, "02.01"}, // RC20
+                   {0x18, 109, "16.05"}}; // FB10
+    for (const auto & remote : remotes) {
+        if (deviceId >= remote.base && deviceId < remote.base + 4 && productId == remote.product && !strcmp(version, remote.version)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Rang einer Thermostat-Adresse als Hauptregler, 0 = keiner. Üblich ist 0x10, ältere Anlagen haben
 // einen RC10/RC20 auf 0x17, Anlagen ohne eigenen Regler ein einzelnes Gerät auf 0x18.
@@ -51,6 +77,7 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
         device["name"]                     = true;
         device["deviceID"]                 = true;
         device["productID"]                = true;
+        device["version"]                  = true;
 
         const ApiStatus status = client.readJson("/api/system/info", filter, doc);
         if (status != ApiStatus::Ok) {
@@ -88,7 +115,11 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
             // Auch ein gerade nicht erreichbares Gerät zählt, es könnte sich jederzeit zurückmelden.
             for (const uint8_t base : {0x18, 0x38}) {
                 if (info.deviceId >= base && info.deviceId < base + kMaxHeatingCircuits) {
-                    out.physicalRemotes |= static_cast<uint8_t>(1 << (info.deviceId - base));
+                    const auto bit = static_cast<uint8_t>(1 << (info.deviceId - base));
+                    out.physicalRemotes |= bit;
+                    if (!mayBeSimulated(info.deviceId, info.productId, device["version"] | "")) {
+                        out.certainRemotes |= bit;
+                    }
                 }
             }
         }

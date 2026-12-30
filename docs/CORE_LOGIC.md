@@ -70,6 +70,7 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
 
 - Bei `Master`, `RoomDevice` ohne erreichbares Gerät und `Unknown` liefert `options()` das Ergebnis `ConfirmationRequired`, und `start()` braucht `confirmed = true`. `Unknown` kommt vor, wenn das Gateway noch keine Werte empfangen hat oder eine unbekannte Einstellung meldet. Anzeigen und Bedienen des Kreises ist davon unabhängig.
 - Der Start wird verweigert bei Nur-Lese-Modus, fehlendem Hauptthermostat, echtem Raumgerät im selben Heizkreis oder wenn schon eine andere Quelle `remotetemp` liefert.
+- Ein Raumgerät, das EMS-ESP selbst simuliert hat, kann bis zum Neustart des Gateways in dessen Geräteliste stehen bleiben. Solche Einträge sind an Adresse, Produktnummer und Versionsstand erkennbar. Dann ist der Start mit Bestätigung möglich, sofern `remotetemp` lesbar ist und niemand mehr sendet. Ein echtes Gerät kann zufällig denselben Stand haben, deshalb die Bestätigung.
 - Der Ausgangswert von `control` wird vor dem ersten Schreiben dauerhaft gesichert.
 - Gesendet wird alle 60 Sekunden. EMS-ESP verwirft gleiche Werte, die innerhalb von 55 Sekunden kommen.
 - Ohne neue Messung wird nichts gesendet. Liefert der Sensor 4 Minuten lang nichts, wird sauber beendet und danach nicht von selbst neu gestartet.

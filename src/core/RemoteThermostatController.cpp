@@ -72,7 +72,7 @@ RemoteOptions RemoteThermostatController::options(uint8_t hc, uint32_t now) {
     if (hc > kMaxCircuit) {
         return fail(RemoteResult::CircuitNotSupported);
     }
-    if (system.hasPhysicalRemote(hc)) {
+    if (system.hasCertainRemote(hc)) {
         return fail(RemoteResult::CircuitOccupied);
     }
 
@@ -85,6 +85,9 @@ RemoteOptions RemoteThermostatController::options(uint8_t hc, uint32_t now) {
         return fail(RemoteResult::GatewayError);
     }
     out.otherSourceUnknown = status == ApiStatus::NotFound;
+    if (out.otherSourceUnknown && system.hasPhysicalRemote(hc)) { // ob dort noch jemand sendet, ist nicht zu erkennen
+        return fail(RemoteResult::CircuitOccupied);
+    }
     if (status == ApiStatus::Ok && strtof(text, nullptr) >= (system.fahrenheit ? 32.0f : 0.0f)) {
         return fail(RemoteResult::CircuitOccupied);
     }

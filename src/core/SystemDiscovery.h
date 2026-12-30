@@ -28,11 +28,14 @@ struct SystemInfo {
     DeviceInfo devices[kMaxDevices];
     uint8_t    deviceCount;
     uint8_t    heatingCircuits; ///< Bit 0 = hc1 ... Bit 7 = hc8
-    uint8_t    physicalRemotes; ///< gleiche Bits: Heizkreise mit echtem Raumgerät am Bus
+    uint8_t    physicalRemotes; ///< gleiche Bits: Heizkreise mit Raumgerät am Bus
+    uint8_t    certainRemotes;  ///< davon die, deren Raumgerät sicher nicht vom Gateway simuliert wird
 
     bool hasDevice(const char * type) const;
     bool hasHeatingCircuit(uint8_t hc) const;
     bool hasPhysicalRemote(uint8_t hc) const;
+    /// EMS-ESP führt ein selbst simuliertes Raumgerät unter Umständen bis zum Neustart als Gerät weiter. Dann false.
+    bool hasCertainRemote(uint8_t hc) const;
     bool hasMasterThermostat() const {
         return master.deviceId != 0;
     }
