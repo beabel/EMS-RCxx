@@ -1,0 +1,16 @@
+# Zustand und Schalter beim Warmwasser, zwei Geräte mit derselben Einstellung (Anlage 0, RC310)
+wait 1500
+level 1
+tap Wasser
+wait 4000
+expect Einmal aufheizen
+shot gross_ww_bedienen
+tap Hygiene
+wait 500
+expect Regelung: Desinfizieren
+expect Wärmeerzeuger: Desinfizieren
+shot gross_ww_desinfektion
+tap Messwerte
+wait 500
+expect Wird gerade erwärmt
+shot gross_ww_werte

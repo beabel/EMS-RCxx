@@ -101,7 +101,8 @@ Deutsch, Englisch, Niederländisch, Schwedisch, Polnisch, Norwegisch, Französis
 | 2,8"-Display | Deutsch und Englisch | Flash fast voll. Andere Auswahl zum Beispiel `custom_locales = pl,en` |
 
 - Das Display fragt beim ersten Start nach der Sprache, später steht sie unter „Mehr“ > „Sprache“. Datum, Dezimaltrennzeichen und Tastatur richten sich danach.
-- Namen und Auswahltexte der Heizungswerte kommen vom Gateway in dessen Sprache. Damit alles zusammenpasst, dort dieselbe Sprache einstellen. Ein und Aus zeigt das Display immer in der eigenen Sprache.
+- Namen und Auswahltexte der Heizungswerte kommen vom Gateway in dessen Sprache. Damit alles zusammenpasst, dort dieselbe Sprache einstellen. Ein und Aus zeigt das Display immer in der eigenen Sprache. Eigene Namen haben vier Werte beim Warmwasser, weil EMS-ESP den Zustand `boiler/dhw/charging` und den Schalter `thermostat/dhw/charge` in mehreren Sprachen gleich nennt („Laden“): „Wird gerade erwärmt“, „Einmal aufheizen“ (`onetime`), „Extra-Warmwasser“ (`charge`) und „Dauer Extra-Wasser“ (`chargeduration`).
+- Melden Wärmeerzeuger und Regelung dieselbe Einstellung für das Warmwasser, steht das Gerät davor, zum Beispiel „Regelung: Desinfizieren“.
 - `locales/<Kürzel>.json` enthält die Texte des Displays (`display`) und der Weboberfläche (`web`). Maßgeblich ist `de.json`: Was dort steht, muss in jeder Sprache vorhanden sein, mit denselben Platzhaltern. `python scripts/generate_locales.py` prüft das, der Build ebenfalls.
 - Eine neue Sprache braucht nur eine weitere Datei in `locales/` und ihr Kürzel in `custom_locales`. Andere Schriftzeichen als Latein, Kyrillisch und Chinesisch brauchen eine zusätzliche Schrift.
 - Die Übersetzungen sind eigene Texte. Korrekturen sind willkommen.

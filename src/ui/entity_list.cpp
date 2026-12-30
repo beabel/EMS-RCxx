@@ -81,6 +81,7 @@ class EntityListPage : public RowsPage {
         state_    = services().heating.listState();
         level_    = level();
         collect();
+        findRepeated();
         RowsPage::build(root);
     }
 
@@ -140,7 +141,7 @@ class EntityListPage : public RowsPage {
             return;
         }
         app::Item item;
-        if (!services().heating.item(entries_[index], item)) {
+        if (!itemAt(index, item)) {
             return;
         }
         app::ProgramId program;
@@ -166,7 +167,7 @@ class EntityListPage : public RowsPage {
             return;
         }
         app::Item item;
-        if (services().heating.item(entries_[index], item)) {
+        if (itemAt(index, item)) {
             if (Page * editor = makeEditor(item, entries_[index], list_)) {
                 push(editor);
             }
@@ -174,6 +175,38 @@ class EntityListPage : public RowsPage {
     }
 
   private:
+    /// Melden Wärmeerzeuger und Regelung dieselbe Einstellung, steht das Gerät davor, zum Beispiel "Regelung: Desinfizieren".
+    bool itemAt(size_t index, app::Item & item) {
+        if (!services().heating.item(entries_[index], item)) {
+            return false;
+        }
+        const bool boiler = !strcmp(item.device, "boiler");
+        if (index < 64 && (repeated_ >> index & 1) && (boiler || !strcmp(item.device, "thermostat"))) {
+            char name[sizeof(item.label)];
+            char full[sizeof(item.label) - 2];
+            formatLabel(item, name, sizeof(name));
+            snprintf(full, sizeof(full), tr(Text::OfCircuit), tr(boiler ? Text::Generator : Text::System), name);
+            snprintf(item.label, sizeof(item.label), "- %s", full); // formatLabel() streicht das erste Kürzel
+        }
+        return true;
+    }
+
+    void findRepeated() {
+        repeated_ = 0;
+        if (list_ != app::List::HotWater || showGroups_) {
+            return;
+        }
+        app::Item first;
+        app::Item second;
+        for (uint8_t i = 0; i < count_ && i < 64; i++) {
+            for (uint8_t j = i + 1; services().heating.item(entries_[i], first) && j < count_ && j < 64; j++) {
+                if (services().heating.item(entries_[j], second) && !strcmp(first.name, second.name) && strcmp(first.device, second.device) != 0) {
+                    repeated_ |= uint64_t{1} << i | uint64_t{1} << j;
+                }
+            }
+        }
+    }
+
     /// Ein einziges Zeitprogramm öffnet sich ohne Zwischenseite.
     bool openOnly(Group group) {
         app::Item item;
@@ -347,6 +380,7 @@ class EntityListPage : public RowsPage {
     uint16_t       count_    = 0;
     bool           showGroups_ = false;
     bool           systemWide_ = false;
+    uint64_t       repeated_   = 0; ///< Bit je Eintrag: ein zweites Gerät meldet denselben Namen
     Index          entries_[kMaxEntries];
 };
 

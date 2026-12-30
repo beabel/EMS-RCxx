@@ -30,7 +30,9 @@ void hintFor(const app::Item & item, char * out, size_t size) {
                  {"summertemp", Text::HintSummer},
                  {"switchonoptimization", Text::HintEarlyStart},
                  {"disinfecting", Text::HintHygiene},
-                 {"disinfectiontemp", Text::HintHygiene}};
+                 {"disinfectiontemp", Text::HintHygiene},
+                 {"onetime", Text::HintWaterOnce},
+                 {"charge", Text::HintWaterExtra}};
     for (const auto & hint : hints) {
         if (!strcmp(entityKey(item), hint.key)) {
             snprintf(out, size, "%s", tr(hint.text));

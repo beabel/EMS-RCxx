@@ -218,6 +218,27 @@ bool isSchedule(const char * key) {
     return startsWith(key, "switchtime") || !strcmp(key, "circswitchtime");
 }
 
+/// Eigene Namen beim Warmwasser. EMS-ESP nennt den Zustand "charging" und den Schalter "charge" auf Deutsch,
+/// Niederländisch und in weiteren Sprachen gleich ("Laden").
+bool ownName(const app::Item & item, Text & out) {
+    constexpr struct {
+        const char * key;
+        Text         text;
+    } names[] = {{"charging", Text::WaterHeating},
+                 {"onetime", Text::WaterOnce},
+                 {"charge", Text::WaterExtra},
+                 {"chargeduration", Text::WaterExtraTime}};
+    if (isHotWater(item)) {
+        for (const auto & name : names) {
+            if (!strcmp(entityKey(item), name.key)) {
+                out = name.text;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 float fromCelsius(const app::Item & item, float celsius) {
     return isFahrenheit(item) ? celsius * 1.8f + 32 : celsius;
 }
@@ -357,6 +378,11 @@ void capitalize(char * text) {
 }
 
 void formatLabel(const app::Item & item, char * out, size_t size) {
+    Text own;
+    if (ownName(item, own)) {
+        snprintf(out, size, "%s", tr(own));
+        return;
+    }
     const char * text = item.label;
     if (strchr(item.name, '.')) { // Kreis steht als Kürzel davor: "HK2 ", "WWK ", "dhw "
         const char * space = strchr(text, ' ');
@@ -388,7 +414,9 @@ void formatValue(const app::Item & item, char * out, size_t size) {
     } else if (item.value[0] == '\0') {
         snprintf(out, size, "%s", tr(Text::Unknown));
     } else if (item.type == core::EntityType::Boolean) {
-        snprintf(out, size, "%s", core::isOn(item.value) ? tr(Text::On) : tr(Text::Off));
+        const bool on    = core::isOn(item.value);
+        const bool state = isHotWater(item) && !strcmp(entityKey(item), "charging"); // läuft oder läuft nicht, kein Schalter
+        snprintf(out, size, "%s", tr(state ? (on ? Text::Yes : Text::No) : (on ? Text::On : Text::Off)));
     } else if (item.type == core::EntityType::Number && parseNumber(item.value, number)) {
         if (offValue(item, off) && number <= off) {
             snprintf(out, size, "%s", tr(Text::Off));

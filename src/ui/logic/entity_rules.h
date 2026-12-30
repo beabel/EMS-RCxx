@@ -51,7 +51,7 @@ bool parseNumber(const char * text, float & out); ///< false bei leerem Text ode
 
 /// Erster Buchstabe groß, auch Umlaute. Nur für die Anzeige, an das Gateway geht der gemeldete Text.
 void capitalize(char * text);
-void formatLabel(const app::Item & item, char * out, size_t size); ///< ohne vorangestellten Kreis ("HK2 ")
+void formatLabel(const app::Item & item, char * out, size_t size); ///< ohne vorangestellten Kreis ("HK2 "), teils eigener Name
 void formatValue(const app::Item & item, char * out, size_t size);
 /// Zahl mit dem Dezimalzeichen der Sprache und Einheit. Ganze Schritte erscheinen ohne Nachkommastelle.
 void formatNumber(float value, float step, const char * unit, char * out, size_t size);

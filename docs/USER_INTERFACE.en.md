@@ -101,7 +101,8 @@ German, English, Dutch, Swedish, Polish, Norwegian, French, Turkish, Italian, Sl
 | 2.8" display | German and English | flash almost full. A different selection is for example `custom_locales = pl,en` |
 
 - The display asks for the language on first start, later it is under „Mehr“ (more) > „Sprache“ (language). Date, decimal separator and keyboard follow it.
-- Names and option texts of the heating values come from the gateway in its own language. Set the same language there so that everything matches. The display always shows on and off in its own language.
+- Names and option texts of the heating values come from the gateway in its own language. Set the same language there so that everything matches. The display always shows on and off in its own language. Four hot water values have names of their own, because EMS-ESP gives the state `boiler/dhw/charging` and the switch `thermostat/dhw/charge` the same name in several languages (German: "Laden"): "Heating up now", "Heat up once" (`onetime`), "Extra hot water" (`charge`) and "Extra water time" (`chargeduration`).
+- If the heat generator and the control system report the same hot water setting, the device is named first, for example "Control: Disinfecting".
 - `locales/<code>.json` contains the texts of the display (`display`) and of the web interface (`web`). `de.json` is the reference: whatever it contains must exist in every language, with the same placeholders. `python scripts/generate_locales.py` checks this, and so does the build.
 - A new language only needs another file in `locales/` and its code in `custom_locales`. Scripts other than Latin, Cyrillic and Chinese need an additional font.
 - The translations are our own texts. Corrections are welcome.

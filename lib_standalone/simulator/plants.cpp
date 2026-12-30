@@ -72,6 +72,7 @@ void boiler(Plant & p, bool hotWater) {
     p.add("boiler", "dhw.maxtemp", number("WWK maximale Temperatur", "65", "°C", 0, 80));
     p.add("boiler", "dhw.circmode", choice("WWK Zirkulationspumpenmodus", "3x3min", {"aus", "1x3min", "2x3min", "3x3min", "4x3min", "5x3min", "6x3min", "kontinuierlich"}));
     p.add("boiler", "dhw.circ", toggle("WWK Zirkulation aktiv", "false"));
+    p.add("boiler", "dhw.disinfecting", toggle("WWK Desinfizieren", "false"));
     p.add("boiler", "dhw.disinfectiontemp", number("WWK Desinfektionstemperatur", "70", "°C", 60, 80));
     p.add("boiler", "dhw.curtemp", reading("WWK aktuelle interne Temperatur", "52.3", "°C"));
     p.add("boiler", "dhw.charging", entity("WWK Laden", "boolean", "false", false));
@@ -114,6 +115,7 @@ void rc310(Plant & p, int circuits, bool english) {
     }
     p.add("thermostat", "dhw.mode", choice("WWK Betriebsart", "Eigenprog.", {"aus", "normal", "Komfort", "auto", "Eigenprog.", "Eco+"}));
     p.add("thermostat", "dhw.charge", toggle("WWK Laden", "false"));
+    p.add("thermostat", "dhw.disinfecting", toggle("WWK Desinfizieren", "false"));
     p.add("thermostat", "dhw.chargeduration", number("WWK Ladedauer", "15", "min", 15, 2880));
     p.add("thermostat", "dhw.switchtime", entity("WWK Programmschaltzeit", "string", "tu 05:00 comfort, 08:00 off, 16:00 comfort, 21:00 off", true));
     p.add("thermostat", "dhw.circswitchtime", entity("WWK Zirculationsprogramm Schaltzeit", "string", "tu 05:30 on, 22:30 off", true));

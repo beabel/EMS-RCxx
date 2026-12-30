@@ -1,0 +1,25 @@
+# Zustand und Schalter beim Warmwasser unterscheiden (Anlage 0, RC310)
+wait 1500
+tap Wasser
+wait 3000
+expect Einmal aufheizen
+expect Wird gerade erwärmt
+absent Laden
+shot ww_1
+at 270 225
+expect Extra-Warmwasser
+shot ww_2
+tap Extra-Warmwasser
+shot ww_extra
+tap An
+wait 1500
+written thermostat/dhw/charge=1
+back
+back
+level 1
+tap Wasser
+wait 3000
+at 270 225
+tap Hygiene
+expect Regelung: Desinfizieren
+shot ww_hygiene

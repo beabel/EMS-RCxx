@@ -130,6 +130,34 @@ void test_values_are_readable() {
     expectValue("keine", make("hc1.holidays", "00.00.2000-00.00.2000", core::EntityType::Text));
 }
 
+void test_hot_water_state_and_switch_have_different_names() {
+    char            state[80];
+    char            action[80];
+    app::Item charging = make("dhw.charging", "true", core::EntityType::Boolean);
+    app::Item charge   = make("dhw.charge", "false", core::EntityType::Boolean);
+    app::Item once     = make("dhw.onetime", "false", core::EntityType::Boolean);
+    for (app::Item * item : {&charging, &charge, &once}) {
+        snprintf(item->label, sizeof(item->label), "WWK Laden"); // so meldet es das Gateway auf Deutsch
+    }
+    for (const auto & entry : kLanguages) {
+        setLanguage(entry.code);
+        formatLabel(charging, state, sizeof(state));
+        formatLabel(charge, action, sizeof(action));
+        TEST_ASSERT_TRUE(strcmp(state, action) != 0);
+        formatLabel(once, state, sizeof(state));
+        TEST_ASSERT_TRUE(strcmp(state, action) != 0);
+        expectValue(tr(Text::Yes), charging);
+        expectValue(tr(Text::Off), charge);
+    }
+    setLanguage("de");
+    formatLabel(charging, state, sizeof(state));
+    TEST_ASSERT_EQUAL_STRING("Wird gerade erwärmt", state);
+    app::Item other = make("hc1.charge", "false", core::EntityType::Boolean);
+    snprintf(other.label, sizeof(other.label), "HK1 Laden");
+    formatLabel(other, state, sizeof(state));
+    TEST_ASSERT_EQUAL_STRING("Laden", state);
+}
+
 void test_switches_are_read_in_any_format() {
     for (const char * word : {"1", "true", "on", "AN", "aan", "zap", "włączono", "wł.", "AÇIK", "开", "ВКЛ."}) {
         TEST_ASSERT_TRUE_MESSAGE(core::isOn(word), word);
@@ -535,6 +563,7 @@ int main() {
     RUN_TEST(test_contradicting_range_falls_back_to_gateway);
     RUN_TEST(test_off_value_differs_between_controllers);
     RUN_TEST(test_values_are_readable);
+    RUN_TEST(test_hot_water_state_and_switch_have_different_names);
     RUN_TEST(test_switches_are_read_in_any_format);
     RUN_TEST(test_first_letter_becomes_a_capital_in_every_language);
     RUN_TEST(test_language_changes_texts_and_formats);
