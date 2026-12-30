@@ -153,6 +153,7 @@ void checkStandby(const app::Settings & settings) {
     } else if (!resting && standby && !lv_obj_has_state(standby, LV_STATE_PRESSED)) {
         lv_obj_delete(standby);
         standby = nullptr;
+        lv_refr_now(nullptr); // erst neu zeichnen, dann hell werden, sonst leuchtet die alte Uhr kurz auf
     }
     if (standby) {
         updateStandby(standby, settings.standbyBrightness != 0);

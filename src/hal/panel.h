@@ -12,6 +12,22 @@
 
 #include "app/display_model.h"
 
+/// ST7789 mit den Spannungen und der Gammakurve, die der Hersteller im Display hinterlegt hat. LovyanGFX schreibt dort feste
+/// Werte für ein anderes Panel hinein. Passt die Gegenspannung (VCOM) nicht, bleiben alte Bilder schwach stehen.
+struct PanelSt7789 : public lgfx::Panel_ST7789 {
+  protected:
+    const uint8_t * getInitCommands(uint8_t list) const override {
+        static constexpr uint8_t commands[] = {
+            CMD_RAMCTRL, 2,                    0x00, 0xC0,
+            CMD_SLPOUT,  0 + CMD_INIT_DELAY,   130,
+            CMD_IDMOFF,  0,
+            CMD_DISPON,  0,
+            0xFF,        0xFF, // Ende
+        };
+        return list == 0 ? commands : nullptr;
+    }
+};
+
 /// 2,8"-Panel am SPI-Bus. Die Erkennung von LovyanGFX lehnt neuere Displays dieses Boards ab, deshalb steht der
 /// Aufbau hier. Er entspricht dem von LovyanGFX. Vor init() use() aufrufen.
 class Panel : public lgfx::LGFX_Device {
@@ -83,7 +99,7 @@ class Panel : public lgfx::LGFX_Device {
   private:
     lgfx::Bus_SPI       bus_;
     lgfx::Panel_ILI9341 ili9341_;
-    lgfx::Panel_ST7789  st7789_;
+    PanelSt7789         st7789_;
     lgfx::Light_PWM     light_;
     lgfx::Touch_XPT2046 touch_;
 };

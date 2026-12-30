@@ -328,11 +328,22 @@ struct Runner {
     int          errors = 0;
     size_t       peak   = 0;
 
+    /// Was LVGL nicht neu gezeichnet hat, bliebe am Gerät als Rest der alten Seite stehen.
+    void checkRest() {
+        lv_refr_now(nullptr);
+        const std::vector<uint16_t> before = screen;
+        lv_obj_invalidate(lv_screen_active());
+        lv_refr_now(nullptr);
+        if (screen != before) {
+            fail(0, "Rest einer alten Anzeige im Bild");
+        }
+    }
     void wait(uint32_t ms) {
         for (const uint32_t end = clockMs + ms; clockMs < end;) {
             clockMs += 10;
             sim.step();
         }
+        checkRest();
         lv_mem_monitor_t memory;
         lv_mem_monitor(&memory);
         peak = memory.max_used > peak ? memory.max_used : peak;
@@ -512,8 +523,17 @@ struct Runner {
 int runScript(Simulation & sim, const ui::Services & services, const char * script, const char * out) {
     lv_tick_set_cb([] { return clockMs; });
     lv_display_t * display = lv_display_create(hal::BOARD.width, hal::BOARD.height);
-    lv_display_set_buffers(display, screen.data(), nullptr, static_cast<uint32_t>(screen.size() * 2), LV_DISPLAY_RENDER_MODE_DIRECT);
-    lv_display_set_flush_cb(display, [](lv_display_t * d, const lv_area_t *, uint8_t *) { lv_display_flush_ready(d); });
+    // In Streifen wie am Gerät, siehe src/hal/display.cpp
+    static std::vector<uint16_t> strip(screen.size() / 10);
+    lv_display_set_buffers(display, strip.data(), nullptr, static_cast<uint32_t>(strip.size() * 2), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, [](lv_display_t * d, const lv_area_t * area, uint8_t * pixels) {
+        const auto *  from  = reinterpret_cast<const uint16_t *>(pixels);
+        const int32_t width = lv_area_get_width(area);
+        for (int32_t y = area->y1; y <= area->y2; y++, from += width) {
+            std::copy_n(from, width, &screen[static_cast<size_t>(y) * hal::BOARD.width + area->x1]);
+        }
+        lv_display_flush_ready(d);
+    });
     lv_indev_t * touch = lv_indev_create();
     lv_indev_set_type(touch, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(touch, [](lv_indev_t *, lv_indev_data_t * data) {
