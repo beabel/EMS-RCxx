@@ -3,7 +3,8 @@
  * Erfundene Anlage im Display, um alles ohne Gateway auszuprobieren. Sendet nichts ins Netz.
  *
  * Antwortet wie die REST-API von EMS-ESP 3.10 mit einem RC310 und drei Heizkreisen, auf Displays für die ganze Anlage
- * zusätzlich mit Mischern und Solar. Änderungen gelten bis zum Neustart. Räume und Speicher werden langsam warm.
+ * zusätzlich mit Mischern und Solar. Heizkreis 1 misst der Hauptregler, Heizkreis 2 ein RC200, Heizkreis 3 ist frei.
+ * Änderungen gelten bis zum Neustart. Räume und Speicher werden langsam warm.
  */
 #pragma once
 
@@ -19,6 +20,7 @@ namespace app {
 class DemoGateway final : public core::SimulatedTransport {
   public:
     static constexpr uint8_t kCircuits = 3;
+    static constexpr uint8_t kFreeCircuit = 3; ///< ohne Raumgerät, dort kann der eigene Sensor einspringen
     static constexpr uint8_t kPrograms = kCircuits + 2; ///< Heizkreise, Warmwasser, Zirkulation
     static constexpr uint8_t kSlots    = 6;
 
@@ -56,7 +58,8 @@ class DemoGateway final : public core::SimulatedTransport {
     int  switchProgram(uint8_t program);
     bool changeProgram(uint8_t program, const std::string & command);
 
-    bool        present(size_t index) const;
+    bool        present(size_t index, uint8_t hc) const;
+    bool        remoteActive(uint8_t hc) const;
     bool        find(const char * path, size_t & index, uint8_t & hc) const;
     std::string value(size_t index, uint8_t hc) const; ///< wie im JSON, ohne Anführungszeichen
     std::string valueJson(size_t index, uint8_t hc) const;

@@ -24,6 +24,24 @@ class RemoteSessionStorage : public core::RemoteSessionStore {
     virtual core::RemoteSession load() = 0; ///< hc = 0, wenn nichts gespeichert ist
 };
 
+/// Sitzung ohne dauerhaften Speicher, für simulierte Anlagen
+class RemoteSessionMemory final : public RemoteSessionStorage {
+  public:
+    bool save(const core::RemoteSession & session) override {
+        value_ = session;
+        return true;
+    }
+    void clear() override {
+        value_ = {};
+    }
+    core::RemoteSession load() override {
+        return value_;
+    }
+
+  private:
+    core::RemoteSession value_;
+};
+
 class RemoteJob : public GatewayJob, public RemoteService {
   public:
     using State = core::RemoteThermostatController::State;

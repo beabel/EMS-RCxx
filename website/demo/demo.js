@@ -8,10 +8,12 @@
       display: 'Display',
       plant: 'Heizungsanlage',
       offline: 'Gateway getrennt',
+      sensor: 'Raumsensor angeschlossen',
       reset: 'Neu starten',
       setup: 'Ersteinrichtung zeigen',
       deviceTitle: 'Display',
       deviceHint: 'Mit Maus oder Finger bedienen wie den Touchscreen. In der Ersteinrichtung gilt jedes WLAN-Passwort ab 8 Zeichen und jeder API-Key, bitte keine echten.',
+      sensorHint: 'Der Raumsensor zeigt zuerst nur an. Unter „Mehr“ > „Raumsensor“ kannst du ihn auch für die Heizung nutzen, bei der ersten Anlage am besten in Heizkreis 3, dort misst sonst niemand.',
       licenses: 'Lizenzen',
       webTitle: 'Weboberfläche',
       webHint: 'So erscheint dasselbe Display im Browser. Änderungen wirken auf beiden Seiten. Zum erneuten Anmelden:',
@@ -38,10 +40,12 @@
       display: 'Display',
       plant: 'Heating system',
       offline: 'Gateway disconnected',
+      sensor: 'Room sensor connected',
       reset: 'Restart',
       setup: 'Show first-time setup',
       deviceTitle: 'Display',
       deviceHint: 'Use your mouse or finger like on the touchscreen. The first-time setup accepts any Wi-Fi password with 8 or more characters and any API key, please do not use real ones.',
+      sensorHint: 'At first the room sensor only displays its values. Under “More” > “Room sensor” you can also use it for the heating. With the first system, heating circuit 3 works best because nothing else measures there.',
       licenses: 'Licenses',
       webTitle: 'Web interface',
       webHint: 'The same display as seen in a browser. Changes take effect on both sides. To log in again:',
@@ -91,6 +95,11 @@
   }
   const factories = {};
 
+  function settingsOf(module) {
+    const at = module._demo_settings();
+    return module.HEAPU8.slice(at, at + module._demo_settings_size());
+  }
+
   /** Startet ein Display. Mit "saved" behält es seine Einstellungen, wie nach einem Neustart. */
   async function start({ fresh = false, saved } = {}) {
     const number = ++starts;
@@ -109,7 +118,7 @@
           canvas.style.rotate = flipped ? '180deg' : '';
         },
         onRestart: () => {
-          if (current === display) void start({ saved: module.HEAPU8.slice(module._demo_settings(), module._demo_settings() + module._demo_settings_size()) });
+          if (current === display) void start({ saved: settingsOf(module) });
         }
       });
       if (number !== starts) return; // inzwischen wurde etwas anderes gewählt
@@ -119,7 +128,7 @@
         settings = module._malloc(saved.length);
         module.HEAPU8.set(saved, settings);
       }
-      module.ccall('demo_start', null, ['number', 'number', 'string', 'number'], [Number($('plant').value), Number(fresh), language, settings]);
+      module.ccall('demo_start', null, ['number', 'number', 'number', 'string', 'number'], [Number($('plant').value), Number($('sensor').checked), Number(fresh), language, settings]);
       if (settings) module._free(settings);
       module._demo_offline(Number($('offline').checked));
       canvas.width = display.width;
@@ -218,6 +227,8 @@
   });
   $('plant').addEventListener('change', () => void start());
   $('offline').addEventListener('change', () => current?.module._demo_offline(Number($('offline').checked)));
+  // An- und Abstecken bemerkt das Display erst nach etwa einer Minute. Ein Neustart zeigt es gleich.
+  $('sensor').addEventListener('change', () => void start({ saved: current && settingsOf(current.module) }));
   $('reset').addEventListener('click', () => void start());
   $('setup').addEventListener('click', () => void start({ fresh: true }));
   void start();

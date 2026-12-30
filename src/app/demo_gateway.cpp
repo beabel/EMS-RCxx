@@ -80,6 +80,7 @@ constexpr Entity kEntities[] = {
     toggle("thermostat", "absent", "Abwesend", "absent"),
     number("thermostat", "hc.seltemp", "gewählte Raumtemperatur", "selected room temperature", "21", "°C", 5, 30),
     reading("thermostat", "hc.currtemp", "aktuelle Raumtemperatur", "current room temperature", "20", "°C"),
+    reading("thermostat", "hc.airhumidity", "Luftfeuchte", "relative air humidity", "0", "%"),
     choice("thermostat", "hc.mode", "Betriebsart", "operating mode", "1", "Manuell|auto", "manual|auto"),
     choice("thermostat", "hc.modetype", "Modustyp", "mode type", "1", "eco|Komfort", "eco|comfort", false),
     number("thermostat", "hc.comforttemp", "Komforttemperatur", "comfort temperature", "21", "°C", 5, 30),
@@ -97,6 +98,8 @@ constexpr Entity kEntities[] = {
     toggle("thermostat", "hc.switchonoptimization", "Einschaltoptimierung", "switch-on optimization"),
     text("thermostat", "hc.switchtime", "Programmschaltzeit", "program switchtime", true),
     choice("thermostat", "hc.control", "Fernsteuerung", "control device", "0", "RC310|RC200|RC100|RC100H|TC100"),
+    number("thermostat", "hc.remotetemp", "Raumtemperatur Remote", "room temperature from remote", "-1", "°C", -1, 101),
+    number("thermostat", "hc.remotehum", "Luftfeuchte Remote", "room humidity from remote", "-1", "%", -1, 100),
     reading("thermostat", "hc.targetflowtemp", "berechnete Vorlauftemperatur", "target flow temperature", "41", "°C"),
     choice("thermostat", "dhw.mode", "WW Betriebsart", "dhw operating mode", "3", "aus|normal|Komfort|auto|Eigenprog.|Eco+", "off|normal|comfort|auto|own prog|eco+"),
     toggle("thermostat", "dhw.charge", "WW Laden", "dhw charge"),
@@ -184,7 +187,7 @@ DemoGateway::DemoGateway(SettingsStore & store, bool wholePlant, uint32_t (*cloc
     for (uint8_t hc = 1; hc <= kCircuits; hc++) {
         lastPoint_[hc - 1] = -1;
         set("thermostat", "hc.comforttemp", hc, hc == 1 ? "21.5" : hc == 2 ? "21" : "20");
-        set("thermostat", "hc.control", hc, hc == 1 ? "0" : "1");
+        set("thermostat", "hc.control", hc, hc == 2 ? "1" : "0");
         set("mixer", "hc.valvestatus", hc, 30.0f + 10 * hc, 0);
     }
     set("thermostat", "hc.heatingtype", 3, "3");
@@ -252,8 +255,21 @@ int DemoGateway::reply(const std::string & text) {
     return 200;
 }
 
-bool DemoGateway::present(size_t index) const {
+/// Im freien Heizkreis misst niemand, bis das Display selbst als Raumgerät einspringt. Wie beim Gateway fehlt der Wert dann ganz.
+bool DemoGateway::present(size_t index, uint8_t hc) const {
+    const char * name = kEntities[index].name;
+    if (!strcmp(name, "hc.currtemp") && hc == kFreeCircuit && !remoteActive(hc)) {
+        return false;
+    }
+    if (!strcmp(name, "hc.airhumidity") && (!remoteActive(hc) || number("thermostat", "hc.remotehum", hc) < 0)) {
+        return false;
+    }
     return wholePlant_ || (strcmp(kEntities[index].device, "mixer") != 0 && strcmp(kEntities[index].device, "solar") != 0);
+}
+
+/// Meldet das Display gerade die Raumtemperatur dieses Heizkreises?
+bool DemoGateway::remoteActive(uint8_t hc) const {
+    return number("thermostat", "hc.remotetemp", hc) >= 0;
 }
 
 /// "thermostat/hc1/mode" -> Eintrag und Heizkreis (0 = gehört zu keinem)
@@ -275,7 +291,7 @@ bool DemoGateway::find(const char * path, size_t & index, uint8_t & hc) const {
         name[3] = '.';
     }
     for (index = 0; index < kEntityCount; index++) {
-        if (present(index) && device == kEntities[index].device && name == kEntities[index].name) {
+        if (present(index, hc) && device == kEntities[index].device && name == kEntities[index].name) {
             return true;
         }
     }
@@ -289,7 +305,7 @@ std::string DemoGateway::systemInfo() const {
              static_cast<unsigned long>(now < kClockValid ? kFirstClock : now));
     std::string out = text;
     out += R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},{"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158},)"
-           R"({"type":"thermostat","name":"RC200","deviceID":"0x39","productID":157},{"type":"thermostat","name":"RC200","deviceID":"0x3A","productID":157})";
+           R"({"type":"thermostat","name":"RC200","deviceID":"0x39","productID":157})";
     if (wholePlant_) {
         out += R"(,{"type":"mixer","name":"MM100","deviceID":"0x20","productID":160},{"type":"solar","name":"SM100","deviceID":"0x30","productID":163})";
     }
@@ -300,7 +316,7 @@ int DemoGateway::list(const char * device, const char * group, Listing listing) 
     device_ = nullptr;
     group_  = !*group ? kAll : !strcmp(group, "dhw") ? kDhw : !strncmp(group, "hc", 2) && group[2] >= '1' && group[2] <= '0' + kCircuits && !group[3] ? static_cast<int8_t>(group[2] - '0') : INT8_MAX;
     for (size_t i = 0; i < kEntityCount; i++) {
-        if (present(i) && !strcmp(device, kEntities[i].device) && (group_ == kAll || inGroup(kEntities[i], group_))) {
+        if (present(i, 0) && !strcmp(device, kEntities[i].device) && (group_ == kAll || inGroup(kEntities[i], group_))) {
             device_ = kEntities[i].device;
         }
     }
@@ -330,7 +346,7 @@ bool DemoGateway::nextPart(std::string & out) {
         while (next_ < kEntityCount) {
             const size_t   index  = next_++;
             const Entity & entity = kEntities[index];
-            if (!present(index) || strcmp(entity.device, device_) != 0 || !inGroup(entity, group)) {
+            if (!present(index, hc) || strcmp(entity.device, device_) != 0 || !inGroup(entity, group)) {
                 continue;
             }
             if (listing_ == Listing::Entities) {
@@ -605,8 +621,13 @@ void DemoGateway::simulate() {
         float &     room   = room_[hc - 1];
         const float target = number("thermostat", "hc.seltemp", hc);
         const bool  warmer = room < target - 0.05f;
-        room               = warmer ? fminf(target, room + seconds * 0.005f) : fmaxf(target, room - seconds * 0.001f); // 0,3 K je Minute, damit man etwas sieht
-        heating_           = heating_ || warmer;
+        if (remoteActive(hc)) {
+            room = number("thermostat", "hc.remotetemp", hc);
+            set("thermostat", "hc.airhumidity", hc, number("thermostat", "hc.remotehum", hc), 0);
+        } else {
+            room = warmer ? fminf(target, room + seconds * 0.005f) : fmaxf(target, room - seconds * 0.001f); // 0,3 K je Minute, damit man etwas sieht
+        }
+        heating_ = heating_ || warmer;
         set("thermostat", "hc.currtemp", hc, room);
         set("mixer", "hc.pumpstatus", hc, warmer ? "true" : "false");
         set("mixer", "hc.flowtemphc", hc, warmer ? 41.0f : 27.0f);

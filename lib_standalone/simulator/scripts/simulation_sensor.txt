@@ -1,0 +1,30 @@
+# Anlage -1, nur 320x240: Raumsensor nur anzeigen und in Heizkreis 3 als Raumgerät nutzen
+wait 3000
+at 160 175
+wait 500
+tap Heizkreis 3
+wait 14000
+expect 21,4°
+shot sensor_anzeige
+tap Mehr
+wait 300
+at 270 222
+wait 300
+at 270 222
+wait 300
+tap Raumsensor
+wait 300
+expect SHT3x
+tap Für die Heizung nutzen
+wait 4000
+expect RC100H
+shot sensor_auswahl
+tap RC100H
+wait 300
+tap Starten
+wait 5000
+expect Beenden
+shot sensor_heizung
+tap Beenden
+wait 6000
+expect RC100H

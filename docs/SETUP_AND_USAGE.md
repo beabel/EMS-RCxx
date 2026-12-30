@@ -38,7 +38,8 @@ In der Einrichtung „2. Gateway“ > „Ohne Gateway testen“ wählen, oder in
 
 - Auf der Startseite steht „Simulation“. Alles lässt sich bedienen, auch Änderungen, die der Schreibschutz sonst sperrt. Räume und Speicher werden langsam warm.
 - Mit dem echten Gateway spricht das Display dabei nie. Dessen Adresse und Schlüssel bleiben gespeichert, ebenso der gewählte Heizkreis.
-- Änderungen an der erfundenen Anlage gelten bis zum Neustart. Raumsensor als Fernthermostat und lernende Heizkurve sind in der Simulation aus.
+- Änderungen an der erfundenen Anlage gelten bis zum Neustart. Die lernende Heizkurve ist in der Simulation aus.
+- Mit angeschlossenem Raumsensor lässt sich auch „Für die Heizung nutzen“ ausprobieren. Dafür ist Heizkreis 3 frei, die beiden anderen haben schon ein Raumgerät.
 - Zurück geht es an derselben Stelle mit „Simulation beenden“.
 
 ## Raumsensor

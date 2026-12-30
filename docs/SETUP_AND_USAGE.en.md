@@ -38,7 +38,8 @@ In the setup choose "2. Gateway" > "Try without gateway", or "Try without a gate
 
 - The start page shows "Simulation". Everything can be operated, including changes the write protection normally blocks. Rooms and hot water slowly warm up.
 - The display never talks to the real gateway meanwhile. Its address and key stay stored, and so does the selected heating circuit.
-- Changes to the invented system last until the next restart. The room sensor as remote thermostat and the learning heat curve are off in the simulation.
+- Changes to the invented system last until the next restart. The learning heat curve is off in the simulation.
+- With a room sensor connected you can also try "Use for the heating". Heating circuit 3 is free for this, the other two already have a room unit.
 - "End simulation" in the same place leads back.
 
 ## Room sensor

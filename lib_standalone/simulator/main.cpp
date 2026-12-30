@@ -71,7 +71,7 @@ struct Simulation {
     SimulatedCurve          curve;
     MockSensorBus           sensorBus;
     app::RoomSensorService  sensor{sensorBus, store, 27, 22};
-    MemorySession           session;
+    app::RemoteSessionMemory           session;
     app::RemoteJob          remote{sensor.manager(), store, session};
     app::HeatingServiceImpl heating;
     app::History            history;

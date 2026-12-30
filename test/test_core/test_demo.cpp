@@ -1,6 +1,7 @@
 // Erfundene Anlage im Display und die Trennung ihrer Einstellungen von den echten
 #include <unity.h>
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 
@@ -130,6 +131,25 @@ void test_demo_heats_water_once() {
     TEST_ASSERT_FLOAT_WITHIN(0.3f, 52, f.heating.home().hotWater);
 }
 
+/// Heizkreis 3 ist frei: Erst mit dem Sensor des Displays gibt es dort eine Raumtemperatur.
+void test_demo_accepts_the_display_as_room_unit() {
+    Fixture f;
+    f.run(20000);
+    TEST_ASSERT_TRUE(core::CircuitAssignment::Master == f.heating.assignment(1));
+    TEST_ASSERT_TRUE(core::CircuitAssignment::RoomDevice == f.heating.assignment(2));
+    TEST_ASSERT_TRUE(core::CircuitAssignment::Free == f.heating.assignment(3));
+    TEST_ASSERT_TRUE(std::isnan(f.heating.circuit(3).room));
+    TEST_ASSERT_TRUE(f.write("thermostat", "hc3.control", "RC100H"));
+    TEST_ASSERT_TRUE(f.write("thermostat", "hc3.remotetemp", 22.3f));
+    TEST_ASSERT_TRUE(f.write("thermostat", "hc3.remotehum", 47.0f));
+    f.run(12000);
+    TEST_ASSERT_EQUAL_FLOAT(22.3f, f.heating.circuit(3).room);
+    TEST_ASSERT_EQUAL_FLOAT(47, f.heating.circuit(3).humidity);
+    TEST_ASSERT_TRUE(f.write("thermostat", "hc3.remotetemp", -1.0f));
+    f.run(12000);
+    TEST_ASSERT_TRUE(std::isnan(f.heating.circuit(3).room));
+}
+
 void test_demo_keeps_real_settings() {
     RamStore real;
     strcpy(real.value.gatewayHost, "ems-esp.local");
@@ -195,6 +215,7 @@ void run_demo_tests() {
     RUN_TEST(test_demo_room_follows_the_wish);
     RUN_TEST(test_demo_changes_the_program);
     RUN_TEST(test_demo_heats_water_once);
+    RUN_TEST(test_demo_accepts_the_display_as_room_unit);
     RUN_TEST(test_demo_keeps_real_settings);
     RUN_TEST(test_real_gateway_ends_the_demo);
     RUN_TEST(test_reset_ends_the_demo);

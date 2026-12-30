@@ -98,21 +98,6 @@ struct SimulatedCurve : app::CurveService {
     }
 };
 
-struct MemorySession : app::RemoteSessionStorage {
-    core::RemoteSession value;
-
-    bool save(const core::RemoteSession & session) override {
-        value = session;
-        return true;
-    }
-    void clear() override {
-        value = {};
-    }
-    core::RemoteSession load() override {
-        return value;
-    }
-};
-
 /// Findet nachgestellte Releases. Der Auftrag läuft erst in step(), einen eigenen Task gibt es hier nicht.
 struct SimulatedUpdater : app::Updater {
     MockDownloader     downloader;

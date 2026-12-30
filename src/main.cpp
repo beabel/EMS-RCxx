@@ -35,7 +35,7 @@ hal::FirmwareUpdater    updater(downloader, firmwareTarget, UPDATE_REPOSITORY);
 bool                     displayReady = false;
 app::UpdateJob           updateJob    = app::UpdateJob::None; // sonst läuft nur das Update
 app::RoomSensorService * roomSensor   = nullptr; // steht, bevor Heizkurve und Webserver starten
-app::RemoteService *     remoteService = nullptr; // nullptr: kein Fernthermostat, etwa in der Simulation
+app::RemoteService *     remoteService = nullptr; // nullptr: noch nicht angelegt, etwa im Update-Modus
 app::HeatingServiceImpl * heating     = nullptr; // echtes Gateway oder erfundene Anlage, steht nach setup()
 app::History *           history      = nullptr; // nur auf Displays für die ganze Anlage
 
@@ -107,15 +107,16 @@ void setup() {
 
     // Der Sensor braucht die geladenen Einstellungen, das Fernthermostat den Sensor.
     roomSensor = &hal::roomSensorBegin(settings);
-    static app::RemoteJob    remote(roomSensor->manager(), settings, remoteStore);
-    const bool               simulated = settings.active();
-    remoteService                      = simulated ? nullptr : &remote;
+    const bool                      simulated = settings.active();
+    static app::RemoteSessionMemory simulatedSession; // die Sitzung im Flash gehört zur echten Anlage
+    static app::RemoteJob           remote(roomSensor->manager(), settings, simulated ? static_cast<app::RemoteSessionStorage &>(simulatedSession) : remoteStore);
+    remoteService                      = &remote;
     heating                            = &startHeating();
     static app::HeatCurveJob heatCurve(*heating, settings, curveStore, roomTemperature);
+    heating->addJob(remote);
     if (simulated) {
         Serial.println("Simulierte Anlage, keine Verbindung zum Gateway");
-    } else { // Fernthermostat und Heizkurve merken sich etwas im Flash, das gehört nur zur echten Anlage
-        heating->addJob(remote);
+    } else { // die Heizkurve merkt sich etwas im Flash, das gehört nur zur echten Anlage
         heating->addJob(heatCurve);
     }
     if (displayReady) {

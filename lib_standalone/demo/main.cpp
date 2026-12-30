@@ -114,7 +114,7 @@ struct Demo {
     simulator::SimulatedCurve   curve;
     MockSensorBus            sensorBus;
     app::RoomSensorService   sensor{sensorBus, store, kShownBoard.sensorDataPin, kShownBoard.sensorSclPin};
-    simulator::MemorySession session;
+    app::RemoteSessionMemory session;
     app::RemoteJob           remote{sensor.manager(), store, session};
     app::HeatingServiceImpl  heating{gateway, store, core::WritePolicy::Production, !kWholePlant};
     app::History             history;
@@ -136,7 +136,9 @@ bool       tapped   = false; ///< ein kurzer Tipp zwischen zwei Abfragen darf ni
 web::RoomReading roomReading() {
     static constexpr const char * kHealth[] = {"off", "notFound", "ok", "failed", "implausible"}; // Reihenfolge von SensorHealth
     const app::SensorState        state     = demo->sensor.state(millis());
-    return {state.temperature, state.humidity, kHealth[static_cast<uint8_t>(state.health)], core::sensorModelName(state.model)};
+    web::RoomReading             reading{state.temperature, state.humidity, kHealth[static_cast<uint8_t>(state.health)], core::sensorModelName(state.model)};
+    web::addSensorUse(reading, &demo->remote);
+    return reading;
 }
 
 void copyArea(lv_display_t * display, const lv_area_t * area, uint8_t *) {
@@ -165,7 +167,7 @@ void configure(app::Settings & s, int plant, bool fresh, const char * language) 
     snprintf(s.wifiPassword, sizeof(s.wifiPassword), "nur-ein-beispiel");
     snprintf(s.gatewayHost, sizeof(s.gatewayHost), "ems-esp.local");
     snprintf(s.gatewayKey, sizeof(s.gatewayKey), "simulation");
-    s.circuit    = 1;
+    s.circuit    = plant < 0 ? app::DemoGateway::kFreeCircuit : 1; // dort lässt sich der Raumsensor ausprobieren
     s.viewChosen = 1;
     s.demo       = plant < 0;
 }
@@ -174,8 +176,8 @@ void configure(app::Settings & s, int plant, bool fresh, const char * language) 
 
 extern "C" {
 
-/// Einmal aufrufen. Anlage -1 ist die Simulation der Firmware, alle anderen stehen in plants.h. Mit "saved" (demo_settings einer früheren Instanz) startet das Display neu, statt von vorn zu beginnen.
-EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int fresh, const char * language, const app::Settings * saved) {
+/// Einmal aufrufen. Anlage -1 ist die Simulation der Firmware, alle anderen stehen in plants.h. "sensor": Raumsensor angeschlossen. Mit "saved" (demo_settings einer früheren Instanz) startet das Display neu, statt von vorn zu beginnen.
+EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int sensor, int fresh, const char * language, const app::Settings * saved) {
     lv_init();
     lv_tick_set_cb(millis);
     demo = new Demo;
@@ -187,12 +189,12 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int fresh, const char * language
         configure(d.store.value, plant, fresh, language);
     }
     d.gateway.simulation = d.store.value.demo;
-    d.sensorBus.part  = MockSensorBus::Part::Sht3x;
+    d.sensorBus.part  = sensor ? MockSensorBus::Part::Sht3x : MockSensorBus::Part::None;
+    d.sensorBus.pin   = kShownBoard.sensorDataPin;
+    d.sensorBus.scl   = kShownBoard.sensorSclPin;
     d.sensorBus.frame = {0x61, 0x22, 0xC4, 0x78, 0x51, 0xC2}; // 21,4 °C, 47 %
     d.curve.show(static_cast<int>(core::CurveAdvice::Status::Suggest));
-    if (!d.gateway.simulation) {
-        d.heating.addJob(d.remote);
-    }
+    d.heating.addJob(d.remote);
     if (kWholePlant) {
         const uint32_t seconds = d.heating.localTime() % 86400;
         simulator::recordHistory(d.history, kHistorySteps, static_cast<float>(seconds) / 3600);
@@ -211,8 +213,7 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int fresh, const char * language
         data->state = touching || tapped ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
         tapped      = false;
     });
-    // Ein simuliertes Raumgerät passt wie auf dem Gerät nicht zur Simulation der Firmware.
-    ui::begin({d.heating, d.store, d.network, d.gateway.simulation ? nullptr : &d.remote, &d.curve, &d.sensor, [](uint8_t percent) { pageBrightness(percent); }, kWholePlant ? &d.history : nullptr,
+    ui::begin({d.heating, d.store, d.network, &d.remote, &d.curve, &d.sensor, [](uint8_t percent) { pageBrightness(percent); }, kWholePlant ? &d.history : nullptr,
                [](bool flipped) { pageFlip(flipped); }, &d.updater, simulator::simulatedDevice});
     pageFlip(d.store.value.flipped);
 }
