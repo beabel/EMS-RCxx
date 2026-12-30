@@ -17,6 +17,9 @@
       sensorHint: 'Der Raumsensor zeigt zuerst nur an. Unter „Mehr“ > „Raumsensor“ kannst du ihn auch für die Heizung nutzen, bei der ersten Anlage am besten in Heizkreis 3, dort misst sonst niemand.',
       licenses: 'Lizenzen',
       webTitle: 'Weboberfläche',
+      view: 'Ansicht der Weboberfläche',
+      viewPc: 'PC',
+      viewPhone: 'Handy',
       webHint: 'So erscheint dasselbe Display im Browser. Änderungen wirken auf beiden Seiten. Zum erneuten Anmelden:',
       loading: 'Die Demo wird geladen …',
       failed: 'Die Demo lässt sich nicht starten. Sie braucht einen aktuellen Browser mit WebAssembly.',
@@ -49,6 +52,9 @@
       sensorHint: 'At first the room sensor only displays its values. Under “More” > “Room sensor” you can also use it for the heating. With the first system, heating circuit 3 works best because nothing else measures there.',
       licenses: 'Licenses',
       webTitle: 'Web interface',
+      view: 'View of the web interface',
+      viewPc: 'Desktop',
+      viewPhone: 'Phone',
       webHint: 'The same display as seen in a browser. Changes take effect on both sides. To log in again:',
       loading: 'Loading the demo …',
       failed: 'The demo cannot start. It needs a current browser with WebAssembly.',
@@ -230,6 +236,7 @@
   $('offline').addEventListener('change', () => current?.module._demo_offline(Number($('offline').checked)));
   // An- und Abstecken bemerkt das Display erst nach etwa einer Minute. Ein Neustart zeigt es gleich.
   $('sensor').addEventListener('change', () => void start({ saved: current && settingsOf(current.module) }));
+  $('view').addEventListener('change', (event) => document.body.classList.toggle('phone', event.target.value === 'phone'));
   $('reset').addEventListener('click', () => void start());
   $('setup').addEventListener('click', () => void start({ fresh: true }));
   void start();

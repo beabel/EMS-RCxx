@@ -38,7 +38,14 @@
         <p class="hint" data-text="sensorHint"></p>
       </section>
       <section class="web">
-        <h2 data-text="webTitle"></h2>
+        <div class="title">
+          <h2 data-text="webTitle"></h2>
+          <fieldset id="view">
+            <legend data-text="view"></legend>
+            <label><input type="radio" name="view" value="pc" checked /><span data-text="viewPc"></span></label>
+            <label><input type="radio" name="view" value="phone" /><span data-text="viewPhone"></span></label>
+          </fieldset>
+        </div>
         <iframe id="web"></iframe>
         <p class="hint"><span data-text="webHint"></span> <code id="code"></code></p>
       </section>
