@@ -1,30 +1,49 @@
-# Baut die Live-Demo und veröffentlicht den Ordner website/ über GitHub Pages.
-# Läuft erst, wenn in den Einstellungen des Repositorys unter "Pages" als Quelle "GitHub Actions" gewählt ist.
+# Veröffentlicht die Webseite über GitHub Pages: die Anleitung aus main, die Live-Demo immer aus dev.
+# GitHub lässt nur main veröffentlichen. Ein Push auf dev startet deshalb denselben Ablauf auf main.
+# Voraussetzung: in den Einstellungen des Repositorys unter "Pages" ist als Quelle "GitHub Actions" gewählt.
 name: Webseite
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
-  website:
-    if: github.event.repository.has_pages
+  start:
+    if: github.ref == 'refs/heads/dev' && github.event.repository.has_pages
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Ablauf auf main starten
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  website:
+    if: github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: main
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          path: dev
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -37,13 +56,15 @@ jobs:
           git clone --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
           "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
           "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
-      - name: Demo bauen
+      - name: Demo aus dev bauen
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          python scripts/build_demo.py
+          python dev/scripts/build_demo.py
+          rm -rf main/website/demo
+          cp -r dev/website/demo main/website/demo
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: website
+          path: main/website
       - id: deployment
         uses: actions/deploy-pages@v5
