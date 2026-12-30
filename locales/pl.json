@@ -227,7 +227,7 @@
     "remoteError": "Bramka nie odpowiedziała zgodnie z oczekiwaniem. Spróbuj później.",
     "remoteActive": "Czujnik pokojowy jest aktywny",
     "remoteNotStarted": "Nie uruchomiono",
-    "remoteNoteActive": "Główny regulator dostaje temperaturę pokojową z tego wyświetlacza.",
+    "remoteNoteActive": "Główny regulator dostaje temperaturę pokojową z tego wyświetlacza. W pierwszych minutach może na krótko pojawić się usterka braku zdalnego sterowania.",
     "remoteNoteStopping": "Trwa kończenie. Wyświetlacz powtarza to, aż regulator wróci do stanu wyjściowego.",
     "remoteNoteChoose": "Jako jaki panel pokojowy ma się zgłosić wyświetlacz? Najlepiej pasuje pierwszy wiersz.",
     "remoteChecking": "Sprawdzanie ...",

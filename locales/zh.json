@@ -227,7 +227,7 @@
     "remoteError": "网关的响应与预期不符。请稍后重试。",
     "remoteActive": "室温传感器已启用",
     "remoteNotStarted": "未启动",
-    "remoteNoteActive": "主温控器从此显示屏获取室内温度。",
+    "remoteNoteActive": "主温控器从此显示屏获取室内温度。最初几分钟内可能会短暂出现缺少遥控器的故障。",
     "remoteNoteStopping": "正在停止。显示屏会重复此操作，直到温控器恢复初始状态。",
     "remoteNoteChoose": "显示屏应作为哪种室内单元登录？第一行最合适。",
     "remoteChecking": "正在检查 ...",

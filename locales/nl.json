@@ -227,7 +227,7 @@
     "remoteError": "De gateway antwoordde niet zoals verwacht. Probeer het later opnieuw.",
     "remoteActive": "De ruimtesensor is actief",
     "remoteNotStarted": "Niet gestart",
-    "remoteNoteActive": "De hoofdthermostaat krijgt de kamertemperatuur van dit display.",
+    "remoteNoteActive": "De hoofdthermostaat krijgt de kamertemperatuur van dit display. In de eerste minuten kan kort een storing over een ontbrekende afstandsbediening verschijnen.",
     "remoteNoteStopping": "Wordt gestopt. Het display herhaalt dit tot de thermostaat weer in de beginstand is.",
     "remoteNoteChoose": "Als welke kamerunit moet het display zich melden? De eerste regel past het best.",
     "remoteChecking": "Wordt gecontroleerd ...",

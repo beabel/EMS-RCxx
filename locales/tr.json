@@ -227,7 +227,7 @@
     "remoteError": "Ağ geçidi beklendiği gibi yanıt vermedi. Daha sonra tekrar dene.",
     "remoteActive": "Oda sensörü etkin",
     "remoteNotStarted": "Başlatılmadı",
-    "remoteNoteActive": "Ana termostat oda sıcaklığını bu ekrandan alıyor.",
+    "remoteNoteActive": "Ana termostat oda sıcaklığını bu ekrandan alıyor. İlk dakikalarda kısa süreliğine uzaktan kumanda eksik arızası görünebilir.",
     "remoteNoteStopping": "Durduruluyor. Ekran, termostat ilk durumuna dönene kadar bunu tekrarlar.",
     "remoteNoteChoose": "Ekran kendini hangi oda ünitesi olarak tanıtsın? En uygunu ilk satırdır.",
     "remoteChecking": "Kontrol ediliyor ...",

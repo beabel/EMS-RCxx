@@ -227,7 +227,7 @@
     "remoteError": "Brána neodpověděla podle očekávání. Zkus to později.",
     "remoteActive": "Prostorové čidlo je aktivní",
     "remoteNotStarted": "Nespuštěno",
-    "remoteNoteActive": "Hlavní regulátor dostává prostorovou teplotu z tohoto displeje.",
+    "remoteNoteActive": "Hlavní regulátor dostává prostorovou teplotu z tohoto displeje. V prvních minutách se může krátce objevit porucha chybějícího dálkového ovládání.",
     "remoteNoteStopping": "Ukončuje se. Displej to opakuje, dokud není regulátor zpět ve výchozím stavu.",
     "remoteNoteChoose": "Jako která prostorová jednotka se má displej hlásit? Nejlépe se hodí první řádek.",
     "remoteChecking": "Kontrola ...",

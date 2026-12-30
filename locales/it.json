@@ -227,7 +227,7 @@
     "remoteError": "Il gateway non ha risposto come previsto. Riprova più tardi.",
     "remoteActive": "Il sensore ambiente è attivo",
     "remoteNotStarted": "Non avviato",
-    "remoteNoteActive": "Il regolatore principale riceve la temperatura ambiente da questo display.",
+    "remoteNoteActive": "Il regolatore principale riceve la temperatura ambiente da questo display. Nei primi minuti può comparire brevemente un guasto per telecomando mancante.",
     "remoteNoteStopping": "Arresto in corso. Il display ripete finché il regolatore non è tornato allo stato iniziale.",
     "remoteNoteChoose": "Come quale unità ambiente deve presentarsi il display? La prima riga è la più adatta.",
     "remoteChecking": "Verifica ...",

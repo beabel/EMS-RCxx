@@ -227,7 +227,7 @@
     "remoteError": "Az átjáró nem a várt módon válaszolt. Próbáld később.",
     "remoteActive": "A szobaérzékelő aktív",
     "remoteNotStarted": "Nincs elindítva",
-    "remoteNoteActive": "A fő szabályozó ettől a kijelzőtől kapja a szobahőmérsékletet.",
+    "remoteNoteActive": "A fő szabályozó ettől a kijelzőtől kapja a szobahőmérsékletet. Az első percekben rövid időre megjelenhet a hiányzó távvezérlő hibája.",
     "remoteNoteStopping": "Leállítás folyamatban. A kijelző ismétli, amíg a szabályozó vissza nem áll az eredeti állapotba.",
     "remoteNoteChoose": "Melyik szobai egységként jelentkezzen a kijelző? Az első sor illik a legjobban.",
     "remoteChecking": "Ellenőrzés ...",

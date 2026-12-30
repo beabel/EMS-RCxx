@@ -227,7 +227,7 @@
     "remoteError": "La passerelle n'a pas répondu comme prévu. Réessaie plus tard.",
     "remoteActive": "La sonde d'ambiance est active",
     "remoteNotStarted": "Non démarré",
-    "remoteNoteActive": "Le régulateur principal reçoit la température ambiante de cet écran.",
+    "remoteNoteActive": "Le régulateur principal reçoit la température ambiante de cet écran. Pendant les premières minutes, un défaut « commande à distance absente » peut apparaître brièvement.",
     "remoteNoteStopping": "Arrêt en cours. L'écran répète l'opération jusqu'à ce que le régulateur soit revenu à l'état initial.",
     "remoteNoteChoose": "Quelle commande d'ambiance l'écran doit-il imiter ? La première ligne convient le mieux.",
     "remoteChecking": "Vérification ...",

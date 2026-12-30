@@ -227,7 +227,7 @@
     "remoteError": "Gateway svarade inte som väntat. Försök igen senare.",
     "remoteActive": "Rumsgivaren är aktiv",
     "remoteNotStarted": "Inte startad",
-    "remoteNoteActive": "Huvudregulatorn får rumstemperaturen från den här displayen.",
+    "remoteNoteActive": "Huvudregulatorn får rumstemperaturen från den här displayen. Under de första minuterna kan ett fel om saknad fjärrkontroll visas kort.",
     "remoteNoteStopping": "Avslutas. Displayen upprepar detta tills regulatorn är i utgångsläget igen.",
     "remoteNoteChoose": "Som vilken rumsenhet ska displayen anmäla sig? Den första raden passar bäst.",
     "remoteChecking": "Kontrolleras ...",

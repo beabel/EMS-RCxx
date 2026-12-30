@@ -227,7 +227,7 @@
     "remoteError": "Brána neodpovedala podľa očakávania. Skús to neskôr.",
     "remoteActive": "Priestorový snímač je aktívny",
     "remoteNotStarted": "Nespustené",
-    "remoteNoteActive": "Hlavný regulátor dostáva priestorovú teplotu z tohto displeja.",
+    "remoteNoteActive": "Hlavný regulátor dostáva priestorovú teplotu z tohto displeja. V prvých minútach sa môže nakrátko objaviť porucha chýbajúceho diaľkového ovládania.",
     "remoteNoteStopping": "Ukončuje sa. Displej to opakuje, kým nie je regulátor späť vo východiskovom stave.",
     "remoteNoteChoose": "Ako ktorá priestorová jednotka sa má displej hlásiť? Najlepšie sa hodí prvý riadok.",
     "remoteChecking": "Kontroluje sa ...",

@@ -227,7 +227,7 @@
     "remoteError": "Das Gateway hat nicht wie erwartet geantwortet. Bitte später noch einmal versuchen.",
     "remoteActive": "Der Raumsensor ist aktiv",
     "remoteNotStarted": "Nicht gestartet",
-    "remoteNoteActive": "Der Hauptregler bekommt die Raumtemperatur von diesem Display.",
+    "remoteNoteActive": "Der Hauptregler bekommt die Raumtemperatur von diesem Display. In den ersten Minuten kann kurz die Störung „keine Fernbedienung“ erscheinen.",
     "remoteNoteStopping": "Wird beendet. Das Display wiederholt es, bis der Regler wieder im Ausgangszustand ist.",
     "remoteNoteChoose": "Als welches Raumgerät soll sich das Display melden? Der erste Eintrag passt am besten.",
     "remoteChecking": "Wird geprüft ...",

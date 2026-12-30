@@ -227,7 +227,7 @@
     "remoteError": "The gateway did not answer as expected. Please try again later.",
     "remoteActive": "The room sensor is active",
     "remoteNotStarted": "Not started",
-    "remoteNoteActive": "The master thermostat gets the room temperature from this display.",
+    "remoteNoteActive": "The master thermostat gets the room temperature from this display. In the first few minutes a \"no remote control\" fault may appear briefly.",
     "remoteNoteStopping": "Stopping. The display repeats this until the thermostat is back in its original state.",
     "remoteNoteChoose": "Which room unit should the display act as? The first entry fits best.",
     "remoteChecking": "Checking ...",

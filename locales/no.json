@@ -227,7 +227,7 @@
     "remoteError": "Gateway svarte ikke som forventet. Prøv igjen senere.",
     "remoteActive": "Romføleren er aktiv",
     "remoteNotStarted": "Ikke startet",
-    "remoteNoteActive": "Hovedregulatoren får romtemperaturen fra dette displayet.",
+    "remoteNoteActive": "Hovedregulatoren får romtemperaturen fra dette displayet. De første minuttene kan det kort vises en feil om manglende fjernkontroll.",
     "remoteNoteStopping": "Avsluttes. Displayet gjentar dette til regulatoren er i utgangstilstanden igjen.",
     "remoteNoteChoose": "Som hvilken romenhet skal displayet melde seg? Den første linjen passer best.",
     "remoteChecking": "Kontrolleres ...",
