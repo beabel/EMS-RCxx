@@ -41,8 +41,19 @@ constexpr int      kHistorySteps = 3 * app::History::kPerDay;
 /// Das Board, für das die Demo steht. hal::BOARD beschreibt nur den Simulator ohne Sensorpins.
 constexpr const hal::BoardCapabilities & kShownBoard = kWholePlant ? hal::ESP32_8048S050C : hal::ESP32_2432S028;
 
-uint32_t millis() {
+constexpr uint32_t kSkipMs    = 10 * 1000; // Abstand der Abfragen auf dem Gerät, siehe HeatingServiceImpl::kHomeMs
+constexpr int      kSkipSteps = 3; // zwei Fehlversuche, oder die längste Pause bis zum nächsten Verbinden
+
+uint32_t skippedMs = 0;
+int      skipSteps = 0;
+
+/// Zeit seit dem Laden für LVGL
+uint32_t tick() {
     return static_cast<uint32_t>(emscripten_get_now());
+}
+/// Uhr des Geräts. Sie springt vor, wenn die Seite die Verbindung ändert, damit niemand auf die nächsten Abfragen warten muss.
+uint32_t millis() {
+    return tick() + skippedMs;
 }
 
 /// Das Gateway hinter dem Display: die lebendige Anlage der Firmware oder eine der Anlagen mit festen Werten.
@@ -179,7 +190,7 @@ extern "C" {
 /// Einmal aufrufen. Anlage -1 ist die lebendige Anlage aus der Firmware, alle anderen stehen in plants.h. "sensor": Raumsensor angeschlossen. Mit "saved" (demo_settings einer früheren Instanz) startet das Display neu, statt von vorn zu beginnen.
 EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int sensor, int fresh, const char * language, const app::Settings * saved) {
     lv_init();
-    lv_tick_set_cb(millis);
+    lv_tick_set_cb(tick);
     demo = new Demo;
     Demo & d = *demo;
     simulator::loadPlant(d.gateway.plant, plant);
@@ -221,7 +232,11 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int sensor, int fresh, const cha
 
 /// Ein Durchlauf von loop(). @return 1, wenn sich das Bild geändert hat
 EMSCRIPTEN_KEEPALIVE int demo_step() {
-    Demo &         d   = *demo;
+    Demo & d = *demo;
+    if (skipSteps > 0) {
+        skipSteps--;
+        skippedMs += kSkipMs;
+    }
     const uint32_t now = millis();
     if (now - d.gatewayAt >= kGatewayMs) {
         d.gatewayAt            = now;
@@ -268,10 +283,12 @@ EMSCRIPTEN_KEEPALIVE void demo_touch(int x, int y, int down) {
 }
 
 EMSCRIPTEN_KEEPALIVE void demo_offline(int offline) {
+    skipSteps             = demo->gateway.offline != (offline != 0) ? kSkipSteps : skipSteps;
     demo->gateway.offline = offline;
 }
 /// 0 = guter Empfang, 1 = schwach, 2 = getrennt
 EMSCRIPTEN_KEEPALIVE void demo_wifi(int state) {
+    skipSteps          = demo->network.lost != (state == 2) ? kSkipSteps : skipSteps;
     demo->network.lost = state == 2;
     demo->network.rssi = state == 1 ? -84 : -58;
 }
