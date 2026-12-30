@@ -45,14 +45,14 @@ uint32_t millis() {
     return static_cast<uint32_t>(emscripten_get_now());
 }
 
-/// Das Gateway hinter dem Display: die lebendige Anlage der Firmware, wenn in den Einstellungen die Simulation an ist,
-/// sonst eine der Anlagen mit festen Werten. Auf Wunsch der Seite ist es nicht erreichbar.
+/// Das Gateway hinter dem Display: die lebendige Anlage der Firmware oder eine der Anlagen mit festen Werten.
+/// Auf Wunsch der Seite ist es nicht erreichbar.
 class Gateway : public core::SimulatedTransport {
   public:
     simulator::Plant plant;
     app::DemoGateway living;
-    bool             simulation = false;
-    bool             offline    = false;
+    bool             lively  = false; ///< die lebendige Anlage antwortet
+    bool             offline = false;
 
     explicit Gateway(app::SettingsStore & store)
         : living(store, kWholePlant, millis) {
@@ -73,7 +73,7 @@ class Gateway : public core::SimulatedTransport {
 
   private:
     core::SimulatedTransport & source() {
-        return simulation ? static_cast<core::SimulatedTransport &>(living) : plant;
+        return lively ? static_cast<core::SimulatedTransport &>(living) : plant;
     }
 };
 
@@ -122,6 +122,7 @@ struct Demo {
     BrowserPlatform          platform;
     web::WebApi              api{store, heating, network, curve, updater, roomReading, platform, kShownBoard};
     uint32_t                 gatewayAt = 0;
+    bool                     simulated = false; ///< "Ohne Gateway testen" war beim Start gewählt
 };
 
 Demo *                demo = nullptr;
@@ -168,15 +169,14 @@ void configure(app::Settings & s, int plant, bool fresh, const char * language) 
     snprintf(s.gatewayHost, sizeof(s.gatewayHost), "ems-esp.local");
     snprintf(s.gatewayKey, sizeof(s.gatewayKey), "simulation");
     s.circuit    = plant < 0 ? app::DemoGateway::kFreeCircuit : 1; // dort lässt sich der Raumsensor ausprobieren
-    s.viewChosen = 1;
-    s.demo       = plant < 0;
+    s.viewChosen = 1; // "demo" bleibt aus, damit das Display WLAN und Gateway wie im echten Betrieb anzeigt
 }
 
 } // namespace
 
 extern "C" {
 
-/// Einmal aufrufen. Anlage -1 ist die Simulation der Firmware, alle anderen stehen in plants.h. "sensor": Raumsensor angeschlossen. Mit "saved" (demo_settings einer früheren Instanz) startet das Display neu, statt von vorn zu beginnen.
+/// Einmal aufrufen. Anlage -1 ist die lebendige Anlage aus der Firmware, alle anderen stehen in plants.h. "sensor": Raumsensor angeschlossen. Mit "saved" (demo_settings einer früheren Instanz) startet das Display neu, statt von vorn zu beginnen.
 EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int sensor, int fresh, const char * language, const app::Settings * saved) {
     lv_init();
     lv_tick_set_cb(millis);
@@ -188,7 +188,8 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int sensor, int fresh, const cha
     } else {
         configure(d.store.value, plant, fresh, language);
     }
-    d.gateway.simulation = d.store.value.demo;
+    d.simulated       = d.store.value.demo;
+    d.gateway.lively  = plant < 0 || d.simulated;
     d.sensorBus.part  = sensor ? MockSensorBus::Part::Sht3x : MockSensorBus::Part::None;
     d.sensorBus.pin   = kShownBoard.sensorDataPin;
     d.sensorBus.scl   = kShownBoard.sensorSclPin;
@@ -226,13 +227,14 @@ EMSCRIPTEN_KEEPALIVE int demo_step() {
         d.gatewayAt            = now;
         d.gateway.plant.apiKey = d.store.value.gatewayKey; // in der Einrichtung passt jeder Schlüssel
         d.sensor.poll(now);
-        d.heating.tick(now, d.store.value.wifiSsid[0] ? app::WifiPhase::Connected : app::WifiPhase::NotConfigured);
+        const app::WifiPhase wifi = !d.store.value.wifiSsid[0] ? app::WifiPhase::NotConfigured : d.network.lost ? app::WifiPhase::Failed : app::WifiPhase::Connected;
+        d.heating.tick(now, d.simulated ? app::WifiPhase::Connected : wifi);
     }
     if (d.updater.step()) {
         d.platform.restart();
     }
     d.api.update();
-    if (d.gateway.simulation != (d.store.value.demo != 0) && !d.platform.restartAt) {
+    if (d.simulated != (d.store.value.demo != 0) && !d.platform.restartAt) {
         d.platform.restart(); // wie auf dem Gerät, wenn die Simulation ein- oder ausgeschaltet wird
     }
     if (kWholePlant) {
@@ -267,6 +269,11 @@ EMSCRIPTEN_KEEPALIVE void demo_touch(int x, int y, int down) {
 
 EMSCRIPTEN_KEEPALIVE void demo_offline(int offline) {
     demo->gateway.offline = offline;
+}
+/// 0 = guter Empfang, 1 = schwach, 2 = getrennt
+EMSCRIPTEN_KEEPALIVE void demo_wifi(int state) {
+    demo->network.lost = state == 2;
+    demo->network.rssi = state == 1 ? -84 : -58;
 }
 
 EMSCRIPTEN_KEEPALIVE const app::Settings * demo_settings() {

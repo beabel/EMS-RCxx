@@ -8,12 +8,15 @@
       intro: 'Hier läuft die Oberfläche von EMS-RCxx im Browser. Gezeigt wird der neueste Entwicklungsstand, er kann der fertigen Version voraus sein. Die Heizung dahinter ist simuliert, alle Werte sind erfunden. Was du eingibst, bleibt in diesem Fenster und ist nach dem Neuladen weg.',
       display: 'Display',
       plant: 'Heizungsanlage',
+      wifi: 'WLAN',
+      wifiStates: ['guter Empfang', 'schwacher Empfang', 'getrennt'],
       offline: 'Gateway getrennt',
       sensor: 'Raumsensor angeschlossen',
       reset: 'Neu starten',
       setup: 'Ersteinrichtung zeigen',
       deviceTitle: 'Display',
       deviceHint: 'Mit Maus oder Finger bedienen wie den Touchscreen. In der Ersteinrichtung gilt jedes WLAN-Passwort ab 8 Zeichen und jeder API-Key, bitte keine echten.',
+      connectionHint: 'WLAN-Symbol und „EMS“ (das Gateway) zeigen die Verbindung: beim 5-Zoll-Display unten links, beim 2,8-Zoll-Display oben rechts auf der Startseite. Probiere es oben mit „WLAN“ und „Gateway getrennt“ aus.',
       sensorHint: 'Der Raumsensor zeigt zuerst nur an. Unter „Mehr“ > „Raumsensor“ kannst du ihn auch für die Heizung nutzen, bei der ersten Anlage am besten in Heizkreis 3, dort misst sonst niemand.',
       licenses: 'Lizenzen',
       webTitle: 'Weboberfläche',
@@ -43,12 +46,15 @@
       intro: 'This is the EMS-RCxx interface running in your browser. It shows the latest development build, which may be ahead of the released version. The heating system behind it is simulated and all values are made up. Whatever you enter stays in this window and is gone after a reload.',
       display: 'Display',
       plant: 'Heating system',
+      wifi: 'WiFi',
+      wifiStates: ['good signal', 'weak signal', 'disconnected'],
       offline: 'Gateway disconnected',
       sensor: 'Room sensor connected',
       reset: 'Restart',
       setup: 'Show first-time setup',
       deviceTitle: 'Display',
       deviceHint: 'Use your mouse or finger like on the touchscreen. The first-time setup accepts any Wi-Fi password with 8 or more characters and any API key, please do not use real ones.',
+      connectionHint: 'The WiFi symbol and "EMS" (the gateway) show the connection: at the bottom left on the 5 inch display, at the top right of the home page on the 2.8 inch display. Try it with "WiFi" and "Gateway disconnected" above.',
       sensorHint: 'At first the room sensor only displays its values. Under “More” > “Room sensor” you can also use it for the heating. With the first system, heating circuit 3 works best because nothing else measures there.',
       licenses: 'Licenses',
       webTitle: 'Web interface',
@@ -73,7 +79,8 @@
       }
     }
   };
-  const LIVING = -1; // Simulation der Firmware, alle anderen siehe lib_standalone/simulator/plants.h
+  const LOST = '2'; // Auswahl "WLAN getrennt", siehe demo_wifi
+  const LIVING = -1; // lebendige Anlage aus der Firmware, alle anderen siehe lib_standalone/simulator/plants.h
   const PLANTS = { '320x240': [1, 2, 3, 5, 4], '800x480': [6, 7, 1, 3, 5, 4] };
 
   const $ = (id) => document.getElementById(id);
@@ -138,6 +145,7 @@
       module.ccall('demo_start', null, ['number', 'number', 'number', 'string', 'number'], [Number($('plant').value), Number($('sensor').checked), Number(fresh), language, settings]);
       if (settings) module._free(settings);
       module._demo_offline(Number($('offline').checked));
+      module._demo_wifi(Number($('wifi').value));
       canvas.width = display.width;
       canvas.height = display.height;
       canvas.className = display.width < 400 ? 'small' : '';
@@ -201,6 +209,10 @@
 
   addEventListener('message', (event) => {
     if (event.source !== $('web').contentWindow || event.data?.demo !== 'request' || !current) return;
+    if ($('wifi').value === LOST) { // ohne WLAN erreicht der Browser auch das Display nicht
+      event.source.postMessage({ demo: 'answer', id: event.data.id, status: 0, body: '' }, '*');
+      return;
+    }
     const answer = event.data.upload ? upload(current, event.data) : request(current, event.data);
     event.source.postMessage({ demo: 'answer', id: event.data.id, ...answer }, '*');
   });
@@ -226,6 +238,7 @@
   canvas.setAttribute('aria-label', text.deviceTitle);
   $('display').replaceChildren(...Object.entries(text.displays).map(([size, name]) => new Option(name, size)));
   $('display').value = '800x480';
+  $('wifi').replaceChildren(...text.wifiStates.map((name, state) => new Option(name, state)));
   fillPlants();
 
   $('display').addEventListener('change', () => {
@@ -234,6 +247,7 @@
   });
   $('plant').addEventListener('change', () => void start());
   $('offline').addEventListener('change', () => current?.module._demo_offline(Number($('offline').checked)));
+  $('wifi').addEventListener('change', () => current?.module._demo_wifi(Number($('wifi').value)));
   // An- und Abstecken bemerkt das Display erst nach etwa einer Minute. Ein Neustart zeigt es gleich.
   $('sensor').addEventListener('change', () => void start({ saved: current && settingsOf(current.module) }));
   $('view').addEventListener('change', (event) => document.body.classList.toggle('phone', event.target.value === 'phone'));
