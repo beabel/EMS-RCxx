@@ -8,7 +8,7 @@
  * --lang wählt die Sprache. Skripte sind deutsch geschrieben: Texte des Displays übersetzt der Simulator dabei
  * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
- * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten", "standby Prozent",
+ * "written Text", "fault Text", "control Raumgerät", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten", "standby Prozent",
  * "unmarked" (blendet den Hinweis "Simulation" aus), "turned 0|1" und "simulation 0|1" (erwartete Einstellung), "wifi off|on|weak", "release stable|dev Version" (auf GitHub zu finden), "tight" (Speicher zu knapp für die Suche nach Updates), "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
  * Endet mit Fehler, wenn ein Text fehlt. Bilder entstehen als PPM.
  */
@@ -462,6 +462,8 @@ struct Runner {
                 sim.plant.busWrites.clear();
             } else if (command == "fault") {
                 sim.plant.set("thermostat", "errorcode", rest.c_str());
+            } else if (command == "control") {
+                sim.plant.set("thermostat", "hc" + std::to_string(sim.store.load().circuit) + ".control", rest.c_str());
             } else if (command == "offline" || command == "online") {
                 sim.plant.offline = command == "offline" ? -1 : 0;
             } else if (command == "refuse") {

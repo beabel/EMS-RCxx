@@ -112,7 +112,11 @@ class RemoteThermostatController {
     State state() const {
         return state_;
     }
-    /// Warum die letzte Sitzung von selbst endete: NotAccepted, Replaced oder Ok (kein Grund)
+    /// false, solange nach dem Start noch offen ist, ob der Hauptregler das Raumgerät behält
+    bool accepted() const {
+        return accepted_;
+    }
+    /// Warum die letzte Sitzung von selbst endete: NotAccepted, Replaced, NoSensor oder Ok (kein Grund)
     RemoteResult ended() const {
         return ended_;
     }

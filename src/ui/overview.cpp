@@ -301,6 +301,8 @@ void OverviewPage::openStatus() {
         push(makeSetupPage());
     } else if (common_.fault[0]) {
         push(makeFaultPage(common_.fault));
+    } else if (services().remote && services().remote->use() == app::SensorUse::Failed) {
+        openSensorLost();
     } else if (layout_.parts & PartGenerator) {
         push(makeEntityListPage(app::List::Generator, tr(Text::Generator)));
     }

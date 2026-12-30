@@ -134,6 +134,21 @@ void checkWrite() {
     }
 }
 
+/// Ob der Hauptregler das Raumgerät annimmt, steht erst nach dem Start fest. Meist ist dann schon eine andere Seite offen.
+void checkSensorUse() {
+    static app::SensorUse last = app::SensorUse::Display;
+    const app::SensorUse  use  = services().remote ? services().remote->use() : app::SensorUse::Display;
+    if (use == last) {
+        return;
+    }
+    if (use == app::SensorUse::Failed) {
+        toast(tr(Text::SensorLost), color::kWarning);
+    } else if (use == app::SensorUse::Heating && last == app::SensorUse::Checking) {
+        toast(tr(Text::RemoteActive), color::kGood);
+    }
+    last = use;
+}
+
 void setBrightness(uint8_t percent) {
     if (percent != brightness && services().brightness) {
         services().brightness(percent);
@@ -236,6 +251,7 @@ void showUpdateNotice(const char * language) {
 void update() {
     checkWrite();
     checkProgram();
+    checkSensorUse();
     applyChange();
 
     const uint32_t now = lv_tick_get();

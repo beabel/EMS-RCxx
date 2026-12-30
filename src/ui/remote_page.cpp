@@ -60,6 +60,7 @@ class RemotePage : public RowsPage {
         app::RemoteService & remote = *services().remote;
         busy_                       = remote.busy();
         state_                      = remote.state();
+        checking_                   = remote.use() == app::SensorUse::Checking;
         ready_                      = remote.options(options_);
         RowsPage::build(root);
     }
@@ -71,7 +72,7 @@ class RemotePage : public RowsPage {
             started_                  = false;
             const RemoteResult result = remote.result();
             if (result == RemoteResult::Ok) {
-                toast(tr(Text::RemoteActive), color::kGood);
+                toast(tr(Text::RemoteChecking), color::kWarning); // ob der Regler das Raumgerät annimmt, meldet checkSensorUse()
             } else {
                 push(makeConfirmPage(tr(Text::RemoteNotStarted), resultText(result), tr(Text::Understood), pop, color::kCard));
             }
@@ -79,7 +80,7 @@ class RemotePage : public RowsPage {
         if (remote.state() != state_ && remote.state() == State::Off) {
             remote.requestOptions(); // nach dem Ende kann die Auswahl anders sortiert sein
         }
-        if (remote.busy() != busy_ || remote.state() != state_ || remote.options(options) != ready_) {
+        if (remote.busy() != busy_ || (remote.use() == app::SensorUse::Checking) != checking_ || remote.state() != state_ || remote.options(options) != ready_) {
             rebuild();
         }
     }
@@ -99,8 +100,8 @@ class RemotePage : public RowsPage {
 
     /// Endete die Simulation von selbst, steht hier der Grund, bis etwas Neues gewählt wird.
     static const char * noteChoose() {
-        const RemoteResult result = services().remote->result();
-        return result == RemoteResult::NotAccepted || result == RemoteResult::Replaced ? resultText(result) : tr(Text::RemoteNoteChoose);
+        const RemoteResult lost = services().remote->lost();
+        return lost != RemoteResult::Ok ? resultText(lost) : tr(Text::RemoteNoteChoose);
     }
 
     void note(char * out, size_t size) override {
@@ -109,7 +110,7 @@ class RemotePage : public RowsPage {
                  size,
                  "%s",
                  busy_                    ? ""
-                 : state_ == State::Active ? tr(Text::RemoteNoteActive)
+                 : state_ == State::Active ? tr(checking_ ? Text::RemoteNoteChecking : Text::RemoteNoteActive)
                  : running                 ? tr(Text::RemoteNoteStopping)
                  : selectable()            ? noteChoose()
                                            : "");
@@ -183,12 +184,27 @@ class RemotePage : public RowsPage {
   private:
     core::RemoteOptions options_;
     State               state_   = State::Off;
+    bool                checking_ = false; ///< der Regler hat das Raumgerät noch nicht sicher angenommen
     bool                busy_    = false;
     bool                ready_   = false;
     bool                started_ = false;
 };
 
 } // namespace
+
+void openSensorLost() {
+    char text[720];
+    snprintf(text, sizeof(text), "%s %s", tr(Text::SensorLostText), resultText(services().remote->lost()));
+    push(makeConfirmPage(
+        tr(Text::RoomSensor),
+        text,
+        tr(Text::Understood),
+        [] {
+            services().remote->acknowledge();
+            pop();
+        },
+        color::kCard));
+}
 
 Page * makeRemotePage() {
     return new RemotePage;

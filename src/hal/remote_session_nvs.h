@@ -13,6 +13,8 @@ class RemoteSessionNvs : public app::RemoteSessionStorage {
     core::RemoteSession load() override;
     bool                save(const core::RemoteSession & session) override;
     void                clear() override;
+    void                saveLost(core::RemoteResult reason) override;
+    core::RemoteResult  loadLost() override;
 };
 
 } // namespace hal

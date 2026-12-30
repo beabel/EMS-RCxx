@@ -45,6 +45,9 @@ class SensorPage : public RowsPage {
         const char * text = "";
         switch (state_.health) {
         case SensorHealth::Ok:
+            if (services().remote && services().remote->use() == app::SensorUse::Failed) {
+                text = tr(Text::SensorLostText);
+            }
             break;
         case SensorHealth::Off:
             text = tr(Text::SensorOff);
@@ -187,18 +190,34 @@ class SensorPage : public RowsPage {
 
 } // namespace
 
-bool sensorUse(char * out, size_t size) {
-    using State                  = core::RemoteThermostatController::State;
-    app::RemoteService * remote  = services().remote;
-    const State          state   = remote ? remote->state() : State::Off;
-    if (state == State::Active) {
+app::SensorUse sensorUse(char * out, size_t size) {
+    app::RemoteService * remote = services().remote;
+    const app::SensorUse use    = remote ? remote->use() : app::SensorUse::Display;
+    const char *         text   = tr(Text::SensorOnlyShown);
+    switch (use) {
+    case app::SensorUse::Display:
+        break;
+    case app::SensorUse::Busy:
+        text = "...";
+        break;
+    case app::SensorUse::Checking:
+        text = tr(Text::RemoteChecking);
+        break;
+    case app::SensorUse::Failed:
+        text = tr(Text::SensorNotUsed);
+        break;
+    case app::SensorUse::Heating:
         char profile[16];
         remote->profile(profile, sizeof(profile));
         snprintf(out, size, tr(Text::SensorAs), profile[0] ? profile : "RC");
-        return true;
+        return use;
     }
-    snprintf(out, size, "%s", state == State::Stopping || (remote && remote->busy()) ? "..." : tr(Text::SensorOnlyShown));
-    return false;
+    snprintf(out, size, "%s", text);
+    return use;
+}
+
+uint32_t sensorUseColor(app::SensorUse use) {
+    return use == app::SensorUse::Heating ? color::kGood : use == app::SensorUse::Checking || use == app::SensorUse::Failed ? color::kWarning : color::kMuted;
 }
 
 Page * makeSensorPage() {

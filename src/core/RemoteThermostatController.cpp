@@ -210,6 +210,9 @@ void RemoteThermostatController::tick(uint32_t now) {
     }
     // Ohne aktuellen Messwert sauber beenden, statt die Heizung nach einem alten Wert regeln zu lassen
     if (state_ == State::Stopping || !sensors_.hasTemperature(now)) {
+        if (state_ == State::Active) {
+            ended_ = RemoteResult::NoSensor;
+        }
         tryStop(now);
         return;
     }

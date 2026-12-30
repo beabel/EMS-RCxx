@@ -22,6 +22,10 @@ namespace app {
 class RemoteSessionStorage : public core::RemoteSessionStore {
   public:
     virtual core::RemoteSession load() = 0; ///< hc = 0, wenn nichts gespeichert ist
+
+    /// Merkt sich, warum eine Sitzung von selbst endete, siehe RemoteService::lost()
+    virtual void               saveLost(core::RemoteResult reason) = 0;
+    virtual core::RemoteResult loadLost()                          = 0;
 };
 
 /// Sitzung ohne dauerhaften Speicher, für simulierte Anlagen
@@ -37,9 +41,16 @@ class RemoteSessionMemory final : public RemoteSessionStorage {
     core::RemoteSession load() override {
         return value_;
     }
+    void saveLost(core::RemoteResult reason) override {
+        lost_ = reason;
+    }
+    core::RemoteResult loadLost() override {
+        return lost_;
+    }
 
   private:
     core::RemoteSession value_;
+    core::RemoteResult  lost_ = core::RemoteResult::Ok;
 };
 
 class RemoteJob : public GatewayJob, public RemoteService {
@@ -51,6 +62,7 @@ class RemoteJob : public GatewayJob, public RemoteService {
         : sensors_(sensors)
         , settings_(settings)
         , store_(store) {
+        lost_ = savedLost_              = store_.loadLost();
         const core::RemoteSession saved = store_.load();
         if (saved.hc != 0) { // gilt schon, bevor das Gateway erreichbar ist
             state_ = State::Active;
@@ -68,6 +80,9 @@ class RemoteJob : public GatewayJob, public RemoteService {
     bool               start(const char * profile, bool confirmed) override;
     void               stop() override; ///< geht vor und verwirft einen wartenden Start
     State              state() override;
+    SensorUse          use() override;
+    core::RemoteResult lost() override;
+    void               acknowledge() override;
     void               profile(char * out, size_t size) override;
     core::RemoteResult result() override;
 
@@ -90,6 +105,8 @@ class RemoteJob : public GatewayJob, public RemoteService {
     core::EmsEspRestClient *                         client_ = nullptr;
     std::optional<core::RemoteThermostatController> controller_;
 
+    core::RemoteResult savedLost_ = core::RemoteResult::Ok; ///< steht so im Speicher
+
     std::mutex          mutex_; ///< schützt alles Folgende
     bool                wantOptions_ = false;
     bool                wantStart_   = false;
@@ -99,7 +116,9 @@ class RemoteJob : public GatewayJob, public RemoteService {
     bool                hasOptions_  = false;
     core::RemoteOptions options_;
     core::RemoteResult  result_ = core::RemoteResult::Ok;
+    core::RemoteResult  lost_   = core::RemoteResult::Ok;
     State               state_  = State::Off;
+    bool                accepted_ = true;
     char                activeProfile_[sizeof(core::RemoteSession::profile)] = {};
 };
 

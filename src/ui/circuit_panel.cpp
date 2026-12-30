@@ -57,6 +57,9 @@ Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant)
         snprintf(text, sizeof(text), "%s %s", tr(Text::Fault), values.fault);
         return {icon::kWarning, color::kError, text, false};
     }
+    if (services().remote && services().remote->use() == app::SensorUse::Failed) {
+        return {icon::kWarning, color::kWarning, tr(Text::SensorLost), false};
+    }
     const app::CircuitHeat circuit = wholePlant ? app::CircuitHeat::Unknown : values.circuitHeat;
     if (circuit == app::CircuitHeat::Heating) {
         return {icon::kFire, color::kHeat, tr(Text::StatusHeating), true};
@@ -74,7 +77,7 @@ float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own) {
     float measured = NAN;
     // Meldet das Display seinen Sensor an die Heizung, käme derselbe Wert von dort bis zu anderthalb Minuten später zurück.
     char       use[32];
-    const bool reports = sensorUse(use, sizeof(use));
+    const bool reports = sensorUse(use, sizeof(use)) == app::SensorUse::Heating;
     if ((reports || std::isnan(values.room)) && services().sensor && hc == services().settings.load().circuit) {
         measured = services().sensor->state(lv_tick_get()).temperature;
     }
@@ -343,19 +346,23 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
     }
     bool        own  = false;
     const float room = roomTemperature(hc, values_, &own);
+    bool        wide = false; // die Warnung zum Sensor braucht den Platz der Feuchte
     if (roomCaption_) {
-        char       use[32];
-        const bool reports = hc == settings.circuit && sensorUse(use, sizeof(use));
-        const char * caption = reports ? use : own ? tr(Text::SensorOnlyShown) : tr(Text::InRoom);
-        setText(roomCaption_, caption);
-        setColor(roomCaption_, reports ? color::kGood : color::kMuted);
+        char           use[32];
+        app::SensorUse state = sensorUse(use, sizeof(use));
+        if (hc != settings.circuit || state == app::SensorUse::Busy) {
+            state = app::SensorUse::Display;
+        }
+        setText(roomCaption_, state != app::SensorUse::Display ? use : own ? tr(Text::SensorOnlyShown) : tr(Text::InRoom));
+        setColor(roomCaption_, sensorUseColor(state));
+        wide = state == app::SensorUse::Checking || state == app::SensorUse::Failed;
     }
     formatDegrees(room, text, sizeof(text));
     setText(room_, text);
     if (humidity_) {
         const float humidity = std::isnan(values_.humidity) ? sensor.humidity : values_.humidity;
         text[0]              = '\0';
-        if (!std::isnan(humidity)) {
+        if (!std::isnan(humidity) && !wide) {
             snprintf(text, sizeof(text), "%s %.0f %%", icon::kWater, static_cast<double>(humidity));
         }
         setText(humidity_, text);

@@ -1,0 +1,47 @@
+# Anlage 2: Der Hauptregler lehnt das Raumgerät ab. Die Warnung bleibt, bis die Person sie bestätigt
+tap Mehr
+at 270 222
+at 270 222
+tap Raumsensor
+tap Für die Heizung nutzen
+wait 3000
+tap CR10H
+tap Starten
+wait 1500
+expect prüft noch
+wait 3000
+shot abgelehnt_pruefung
+back
+expect Wird geprüft
+back
+at 50 222
+at 50 222
+back
+expect Wird geprüft
+wait 3000
+shot abgelehnt_home_pruefung
+control aus
+wait 35000
+expect Raumsensor nicht genutzt
+expect Nicht genutzt
+shot abgelehnt_home
+wait 4000
+tap Mehr
+at 270 222
+at 270 222
+shot abgelehnt_mehr
+expect Nicht genutzt
+tap Raumsensor
+expect ohne den Sensor
+shot abgelehnt_sensor
+back
+at 50 222
+at 50 222
+back
+tap Raumsensor nicht genutzt
+expect nicht angenommen
+shot abgelehnt_grund
+tap Verstanden
+wait 2000
+absent Raumsensor nicht genutzt
+absent Nicht genutzt

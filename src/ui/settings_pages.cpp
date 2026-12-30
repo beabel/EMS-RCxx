@@ -682,10 +682,19 @@ class SettingsPage : public RowsPage {
         case Entry::Flip:
             return fill(icon::kReset, tr(Text::FlipScreen), s.flipped ? "180°" : "0°");
         case Entry::Remote:
-            if (!sensorUse(text, sizeof(text)) && kLarge) {
-                text[0] = '\0'; // in zwei Spalten ist nur Platz für die Ausnahme
-            } else if (kLarge) {
-                services().remote->profile(text, sizeof(text));
+            switch (sensorUse(text, sizeof(text))) {
+            case app::SensorUse::Failed:
+                out.iconColor = color::kWarning;
+                return fill(icon::kWarning, tr(Text::RoomSensor), text);
+            case app::SensorUse::Heating:
+                if (kLarge) { // in zwei Spalten ist nur Platz für die Ausnahme
+                    services().remote->profile(text, sizeof(text));
+                }
+                break;
+            default:
+                if (kLarge) {
+                    text[0] = '\0';
+                }
             }
             return fill(icon::kRemote, tr(Text::RoomSensor), text);
         case Entry::Web:

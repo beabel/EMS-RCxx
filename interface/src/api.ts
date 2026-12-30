@@ -44,7 +44,7 @@ export interface Status {
   circuit: number;
   link: Link;
   network: { ssid: string; connected: boolean; accessPoint: boolean; ip: string; rssi: number; timeServer: string; timeAnswered: boolean };
-  sensor: { health: 'off' | 'notFound' | 'ok' | 'failed' | 'implausible'; model: string; temperature?: number; humidity?: number; use: 'display' | 'heating' | 'busy'; profile: string };
+  sensor: { health: 'off' | 'notFound' | 'ok' | 'failed' | 'implausible'; model: string; temperature?: number; humidity?: number; use: 'display' | 'busy' | 'checking' | 'heating' | 'failed'; profile: string };
   system?: {
     version: string;
     writable: boolean;

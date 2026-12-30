@@ -8,6 +8,15 @@
 
 namespace app {
 
+/// Was gerade mit den Werten des eigenen Raumsensors geschieht
+enum class SensorUse : uint8_t {
+    Display,  ///< nur Anzeige
+    Busy,     ///< Start oder Ende läuft
+    Checking, ///< gestartet, der Hauptregler hat das Raumgerät aber noch nicht sicher angenommen
+    Heating,  ///< der Hauptregler regelt damit
+    Failed,   ///< sollte an die Heizung gehen, endete aber von selbst, siehe RemoteService::lost()
+};
+
 class RemoteService {
   public:
     virtual ~RemoteService() = default;
@@ -21,6 +30,13 @@ class RemoteService {
     virtual void stop()                                      = 0;
 
     virtual core::RemoteThermostatController::State state()  = 0; ///< direkt nach einem Neustart der gespeicherte Stand
+
+    virtual SensorUse use() = 0;
+
+    /// Warum die Heizung den Sensor nicht mehr benutzt: NotAccepted, Replaced oder NoSensor, sonst Ok.
+    /// Bleibt auch über einen Neustart, bis die Person es bestätigt, beendet oder neu startet.
+    virtual core::RemoteResult lost()        = 0;
+    virtual void               acknowledge() = 0;
 
     /// Als welches Raumgerät sich das Display meldet, z. B. "RC100H". Leer, wenn der Sensor nur angezeigt wird.
     virtual void profile(char * out, size_t size) = 0;

@@ -378,6 +378,13 @@ struct MemoryStorage : RemoteSessionStorage {
     RemoteSession load() override {
         return saved;
     }
+    RemoteResult lost = RemoteResult::Ok;
+    void         saveLost(RemoteResult reason) override {
+        lost = reason;
+    }
+    RemoteResult loadLost() override {
+        return lost;
+    }
 };
 
 /// Schreiben ist hier nur möglich, weil das Gateway simuliert ist.
@@ -427,8 +434,11 @@ void test_job_runs_a_full_cycle() {
     TEST_ASSERT_TRUE(rig.job.result() == RemoteResult::Ok);
     TEST_ASSERT_TRUE(rig.job.state() == RemoteJob::State::Active);
     TEST_ASSERT_EQUAL_STRING("22.4", rig.value("remotetemp"));
+    TEST_ASSERT_TRUE(rig.job.use() == app::SensorUse::Checking);
     rig.step(100); // die Feuchte folgt erst, wenn der Regler das Raumgerät behält
     TEST_ASSERT_EQUAL_STRING("thermostat/hc1/remotehum=45", rig.gateway.busWrites.back().c_str()); // nicht zurücklesbar
+
+    TEST_ASSERT_TRUE(rig.job.use() == app::SensorUse::Heating);
 
     // Neustart: eine neue Instanz führt die Sitzung fort und zeigt sie schon ohne Gateway an
     RemoteJob rebooted(rig.service.manager(), rig.settings, rig.storage);
@@ -447,6 +457,24 @@ void test_job_runs_a_full_cycle() {
     TEST_ASSERT_EQUAL_STRING("RC310", rig.value("control"));
     rig.job.profile(profile, sizeof(profile));
     TEST_ASSERT_EQUAL_STRING("", profile);
+    TEST_ASSERT_TRUE(rig.job.use() == app::SensorUse::Display); // selbst beendet, also keine Warnung
+}
+
+void test_refusal_is_remembered_until_acknowledged() {
+    JobRig rig;
+    rig.job.start("RC100H", false);
+    rig.step(1);
+    rig.gateway.values["thermostat/hc1/control"] = "RC310"; // der Hauptregler lehnt ab
+    rig.step(30);
+    TEST_ASSERT_TRUE(rig.job.use() == app::SensorUse::Failed);
+    TEST_ASSERT_TRUE(rig.job.lost() == RemoteResult::NotAccepted);
+
+    RemoteJob rebooted(rig.service.manager(), rig.settings, rig.storage);
+    TEST_ASSERT_TRUE(rebooted.use() == app::SensorUse::Failed);
+    rebooted.acknowledge();
+    rebooted.run(rig.client, rig.now);
+    TEST_ASSERT_TRUE(rebooted.use() == app::SensorUse::Display);
+    TEST_ASSERT_TRUE(rig.storage.lost == RemoteResult::Ok);
 }
 
 void test_stop_cancels_a_waiting_start() {
@@ -468,6 +496,8 @@ void test_sensor_loss_ends_the_simulation() {
     TEST_ASSERT_EQUAL(before, rig.gateway.busWrites.size());
     rig.step(60);
     TEST_ASSERT_TRUE(rig.job.state() == RemoteJob::State::Off);
+    TEST_ASSERT_TRUE(rig.job.use() == app::SensorUse::Failed);
+    TEST_ASSERT_TRUE(rig.job.lost() == RemoteResult::NoSensor);
     TEST_ASSERT_EQUAL_STRING("-1", rig.value("remotetemp"));
     TEST_ASSERT_EQUAL_STRING("RC310", rig.value("control"));
 }
@@ -520,6 +550,7 @@ int main() {
     RUN_TEST(test_service_follows_settings);
     RUN_TEST(test_job_writes_nothing_on_its_own);
     RUN_TEST(test_job_runs_a_full_cycle);
+    RUN_TEST(test_refusal_is_remembered_until_acknowledged);
     RUN_TEST(test_stop_cancels_a_waiting_start);
     RUN_TEST(test_sensor_loss_ends_the_simulation);
     RUN_TEST(test_release_ends_the_session_before_a_change);

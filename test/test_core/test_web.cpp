@@ -192,7 +192,16 @@ struct FakeRemote : app::RemoteService {
     using State  = core::RemoteThermostatController::State;
     State now    = State::Off;
     bool  isBusy = false;
+    app::SensorUse used = app::SensorUse::Display;
 
+    app::SensorUse use() override {
+        return used;
+    }
+    core::RemoteResult lost() override {
+        return core::RemoteResult::Ok;
+    }
+    void acknowledge() override {
+    }
     void requestOptions() override {
     }
     bool options(core::RemoteOptions &) override {
@@ -598,13 +607,15 @@ void test_status_tells_whether_the_sensor_controls_the_heating() {
     expect(R"("use":"display","profile":"")");
     currentRemote = &remote;
     expect(R"("use":"display","profile":"")");
-    remote.isBusy = true;
+    remote.used = app::SensorUse::Busy;
     expect(R"("use":"busy","profile":"")");
-    remote.isBusy = false;
-    remote.now    = FakeRemote::State::Active;
+    remote.used = app::SensorUse::Checking;
+    remote.now  = FakeRemote::State::Active;
+    expect(R"("use":"checking","profile":"RC100H")");
+    remote.used = app::SensorUse::Heating;
     expect(R"("use":"heating","profile":"RC100H")");
-    remote.now = FakeRemote::State::Stopping;
-    expect(R"("use":"busy")");
+    remote.used = app::SensorUse::Failed;
+    expect(R"("use":"failed")");
     currentRemote = nullptr;
 }
 

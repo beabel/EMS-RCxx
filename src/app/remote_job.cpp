@@ -52,13 +52,35 @@ bool RemoteJob::busy() {
     return wantStart_ || wantStop_;
 }
 
+SensorUse RemoteJob::use() {
+    const Lock lock(mutex_);
+    if (wantStart_ || wantStop_) {
+        return SensorUse::Busy;
+    }
+    if (state_ == State::Active) {
+        return accepted_ ? SensorUse::Heating : SensorUse::Checking;
+    }
+    return lost_ != core::RemoteResult::Ok ? SensorUse::Failed : state_ == State::Stopping ? SensorUse::Busy : SensorUse::Display;
+}
+
+core::RemoteResult RemoteJob::lost() {
+    const Lock lock(mutex_);
+    return lost_;
+}
+
+void RemoteJob::acknowledge() {
+    const Lock lock(mutex_);
+    lost_ = core::RemoteResult::Ok; // run() speichert es
+}
+
 void RemoteJob::profile(char * out, size_t size) {
     const Lock lock(mutex_);
     snprintf(out, size, "%s", activeProfile_);
 }
 
 void RemoteJob::publish() {
-    state_ = controller_->state();
+    state_    = controller_->state();
+    accepted_ = controller_->accepted();
     snprintf(activeProfile_, sizeof(activeProfile_), "%s", controller_->session().profile);
 }
 
@@ -93,6 +115,7 @@ void RemoteJob::run(core::EmsEspRestClient & client, uint32_t now) {
         controller_->stop(now);
         const Lock lock(mutex_);
         publish();
+        lost_     = core::RemoteResult::Ok;
         wantStop_ = false;
         return;
     }
@@ -102,9 +125,14 @@ void RemoteJob::run(core::EmsEspRestClient & client, uint32_t now) {
         publish();
         result_    = result;
         wantStart_ = false;
+        if (result == core::RemoteResult::Ok) {
+            lost_ = core::RemoteResult::Ok;
+        }
         return;
     }
+    const core::RemoteResult before = controller_->ended();
     controller_->tick(now);
+    const core::RemoteResult ended = controller_->ended();
     if (wantOptions) {
         const core::RemoteOptions options = controller_->options(settings_.load().circuit, now);
         const Lock                lock(mutex_);
@@ -112,10 +140,18 @@ void RemoteJob::run(core::EmsEspRestClient & client, uint32_t now) {
         hasOptions_  = true;
         wantOptions_ = false;
     }
-    const Lock lock(mutex_);
-    publish();
-    if (controller_->ended() != core::RemoteResult::Ok) {
-        result_ = controller_->ended();
+    core::RemoteResult lost;
+    {
+        const Lock lock(mutex_);
+        publish();
+        if (ended != before) {
+            lost_ = ended;
+        }
+        lost = lost_;
+    }
+    if (lost != savedLost_) {
+        store_.saveLost(lost);
+        savedLost_ = lost;
     }
 }
 

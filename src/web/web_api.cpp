@@ -546,12 +546,11 @@ int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocum
 // --- Status ---
 
 void addSensorUse(RoomReading & out, app::RemoteService * remote) {
-    using State = core::RemoteThermostatController::State;
     if (remote == nullptr) {
         return;
     }
-    const State state = remote->state();
-    out.use           = remote->busy() || state == State::Stopping ? "busy" : state == State::Active ? "heating" : "display";
+    constexpr const char * kNames[] = {"display", "busy", "checking", "heating", "failed"}; // wie app::SensorUse
+    out.use                         = kNames[static_cast<uint8_t>(remote->use())];
     remote->profile(out.profile, sizeof(out.profile));
 }
 

@@ -135,6 +135,8 @@ void HomePage::openStatus() {
         push(makeCircuitPage());
     } else if (values_.fault[0]) {
         push(makeFaultPage(values_.fault));
+    } else if (services().remote && services().remote->use() == app::SensorUse::Failed) {
+        openSensorLost();
     } else {
         push(makeEntityListPage(app::List::Circuit, tr(Text::Heating)));
     }

@@ -34,6 +34,8 @@ By default the display only shows the readings. Change this under More > Room se
 | Start page, above the room temperature | "In the room": reading of the heating system. "Display only": reading of the sensor of the display, because the heating system reports none | "as RC100H" in green, plus the value directly from its own sensor. Through the heating system it would come back up to a minute and a half later |
 | Web interface | overview and "Sensor" page | overview and "Sensor" page |
 
+After the start it first says "Checking ...". Whether the master thermostat keeps the selected room unit only shows after up to two minutes. If it refuses, if someone changes the thermostat or if the sensor fails, "Not used" is shown everywhere, and the start page, the standby screen and the web interface show a warning. The warning survives a restart until it is confirmed on the start page or a room unit is started again. Tapping it shows the reason.
+
 On 5" displays with more than three heating circuits the line is missing on the start page for lack of space. After a restart the display immediately shows the stored state, even if the gateway cannot be reached yet.
 
 ## Measurement

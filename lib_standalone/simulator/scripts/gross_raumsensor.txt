@@ -9,6 +9,7 @@ wait 3000
 tap CR10H
 tap Starten
 wait 4000
+wait 100000
 back
 expect als CR10H
 shot gross_sensor_meldet

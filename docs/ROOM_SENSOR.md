@@ -34,6 +34,8 @@ Ab Werk zeigt das Display die Werte nur an. Umgestellt wird unter Mehr > Raumsen
 | Startseite, über der Raumtemperatur | "Im Raum": Wert der Heizung. "Nur Anzeige": Wert des eigenen Sensors, weil die Heizung keinen meldet | "als RC100H" in Grün, dazu der Wert direkt vom eigenen Sensor. Über die Heizung käme er bis zu anderthalb Minuten später zurück |
 | Weboberfläche | Übersicht und Seite "Sensor" | Übersicht und Seite "Sensor" |
 
+Nach dem Start steht dort zuerst "Wird geprüft ...". Ob der Hauptregler das gewählte Raumgerät behält, zeigt sich erst nach bis zu zwei Minuten. Lehnt er es ab, stellt jemand den Regler um oder fällt der Sensor aus, steht überall "Nicht genutzt", und die Startseite, das Ruhebild und die Weboberfläche warnen. Die Warnung bleibt auch nach einem Neustart, bis sie auf der Startseite bestätigt oder ein Raumgerät neu gestartet wird. Der Grund erscheint beim Antippen.
+
 Auf 5"-Displays mit mehr als drei Heizkreisen fehlt die Zeile auf der Startseite aus Platzgründen. Nach einem Neustart zeigt das Display sofort den gespeicherten Stand, auch wenn das Gateway noch nicht erreichbar ist.
 
 ## Messung

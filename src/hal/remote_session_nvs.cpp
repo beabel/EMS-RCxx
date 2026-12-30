@@ -6,6 +6,9 @@ namespace {
 
 constexpr char kNamespace[] = "remote";
 
+/// Gespeichert wird die Stelle in dieser Liste, damit eine neue Fassung von RemoteResult alte Werte nicht verfälscht.
+constexpr core::RemoteResult kReasons[] = {core::RemoteResult::Ok, core::RemoteResult::NotAccepted, core::RemoteResult::Replaced, core::RemoteResult::NoSensor};
+
 } // namespace
 
 namespace hal {
@@ -48,6 +51,29 @@ void RemoteSessionNvs::clear() {
         prefs.remove("hc");
         prefs.end();
     }
+}
+
+void RemoteSessionNvs::saveLost(core::RemoteResult reason) {
+    Preferences prefs;
+    if (!prefs.begin(kNamespace, false)) {
+        return;
+    }
+    for (uint8_t i = 0; i < sizeof(kReasons) / sizeof(kReasons[0]); i++) {
+        if (kReasons[i] == reason) {
+            prefs.putUChar("lost", i);
+        }
+    }
+    prefs.end();
+}
+
+core::RemoteResult RemoteSessionNvs::loadLost() {
+    Preferences prefs;
+    if (!prefs.begin(kNamespace, true)) {
+        return core::RemoteResult::Ok;
+    }
+    const uint8_t index = prefs.getUChar("lost", 0);
+    prefs.end();
+    return index < sizeof(kReasons) / sizeof(kReasons[0]) ? kReasons[index] : core::RemoteResult::Ok;
 }
 
 } // namespace hal

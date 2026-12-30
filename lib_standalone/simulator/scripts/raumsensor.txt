@@ -18,6 +18,7 @@ tap Starten
 wait 4000
 expect Beenden
 shot fernbedienung_aktiv
+wait 100000
 back
 expect als CR10H
 shot raumsensor_meldet
