@@ -44,12 +44,36 @@ at 50 219
 wait 300
 tap Firmware-Update
 wait 1500
+tap Entwicklung
+wait 300
 expect Version 9.9.9-dev.2 ist verfügbar.
 shot update_neu
 tap Stabil
 wait 300
 expect Version 0.1.0 ist älter als die installierte.
 shot update_aelter
+release stable 9.9.9
+tap Neu suchen
+wait 1500
+back
+wait 300
+expect neu: 9.9.9
+shot system_neu
+back
+tap Mehr
+wait 300
+at 270 219
+wait 300
+at 270 219
+wait 300
+at 270 219
+wait 300
+expect neu: 9.9.9
+shot mehr_neu
+tap System
+wait 300
+tap Firmware-Update
+wait 1500
 tap Entwicklung
 wait 300
 tap Aktualisieren
@@ -61,18 +85,3 @@ wait 1500
 installed
 expect Das Display startet neu
 shot update_neustart
-back
-wait 300
-expect neu: 9.9.9-dev.2
-shot system_neu
-back
-tap Mehr
-wait 300
-at 270 219
-wait 300
-at 270 219
-wait 300
-at 270 219
-wait 300
-expect neu: 9.9.9-dev.2
-shot mehr_neu

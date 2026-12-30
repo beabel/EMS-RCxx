@@ -4,7 +4,7 @@
  */
 #pragma once
 
-#define APP_VERSION "0.2.0-dev.2"
+#define APP_VERSION "0.2.0"
 
 /// Aus den Releases dieses GitHub-Repositorys kommen die Updates. Abweichend: -DUPDATE_REPOSITORY=\"besitzer/name\"
 #ifndef UPDATE_REPOSITORY

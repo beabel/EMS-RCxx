@@ -58,8 +58,7 @@ shot mehr4
 tap System
 wait 300
 shot system
-release stable 0.1.0
-release dev 0.3.0-dev.1
+release stable 0.3.0
 tap Firmware-Update
 wait 1500
 shot update

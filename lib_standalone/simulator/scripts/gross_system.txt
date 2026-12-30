@@ -25,6 +25,8 @@ at 580 28
 wait 300
 tap Firmware-Update
 wait 1500
+tap Entwicklung
+wait 300
 expect Version 9.9.9-dev.2 ist verfügbar.
 shot gross_update
 tap Aktualisieren
