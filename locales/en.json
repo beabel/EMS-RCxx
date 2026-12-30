@@ -220,6 +220,7 @@
     "remoteOccupied": "A real room unit already measures in this heating circuit. You can still control everything, only the sensor remains for display.",
     "remoteNoProfile": "This room unit does not match the master thermostat and sensor.",
     "remoteRunning": "The room sensor is already active.",
+    "remoteReplaced": "Stopped because the thermostat was set to something other than this display. Choose again to continue.",
     "remoteOldFirmware": "EMS-ESP is too old, version 3.7 is required.",
     "remoteTestMode": "Test mode: nothing was sent to the heating. For now, the room sensor is for display only.",
     "remoteError": "The gateway did not answer as expected. Please try again later.",

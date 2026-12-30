@@ -220,6 +220,7 @@
     "remoteOccupied": "I denne varmekretsen måler allerede en ekte romenhet. Du kan likevel betjene alt, bare føleren brukes kun til visning.",
     "remoteNoProfile": "Denne romenheten passer ikke til hovedregulatoren og føleren.",
     "remoteRunning": "Romføleren er allerede aktiv.",
+    "remoteReplaced": "Avsluttet fordi termostaten ble stilt inn på noe annet enn dette displayet. Velg på nytt for å fortsette.",
     "remoteOldFirmware": "EMS-ESP er for gammel, versjon 3.7 kreves.",
     "remoteTestMode": "Testmodus: ingenting er sendt til varmen. Romføleren brukes foreløpig bare til visning.",
     "remoteError": "Gateway svarte ikke som forventet. Prøv igjen senere.",

@@ -37,6 +37,8 @@ const char * resultText(RemoteResult result) {
         return tr(Text::RemoteRunning);
     case RemoteResult::UnsupportedFirmware:
         return tr(Text::RemoteOldFirmware);
+    case RemoteResult::Replaced:
+        return tr(Text::RemoteReplaced);
     case RemoteResult::BlockedBySafetyGuard:
         return tr(Text::RemoteTestMode);
     case RemoteResult::GatewayError:
@@ -98,7 +100,7 @@ class RemotePage : public RowsPage {
                  busy_                    ? ""
                  : state_ == State::Active ? tr(Text::RemoteNoteActive)
                  : running                 ? tr(Text::RemoteNoteStopping)
-                 : selectable()            ? tr(Text::RemoteNoteChoose)
+                 : selectable()            ? tr(services().remote->result() == RemoteResult::Replaced ? Text::RemoteReplaced : Text::RemoteNoteChoose)
                                            : "");
     }
 

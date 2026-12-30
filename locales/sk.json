@@ -220,6 +220,7 @@
     "remoteOccupied": "V tomto okruhu už meria skutočná priestorová jednotka. Aj tak môžeš všetko ovládať, snímač slúži len na zobrazenie.",
     "remoteNoProfile": "Táto priestorová jednotka sa nehodí k hlavnému regulátoru a snímaču.",
     "remoteRunning": "Priestorový snímač je už aktívny.",
+    "remoteReplaced": "Ukončené, pretože v regulátore bolo nastavené niečo iné ako tento displej. Ak chceš pokračovať, vyber znova.",
     "remoteOldFirmware": "EMS-ESP je príliš starý, treba verziu 3.7.",
     "remoteTestMode": "Testovací režim: do kúrenia sa nič neodoslalo. Snímač zatiaľ slúži len na zobrazenie.",
     "remoteError": "Brána neodpovedala podľa očakávania. Skús to neskôr.",

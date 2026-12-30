@@ -220,6 +220,7 @@
     "remoteOccupied": "Une vraie commande d'ambiance mesure déjà dans ce circuit. Tu peux quand même tout utiliser, la sonde sert seulement à l'affichage.",
     "remoteNoProfile": "Cette commande d'ambiance ne va pas avec le régulateur principal et la sonde.",
     "remoteRunning": "La sonde d'ambiance est déjà active.",
+    "remoteReplaced": "Arrêté, car le régulateur a été réglé sur autre chose que cet écran. Choisis à nouveau pour continuer.",
     "remoteOldFirmware": "EMS-ESP est trop ancien, la version 3.7 est requise.",
     "remoteTestMode": "Mode test : rien n'a été envoyé au chauffage. La sonde sert pour l'instant seulement à l'affichage.",
     "remoteError": "La passerelle n'a pas répondu comme prévu. Réessaie plus tard.",

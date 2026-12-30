@@ -220,6 +220,7 @@
     "remoteOccupied": "此回路中已有真正的室内单元在测量。你仍然可以操作所有内容，传感器仅用于显示。",
     "remoteNoProfile": "此室内单元不适合主温控器和传感器。",
     "remoteRunning": "室温传感器已经启用。",
+    "remoteReplaced": "已停止，因为温控器已设置为其他设备。请重新选择以继续。",
     "remoteOldFirmware": "EMS-ESP 版本过旧，需要 3.7 版本。",
     "remoteTestMode": "测试模式：未向供暖系统发送任何内容。室温传感器暂时仅用于显示。",
     "remoteError": "网关的响应与预期不符。请稍后重试。",

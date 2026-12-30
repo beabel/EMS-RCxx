@@ -31,6 +31,7 @@ enum class RemoteResult {
     UnsupportedFirmware,
     ConfirmationRequired, ///< möglich, im Kreis misst aber schon jemand, siehe RemoteOptions::assignment
     GatewayError,
+    Replaced,             ///< im Betrieb beendet, weil "control" auf etwas anderes gestellt wurde
     BlockedBySafetyGuard, ///< TEST_SAFE_MODE ist an, das Gateway wurde nicht verändert
 };
 
@@ -68,6 +69,7 @@ class RemoteSessionStore {
 ///
 /// Start:  control sichern, control setzen, sofort remotetemp (und remotehum) senden
 /// Betrieb: jede Minute den neuesten Messwert senden, ohne neue Messung nichts
+///          Steht control nicht mehr auf dem eigenen Raumgerät, wird beendet und die fremde Einstellung bleibt.
 /// Stopp:  remotetemp = -1, danach control zurücksetzen. Bei Fehlern wird wiederholt, bis beides gelungen ist.
 class RemoteThermostatController {
   public:
@@ -103,6 +105,10 @@ class RemoteThermostatController {
     State state() const {
         return state_;
     }
+    /// Zuletzt beendet, weil jemand "control" umgestellt oder der Hauptregler das Raumgerät nicht behalten hat
+    bool replaced() const {
+        return replaced_;
+    }
     const RemoteSession & session() const {
         return session_;
     }
@@ -110,6 +116,7 @@ class RemoteThermostatController {
   private:
     ApiStatus sendReading(uint32_t now);
     void      tryStop(uint32_t now);
+    bool      controlChanged(); ///< true nur, wenn "control" lesbar ist und ein anderes Raumgerät nennt
     void      path(char (&out)[48], const char * entity) const;
 
     EmsEspRestClient &   client_;
@@ -119,6 +126,8 @@ class RemoteThermostatController {
     State                state_     = State::Off;
     uint32_t             lastTryAt_ = 0;
     uint32_t             waitMs_    = 0; ///< Abstand bis zum nächsten Versuch
+    bool                 suspect_   = false; ///< control passte zuletzt nicht, die nächste Prüfung entscheidet
+    bool                 replaced_  = false;
 };
 
 } // namespace core

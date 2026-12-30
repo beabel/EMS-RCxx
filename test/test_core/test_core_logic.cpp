@@ -733,6 +733,32 @@ void test_fahrenheit_gateway() {
     TEST_ASSERT_EQUAL_STRING("68", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
 }
 
+// Steht "control" nicht mehr auf dem eigenen Raumgerät, benutzt der Regler die Temperatur nicht. Dann nicht so tun, als liefe alles.
+void test_foreign_control_ends_the_session() {
+    Rig rig;
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    std::string & control = rig.gateway.values["thermostat/hc1/control"];
+    control               = "RC310";
+    rig.tick(60000);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Active); // kann ein alter Lesewert sein
+    control = "RC200";
+    rig.tick(70000);
+    TEST_ASSERT_FALSE(rig.remote.replaced());
+
+    control = "2"; // RC100, Gateway auf Zahlen eingestellt
+    for (uint32_t now = 71000; now <= 141000; now += 1000) {
+        rig.tick(now);
+    }
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_TRUE(rig.remote.replaced());
+    TEST_ASSERT_EQUAL_STRING("2", control.c_str()); // die fremde Einstellung bleibt
+    TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
+    TEST_ASSERT_EQUAL(0, rig.store.saved.hc);
+
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 142000) == RemoteResult::ConfirmationRequired);
+    TEST_ASSERT_FALSE(rig.remote.replaced());
+}
+
 void test_sensor_loss_stops_cleanly() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
@@ -796,7 +822,7 @@ void test_stop_is_retried_until_it_works() {
 void test_sending_resumes_after_network_outage() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
-    rig.gateway.offline = 1;
+    rig.gateway.offline = 2; // Prüfen und Senden scheitern
     rig.sensor.reading.temperature = 23;
     rig.tick(60000);
     TEST_ASSERT_EQUAL_STRING("21.5", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
@@ -872,6 +898,7 @@ void run_core_logic_tests() {
     RUN_TEST(test_full_cycle_with_humidity);
     RUN_TEST(test_no_humidity_is_sent_to_temperature_only_profile);
     RUN_TEST(test_fahrenheit_gateway);
+    RUN_TEST(test_foreign_control_ends_the_session);
     RUN_TEST(test_sensor_loss_stops_cleanly);
     RUN_TEST(test_failed_start_is_rolled_back);
     RUN_TEST(test_lost_answer_is_rolled_back);

@@ -220,6 +220,7 @@
     "remoteOccupied": "V tomto okruhu už měří skutečná prostorová jednotka. Přesto můžeš vše ovládat, čidlo slouží jen k zobrazení.",
     "remoteNoProfile": "Tato prostorová jednotka se nehodí k hlavnímu regulátoru a čidlu.",
     "remoteRunning": "Prostorové čidlo je už aktivní.",
+    "remoteReplaced": "Ukončeno, protože v regulátoru bylo nastaveno něco jiného než tento displej. Pro pokračování vyber znovu.",
     "remoteOldFirmware": "EMS-ESP je příliš starý, je třeba verze 3.7.",
     "remoteTestMode": "Testovací režim: do topení nebylo nic odesláno. Čidlo zatím slouží jen k zobrazení.",
     "remoteError": "Brána neodpověděla podle očekávání. Zkus to později.",

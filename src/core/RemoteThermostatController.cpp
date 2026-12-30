@@ -129,6 +129,7 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     if (state_ != State::Off) {
         return RemoteResult::AlreadyRunning;
     }
+    replaced_ = suspect_ = false;
     const RemoteOptions available = options(hc, now);
     if (available.result != RemoteResult::Ok && !(confirmed && available.result == RemoteResult::ConfirmationRequired)) {
         return available.result;
@@ -208,7 +209,39 @@ void RemoteThermostatController::tick(uint32_t now) {
         waitMs_ = kRetryIntervalMs;
         return;
     }
+    // Der Hauptregler benutzt die Temperatur nur, solange "control" passt. Eine einzelne Abweichung kann ein alter Lesewert sein.
+    if (controlChanged()) {
+        if (suspect_) {
+            replaced_ = true;
+            tryStop(now);
+        }
+        suspect_ = true;
+        waitMs_  = kRetryIntervalMs;
+        return;
+    }
+    suspect_ = false;
     waitMs_ = sendReading(now) == ApiStatus::Ok ? kSendIntervalMs : kRetryIntervalMs;
+}
+
+bool RemoteThermostatController::controlChanged() {
+    char url[48];
+    char control[32];
+    path(url, "control/value");
+    if (client_.readText(url, control, sizeof(control)) != ApiStatus::Ok || control[0] == '\0') {
+        return false;
+    }
+    if (control[0] < '0' || control[0] > '9') {
+        return strcmp(control, session_.profile) != 0;
+    }
+    JsonDocument all; // Gateway ist auf Zahlen statt Texte eingestellt
+    JsonDocument choices;
+    all.set(true);
+    path(url, "control/enum");
+    if (client_.readJson(url, all, choices) != ApiStatus::Ok) {
+        return false;
+    }
+    const char * name = choices[atoi(control)] | "";
+    return *name && strcmp(name, session_.profile) != 0;
 }
 
 ApiStatus RemoteThermostatController::sendReading(uint32_t now) {
@@ -243,7 +276,7 @@ void RemoteThermostatController::tryStop(uint32_t now) {
         return;
     }
     path(url, "control");
-    if (client_.writeText(url, session_.previousControl) != ApiStatus::Ok) {
+    if (!controlChanged() && client_.writeText(url, session_.previousControl) != ApiStatus::Ok) { // fremde Einstellung stehen lassen
         return;
     }
     store_.clear();
