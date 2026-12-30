@@ -220,6 +220,7 @@
     "remoteOccupied": "I den här värmekretsen mäter redan en riktig rumsenhet. Du kan ändå styra allt, bara givaren används enbart för visning.",
     "remoteNoProfile": "Den här rumsenheten passar inte till huvudregulatorn och givaren.",
     "remoteRunning": "Rumsgivaren är redan aktiv.",
+    "remoteNotAccepted": "Termostaten godtog inte denna rumsenhet. Välj en annan.",
     "remoteReplaced": "Avslutat eftersom termostaten ställdes in på något annat än denna skärm. Välj igen för att fortsätta.",
     "remoteOldFirmware": "EMS-ESP är för gammal, version 3.7 krävs.",
     "remoteTestMode": "Testläge: inget har skickats till värmen. Rumsgivaren används tills vidare bara för visning.",

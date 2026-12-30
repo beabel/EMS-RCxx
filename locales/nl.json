@@ -220,6 +220,7 @@
     "remoteOccupied": "In dit circuit meet al een echte kamerunit. Je kunt toch alles bedienen, alleen de sensor dient enkel als weergave.",
     "remoteNoProfile": "Deze kamerunit past niet bij hoofdthermostaat en sensor.",
     "remoteRunning": "De ruimtesensor is al actief.",
+    "remoteNotAccepted": "De thermostaat heeft deze kamerunit niet geaccepteerd. Kies een andere.",
     "remoteReplaced": "Gestopt, omdat de thermostaat op iets anders dan dit display is ingesteld. Kies opnieuw om door te gaan.",
     "remoteOldFirmware": "EMS-ESP is te oud, versie 3.7 is nodig.",
     "remoteTestMode": "Testmodus: er is niets naar de verwarming gestuurd. De ruimtesensor dient voorlopig alleen als weergave.",

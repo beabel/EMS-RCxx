@@ -37,6 +37,8 @@ const char * resultText(RemoteResult result) {
         return tr(Text::RemoteRunning);
     case RemoteResult::UnsupportedFirmware:
         return tr(Text::RemoteOldFirmware);
+    case RemoteResult::NotAccepted:
+        return tr(Text::RemoteNotAccepted);
     case RemoteResult::Replaced:
         return tr(Text::RemoteReplaced);
     case RemoteResult::BlockedBySafetyGuard:
@@ -92,6 +94,12 @@ class RemotePage : public RowsPage {
         return ready_ && (options_.result == RemoteResult::Ok || options_.result == RemoteResult::ConfirmationRequired);
     }
 
+    /// Endete die Simulation von selbst, steht hier der Grund, bis etwas Neues gewählt wird.
+    static const char * noteChoose() {
+        const RemoteResult result = services().remote->result();
+        return result == RemoteResult::NotAccepted || result == RemoteResult::Replaced ? resultText(result) : tr(Text::RemoteNoteChoose);
+    }
+
     void note(char * out, size_t size) override {
         const bool running = state_ != State::Off;
         snprintf(out,
@@ -100,7 +108,7 @@ class RemotePage : public RowsPage {
                  busy_                    ? ""
                  : state_ == State::Active ? tr(Text::RemoteNoteActive)
                  : running                 ? tr(Text::RemoteNoteStopping)
-                 : selectable()            ? tr(services().remote->result() == RemoteResult::Replaced ? Text::RemoteReplaced : Text::RemoteNoteChoose)
+                 : selectable()            ? noteChoose()
                                            : "");
     }
 

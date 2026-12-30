@@ -220,6 +220,7 @@
     "remoteOccupied": "Bu devrede zaten gerçek bir oda ünitesi ölçüyor. Yine de her şeyi kullanabilirsin, sensör yalnızca gösterim içindir.",
     "remoteNoProfile": "Bu oda ünitesi ana termostata ve sensöre uymuyor.",
     "remoteRunning": "Oda sensörü zaten etkin.",
+    "remoteNotAccepted": "Termostat bu oda ünitesini kabul etmedi. Lütfen başka birini seç.",
     "remoteReplaced": "Termostat bu ekrandan başka bir şeye ayarlandığı için durduruldu. Devam etmek için yeniden seç.",
     "remoteOldFirmware": "EMS-ESP çok eski, 3.7 sürümü gerekli.",
     "remoteTestMode": "Test modu: ısıtmaya hiçbir şey gönderilmedi. Oda sensörü şimdilik yalnızca gösterim içindir.",

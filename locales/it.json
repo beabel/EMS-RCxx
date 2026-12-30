@@ -220,6 +220,7 @@
     "remoteOccupied": "In questo circuito misura già una vera unità ambiente. Puoi comunque usare tutto, il sensore serve solo per la visualizzazione.",
     "remoteNoProfile": "Questa unità ambiente non è adatta al regolatore principale e al sensore.",
     "remoteRunning": "Il sensore ambiente è già attivo.",
+    "remoteNotAccepted": "Il termostato non ha accettato questa unità ambiente. Scegline un'altra.",
     "remoteReplaced": "Terminato perché il termostato è stato impostato su qualcosa di diverso da questo display. Scegli di nuovo per continuare.",
     "remoteOldFirmware": "EMS-ESP è troppo vecchio, serve la versione 3.7.",
     "remoteTestMode": "Modalità test: nulla è stato inviato al riscaldamento. Per ora il sensore serve solo per la visualizzazione.",

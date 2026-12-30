@@ -220,6 +220,7 @@
     "remoteOccupied": "W tym obiegu mierzy już prawdziwy panel pokojowy. Nadal możesz sterować wszystkim, a czujnik służy tylko do podglądu.",
     "remoteNoProfile": "Ten panel pokojowy nie pasuje do głównego regulatora i czujnika.",
     "remoteRunning": "Czujnik pokojowy jest już aktywny.",
+    "remoteNotAccepted": "Regulator nie przyjął tego urządzenia pokojowego. Wybierz inne.",
     "remoteReplaced": "Zakończono, ponieważ w regulatorze ustawiono coś innego niż ten wyświetlacz. Wybierz ponownie, aby kontynuować.",
     "remoteOldFirmware": "EMS-ESP jest za stary, wymagana wersja 3.7.",
     "remoteTestMode": "Tryb testowy: nic nie wysłano do ogrzewania. Czujnik pokojowy na razie służy tylko do podglądu.",

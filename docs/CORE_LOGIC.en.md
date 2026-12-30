@@ -72,6 +72,7 @@ The remote thermostat does not restrict any of this. It is only the way in which
 - Starting is refused in read-only mode, without a master thermostat, with a real room unit in the same heating circuit, or if another source already provides `remotetemp`.
 - A room unit that EMS-ESP simulated itself may stay in the gateway's device list until the gateway restarts. Such entries can be recognised by address, product number and version. Starting is then possible after confirmation, provided `remotetemp` is readable and nobody is sending any more. A real unit may happen to have the same version, hence the confirmation.
 - The original value of `control` is stored permanently before the first write.
+- `control` is checked 10 seconds after the start. If the thermostat did not keep the room unit, the simulation ends with `NotAccepted` and the original value is restored. On one RC300 only RC200 was kept, RC100 and RC100H fell back to RC310.
 - `control` is read back before each value is sent. If it names a different room unit twice in a row, the thermostat is not using the temperature: the simulation ends with `Replaced` and the other setting is left as it is.
 - A value is sent every 60 seconds. EMS-ESP discards identical values that arrive within 55 seconds.
 - Without a new measurement nothing is sent. If the sensor provides nothing for 4 minutes, the simulation ends cleanly and does not restart by itself.

@@ -129,7 +129,8 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     if (state_ != State::Off) {
         return RemoteResult::AlreadyRunning;
     }
-    replaced_ = suspect_ = false;
+    suspect_ = false;
+    ended_   = RemoteResult::Ok;
     const RemoteOptions available = options(hc, now);
     if (available.result != RemoteResult::Ok && !(confirmed && available.result == RemoteResult::ConfirmationRequired)) {
         return available.result;
@@ -167,6 +168,7 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
         session_ = RemoteSession{};
         return status == ApiStatus::BlockedBySafetyGuard ? RemoteResult::BlockedBySafetyGuard : RemoteResult::GatewayError;
     }
+    accepted_ = false;
     // Nach einem Netzwerkfehler kann der Befehl trotzdem angekommen sein, deshalb auch dann zurücknehmen.
     if (status != ApiStatus::Ok || sendReading(now) != ApiStatus::Ok) {
         stop(now);
@@ -174,7 +176,7 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     }
     state_     = State::Active;
     lastTryAt_ = now;
-    waitMs_    = kSendIntervalMs;
+    waitMs_    = kRetryIntervalMs;
     return RemoteResult::Ok;
 }
 
@@ -183,6 +185,7 @@ void RemoteThermostatController::resume(const RemoteSession & session, uint32_t 
         return;
     }
     session_   = session;
+    accepted_  = true;
     state_     = State::Active;
     lastTryAt_ = now;
     waitMs_    = kRetryIntervalMs; // gibt dem Sensor Zeit für die erste Messung
@@ -204,15 +207,10 @@ void RemoteThermostatController::tick(uint32_t now) {
         return;
     }
     lastTryAt_ = now;
-    // Seit dem letzten Senden nichts Neues gemessen: nicht so tun, als wäre der alte Wert aktuell
-    if (sensors_.temperatureAge(now) >= kSendIntervalMs) {
-        waitMs_ = kRetryIntervalMs;
-        return;
-    }
     // Der Hauptregler benutzt die Temperatur nur, solange "control" passt. Eine einzelne Abweichung kann ein alter Lesewert sein.
     if (controlChanged()) {
         if (suspect_) {
-            replaced_ = true;
+            ended_ = accepted_ ? RemoteResult::Replaced : RemoteResult::NotAccepted;
             tryStop(now);
         }
         suspect_ = true;
@@ -220,6 +218,16 @@ void RemoteThermostatController::tick(uint32_t now) {
         return;
     }
     suspect_ = false;
+    if (!accepted_) { // kurz nach dem Start: nur prüfen, der erste Wert ist schon gesendet
+        accepted_ = true;
+        waitMs_   = kSendIntervalMs - kRetryIntervalMs;
+        return;
+    }
+    // Seit dem letzten Senden nichts Neues gemessen: nicht so tun, als wäre der alte Wert aktuell
+    if (sensors_.temperatureAge(now) >= kSendIntervalMs) {
+        waitMs_ = kRetryIntervalMs;
+        return;
+    }
     waitMs_ = sendReading(now) == ApiStatus::Ok ? kSendIntervalMs : kRetryIntervalMs;
 }
 
@@ -276,7 +284,7 @@ void RemoteThermostatController::tryStop(uint32_t now) {
         return;
     }
     path(url, "control");
-    if (!controlChanged() && client_.writeText(url, session_.previousControl) != ApiStatus::Ok) { // fremde Einstellung stehen lassen
+    if (!(accepted_ && controlChanged()) && client_.writeText(url, session_.previousControl) != ApiStatus::Ok) { // fremde Einstellung stehen lassen
         return;
     }
     store_.clear();

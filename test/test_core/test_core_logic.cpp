@@ -699,6 +699,7 @@ void test_full_cycle_with_humidity() {
     TEST_ASSERT_EQUAL_STRING("RC310", rig.store.saved.previousControl);
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0) == RemoteResult::AlreadyRunning);
 
+    rig.tick(10000); // prüft nur, ob der Regler das Raumgerät behalten hat
     rig.tick(59999); // noch nicht fällig
     TEST_ASSERT_EQUAL(3, rig.gateway.busWrites.size());
     rig.sensor.reading = {22.0f, NAN}; // Feuchteteil fällt aus, der alte Wert gilt vorerst weiter
@@ -743,20 +744,35 @@ void test_foreign_control_ends_the_session() {
     TEST_ASSERT_TRUE(rig.remote.state() == State::Active); // kann ein alter Lesewert sein
     control = "RC200";
     rig.tick(70000);
-    TEST_ASSERT_FALSE(rig.remote.replaced());
+    TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::Ok);
 
     control = "2"; // RC100, Gateway auf Zahlen eingestellt
     for (uint32_t now = 71000; now <= 141000; now += 1000) {
         rig.tick(now);
     }
     TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
-    TEST_ASSERT_TRUE(rig.remote.replaced());
+    TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::Replaced);
     TEST_ASSERT_EQUAL_STRING("2", control.c_str()); // die fremde Einstellung bleibt
     TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
     TEST_ASSERT_EQUAL(0, rig.store.saved.hc);
 
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 142000) == RemoteResult::ConfirmationRequired);
-    TEST_ASSERT_FALSE(rig.remote.replaced());
+    TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::Ok);
+}
+
+// Manche RC3xx behalten RC100 und RC100H nicht. Das Gateway nimmt den Befehl trotzdem an.
+void test_refused_profile_is_reported() {
+    Rig           rig(21.5f, 48.0f);
+    std::string & control = rig.gateway.values["thermostat/hc1/control"];
+    control               = "RC200";
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0, true) == RemoteResult::Ok);
+    control = "RC310";
+    rig.tick(10000);
+    rig.tick(20000);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
+    TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::NotAccepted);
+    TEST_ASSERT_EQUAL_STRING("RC200", control.c_str()); // wie vor dem Start
+    TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
 }
 
 void test_sensor_loss_stops_cleanly() {
@@ -822,6 +838,7 @@ void test_stop_is_retried_until_it_works() {
 void test_sending_resumes_after_network_outage() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
+    rig.tick(10000);
     rig.gateway.offline = 2; // Prüfen und Senden scheitern
     rig.sensor.reading.temperature = 23;
     rig.tick(60000);
@@ -899,6 +916,7 @@ void run_core_logic_tests() {
     RUN_TEST(test_no_humidity_is_sent_to_temperature_only_profile);
     RUN_TEST(test_fahrenheit_gateway);
     RUN_TEST(test_foreign_control_ends_the_session);
+    RUN_TEST(test_refused_profile_is_reported);
     RUN_TEST(test_sensor_loss_stops_cleanly);
     RUN_TEST(test_failed_start_is_rolled_back);
     RUN_TEST(test_lost_answer_is_rolled_back);

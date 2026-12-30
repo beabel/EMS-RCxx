@@ -220,6 +220,7 @@
     "remoteOccupied": "In diesem Heizkreis misst schon ein echtes Raumgerät. Du kannst trotzdem alles bedienen, nur der Sensor bleibt Anzeige.",
     "remoteNoProfile": "Dieses Raumgerät passt nicht zu Hauptregler und Sensor.",
     "remoteRunning": "Der Raumsensor ist schon aktiv.",
+    "remoteNotAccepted": "Der Hauptregler hat dieses Raumgerät nicht angenommen. Bitte ein anderes wählen.",
     "remoteReplaced": "Beendet, weil am Hauptregler etwas anderes als dieses Display eingestellt wurde. Zum Fortsetzen neu wählen.",
     "remoteOldFirmware": "EMS-ESP ist zu alt, nötig ist Version 3.7.",
     "remoteTestMode": "Testbetrieb: An die Heizung wurde nichts gesendet. Deshalb bleibt der Raumsensor vorerst nur Anzeige.",

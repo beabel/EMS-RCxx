@@ -114,8 +114,8 @@ void RemoteJob::run(core::EmsEspRestClient & client, uint32_t now) {
     }
     const Lock lock(mutex_);
     publish();
-    if (controller_->replaced()) {
-        result_ = core::RemoteResult::Replaced;
+    if (controller_->ended() != core::RemoteResult::Ok) {
+        result_ = controller_->ended();
     }
 }
 

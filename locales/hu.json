@@ -220,6 +220,7 @@
     "remoteOccupied": "Ebben a fűtőkörben már valódi szobai egység mér. Ettől még mindent kezelhetsz, az érzékelő csak kijelzésre szolgál.",
     "remoteNoProfile": "Ez a szobai egység nem illik a fő szabályozóhoz és az érzékelőhöz.",
     "remoteRunning": "A szobaérzékelő már aktív.",
+    "remoteNotAccepted": "A szabályozó nem fogadta el ezt a helyiségegységet. Válassz másikat.",
     "remoteReplaced": "Leállt, mert a szabályozón nem ezt a kijelzőt állították be. A folytatáshoz válassz újra.",
     "remoteOldFirmware": "Az EMS-ESP túl régi, 3.7-es verzió szükséges.",
     "remoteTestMode": "Teszt mód: semmi nem ment a fűtésnek. A szobaérzékelő egyelőre csak kijelzésre szolgál.",
