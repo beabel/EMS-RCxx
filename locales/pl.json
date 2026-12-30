@@ -59,6 +59,7 @@
     "linkNotConfigured": "Jeszcze nie skonfigurowano",
     "linkConnecting": "Łączenie ...",
     "linkNoWifi": "Brak Wi-Fi. Sprawdź nazwę i hasło",
+    "linkNoWifiShort": "Wi-Fi jest nieosiągalne",
     "linkNoGateway": "Bramka jest nieosiągalna",
     "linkUnauthorized": "Brak klucza API lub jest błędny",
     "linkOldFirmware": "EMS-ESP jest za stary, wymagana 3.7",

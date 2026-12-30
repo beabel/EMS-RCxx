@@ -59,6 +59,7 @@
     "linkNotConfigured": "Henüz kurulmadı",
     "linkConnecting": "Bağlanıyor ...",
     "linkNoWifi": "Wi-Fi yok. Adı ve parolayı kontrol et",
+    "linkNoWifiShort": "Wi-Fi'ye ulaşılamıyor",
     "linkNoGateway": "Ağ geçidine ulaşılamıyor",
     "linkUnauthorized": "API anahtarı eksik veya yanlış",
     "linkOldFirmware": "EMS-ESP çok eski, 3.7 gerekli",

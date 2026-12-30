@@ -59,6 +59,7 @@
     "linkNotConfigured": "Még nincs beállítva",
     "linkConnecting": "Kapcsolódás ...",
     "linkNoWifi": "Nincs Wi-Fi. Ellenőrizd a nevet és a jelszót",
+    "linkNoWifiShort": "A Wi-Fi nem érhető el",
     "linkNoGateway": "Az átjáró nem érhető el",
     "linkUnauthorized": "Az API-kulcs hiányzik vagy hibás",
     "linkOldFirmware": "Az EMS-ESP túl régi, 3.7 szükséges",

@@ -59,6 +59,7 @@
     "linkNotConfigured": "Pas encore configuré",
     "linkConnecting": "Connexion ...",
     "linkNoWifi": "Pas de Wi-Fi. Vérifie le nom et le mot de passe",
+    "linkNoWifiShort": "Wi-Fi injoignable",
     "linkNoGateway": "Passerelle injoignable",
     "linkUnauthorized": "Clé API absente ou incorrecte",
     "linkOldFirmware": "EMS-ESP trop ancien, 3.7 requis",

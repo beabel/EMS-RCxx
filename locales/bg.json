@@ -59,6 +59,7 @@
     "linkNotConfigured": "Още не е настроено",
     "linkConnecting": "Свързване ...",
     "linkNoWifi": "Няма Wi-Fi. Провери името и паролата",
+    "linkNoWifiShort": "Wi-Fi е недостъпен",
     "linkNoGateway": "Шлюзът е недостъпен",
     "linkUnauthorized": "API ключът липсва или е грешен",
     "linkOldFirmware": "EMS-ESP е твърде стар, нужна е 3.7",

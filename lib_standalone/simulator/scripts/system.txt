@@ -4,6 +4,7 @@ wait 600
 shot verbindung_schwach
 wifi off
 wait 1500
+expect WLAN nicht erreichbar
 shot verbindung_ohne_wlan
 wifi on
 offline

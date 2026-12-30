@@ -59,6 +59,7 @@
     "linkNotConfigured": "Ikke satt opp ennå",
     "linkConnecting": "Kobler til ...",
     "linkNoWifi": "Ingen wifi. Sjekk navn og passord",
+    "linkNoWifiShort": "Wifi kan ikke nås",
     "linkNoGateway": "Gateway kan ikke nås",
     "linkUnauthorized": "API-nøkkel mangler eller er feil",
     "linkOldFirmware": "EMS-ESP for gammel, 3.7 kreves",

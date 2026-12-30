@@ -59,6 +59,7 @@
     "linkNotConfigured": "Nog niet ingesteld",
     "linkConnecting": "Verbinding maken ...",
     "linkNoWifi": "Geen wifi. Controleer naam en wachtwoord",
+    "linkNoWifiShort": "Wifi niet bereikbaar",
     "linkNoGateway": "Gateway niet bereikbaar",
     "linkUnauthorized": "API-sleutel ontbreekt of is onjuist",
     "linkOldFirmware": "EMS-ESP te oud, 3.7 is nodig",

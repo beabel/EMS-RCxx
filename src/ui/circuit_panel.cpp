@@ -30,7 +30,8 @@ void formatDegrees(float value, char * out, size_t size) {
 
 Status statusOf(app::Link link, const app::HomeValues & values) {
     if (link != app::Link::Online) {
-        return {icon::kOffline, color::kWarning, linkText(link), false};
+        // Den Rat, Name und Passwort zu prüfen, geben Einrichtung und Systemseite. Hier fehlt dafür der Platz.
+        return {icon::kOffline, color::kWarning, link == app::Link::WifiFailed ? tr(Text::LinkNoWifiShort) : linkText(link), false};
     }
     if (values.fault[0]) {
         static char text[sizeof(values.fault) + 24]; // nur loop() baut Seiten

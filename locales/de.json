@@ -59,6 +59,7 @@
     "linkNotConfigured": "Noch nicht eingerichtet",
     "linkConnecting": "Verbindung wird aufgebaut ...",
     "linkNoWifi": "Kein WLAN. Name und Passwort prüfen",
+    "linkNoWifiShort": "WLAN nicht erreichbar",
     "linkNoGateway": "Gateway nicht erreichbar",
     "linkUnauthorized": "API-Schlüssel fehlt oder ist falsch",
     "linkOldFirmware": "EMS-ESP zu alt, nötig ist 3.7",

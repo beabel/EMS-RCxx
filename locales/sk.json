@@ -59,6 +59,7 @@
     "linkNotConfigured": "Zatiaľ nenastavené",
     "linkConnecting": "Pripájanie ...",
     "linkNoWifi": "Žiadna Wi-Fi. Skontroluj názov a heslo",
+    "linkNoWifiShort": "Wi-Fi nie je dostupná",
     "linkNoGateway": "Brána nie je dostupná",
     "linkUnauthorized": "Kľúč API chýba alebo je nesprávny",
     "linkOldFirmware": "EMS-ESP je príliš starý, treba 3.7",

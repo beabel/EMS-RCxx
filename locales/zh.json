@@ -59,6 +59,7 @@
     "linkNotConfigured": "尚未设置",
     "linkConnecting": "正在连接 ...",
     "linkNoWifi": "无 Wi-Fi。请检查名称和密码",
+    "linkNoWifiShort": "无法连接 Wi-Fi",
     "linkNoGateway": "无法连接网关",
     "linkUnauthorized": "缺少 API 密钥或密钥错误",
     "linkOldFirmware": "EMS-ESP 版本过旧，需要 3.7",

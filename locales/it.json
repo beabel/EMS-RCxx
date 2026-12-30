@@ -59,6 +59,7 @@
     "linkNotConfigured": "Non ancora configurato",
     "linkConnecting": "Connessione ...",
     "linkNoWifi": "Niente Wi-Fi. Controlla nome e password",
+    "linkNoWifiShort": "Wi-Fi non raggiungibile",
     "linkNoGateway": "Gateway non raggiungibile",
     "linkUnauthorized": "Chiave API mancante o errata",
     "linkOldFirmware": "EMS-ESP troppo vecchio, serve la 3.7",

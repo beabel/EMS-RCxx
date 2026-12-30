@@ -3,6 +3,7 @@ wait 3000
 shot gross_verbindung
 wifi off
 wait 1500
+expect WLAN nicht erreichbar
 shot gross_ohne_wlan
 wifi on
 offline
