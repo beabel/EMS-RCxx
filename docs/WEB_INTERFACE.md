@@ -55,6 +55,8 @@ Unter „Gerät“ gibt es zwei Wege:
 
 Umgeschaltet wird erst, wenn Größe, Board-Kennung, Prüfsumme der Firmware und MD5-Summe stimmen. Sonst bleibt die alte Version aktiv. Die neue muss sich erst bewähren: 1 Minute Verbindung zum Gateway, 5 Minuten Laufzeit oder ein Neustart über die Weboberfläche. Vorher bringt jeder Neustart die alte zurück, auch ein Absturz oder ein gezogener Stecker. Läuft die Anzeige nicht, bestätigt sich die neue Version nicht von selbst. Die Einstellungen bleiben erhalten.
 
+Suche und Download brauchen etwa 60 KB freien Speicher für HTTPS. Fehlen sie auf dem 2,8"-Display, startet es in einen Update-Modus: Dort laufen nur WLAN, ein Hinweis auf dem Display und der Auftrag. Danach startet es noch einmal und zeigt das Ergebnis in der Weboberfläche. Das passiert nur nach einem Klick, das Öffnen der Seite allein löst keinen Neustart aus. Klappt etwas nicht, startet das Display nach spätestens 15 Minuten normal.
+
 Die MD5-Summe erkennt beschädigte Dateien, aber keine gefälschten. Beim Weg über GitHub prüft das Display deshalb das HTTPS-Zertifikat und lädt nur von `github.com` und `*.githubusercontent.com`. Signiert ist die Firmware nicht: Wer Releases im Repository anlegen darf, bestimmt, was angeboten wird.
 
 ### Release anlegen
@@ -79,7 +81,7 @@ Die MD5-Summe erkennt beschädigte Dateien, aber keine gefälschten. Beim Weg ü
 | `/api/settings` | GET, POST | Einstellungen, beim Schreiben genügen die geänderten Felder |
 | `/api/networks` | GET, POST | Ergebnis der WLAN-Suche, Suche starten |
 | `/api/update` | GET | installierte Version, gefundene Versionen, Fortschritt |
-| `/api/update/check` | POST | auf GitHub nach Versionen suchen |
+| `/api/update/check` | POST | auf GitHub nach Versionen suchen, `automatic: true` verhindert dafür einen Neustart |
 | `/api/update/install` | POST | `channel`: `stable` oder `dev` |
 | `/api/firmware` | POST | Firmware-Datei als reiner Inhalt, MD5-Summe wahlweise in der Kopfzeile `X-MD5` |
 | `/api/restart` | POST | Neustart |

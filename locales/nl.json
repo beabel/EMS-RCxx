@@ -436,6 +436,7 @@
     "updateConfirm": "Versie {0} downloaden en installeren? Daarna start het display opnieuw.",
     "updateCheck": "Opnieuw zoeken",
     "updateRestart": "Klaar. Het display start opnieuw, meld je daarna weer aan.",
+    "updatePrepare": "Bij normaal gebruik is hiervoor te weinig geheugen. Het display start nu opnieuw, doet dit zonder bediening en start nog een keer. Meld je over ongeveer twee minuten weer aan.",
     "updateSafe": "De instellingen blijven behouden. Start de nieuwe versie niet, dan keert het display terug naar de oude.",
     "releaseNotes": "Versie-informatie",
     "uploadCard": "Eigen firmware",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "In het .md5-bestand staat geen MD5-som.",
     "error_updateOffline": "GitHub is niet bereikbaar. Het display heeft hiervoor internet nodig.",
     "error_updateNone": "Op GitHub is nog geen versie voor dit board gepubliceerd, of de repository is niet openbaar.",
-    "error_updateMemory": "Te weinig vrij geheugen. Start het display opnieuw en probeer het meteen nog eens.",
+    "error_updateMemory": "Te weinig vrij geheugen. Tik op \"Opnieuw zoeken\", dan start het display daarvoor opnieuw.",
     "error_unknown": "Dat is niet gelukt."
   }
 }

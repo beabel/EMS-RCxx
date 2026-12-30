@@ -13,7 +13,7 @@
 #ifdef BOARD_SIMULATOR
 #define LV_MEM_SIZE (128 * 1024U) /* am 64-Bit-PC sind Zeiger doppelt so groß */
 #else
-#define LV_MEM_SIZE (48 * 1024U)
+#define LV_MEM_SIZE (32 * 1024U) /* gemessene Spitze 16 KB */
 #endif
 #else
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB

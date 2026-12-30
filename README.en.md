@@ -34,6 +34,8 @@ npm run dev                           # web interface in the browser, see docs/W
 
 The simulator is then located at `.pio/build/<environment>/program`.
 
+Setup and troubleshooting are described in [docs/SETUP_AND_USAGE.en.md](docs/SETUP_AND_USAGE.en.md).
+
 WiFi and the connection to the gateway are described in [docs/CONNECTION.en.md](docs/CONNECTION.en.md), the web interface in [docs/WEB_INTERFACE.en.md](docs/WEB_INTERFACE.en.md), operation on the display in [docs/USER_INTERFACE.en.md](docs/USER_INTERFACE.en.md) and the learning heating curve in [docs/HEAT_CURVE.en.md](docs/HEAT_CURVE.en.md).
 
 ## Credentials

@@ -21,6 +21,7 @@ The display and the web interface show the suggestion.
 
 - Between 21:00 and 06:00, for at least one hour.
 - Room temperature within 0.3 K for 3 hours (underfloor heating 6 hours), selected room temperature unchanged.
+- The room is no longer cooling down from a setback: after every lower selected room temperature and after a restart it only counts once it has reached that temperature, after 36 hours at the latest.
 - The circuit is heating, the flow temperature is not at its limit, no boost, below 14 °C outside.
 
 ## Suggestion
@@ -34,6 +35,12 @@ The heating curve has no effect there. The module then uses the outdoor temperat
 - The circuit must heat continuously at night (radiators 3 hours, underfloor heating 6 hours). If the controller often switches the circuit off, collecting takes long or never completes.
 - At least one night must be cold enough, otherwise the status is `NeedsCold`. With a minimum outdoor temperature of -14 °C this means 3.5 °C or colder.
 - The calculation uses the estimated curve shape from EMS-ESP. After a switch, normal learning verifies the value.
+
+## Limitations
+
+- Thermostatic valves in the room with the sensor have to be fully open. If they throttle, the temperature is right even with a curve that is far too high, and the module reports that it fits.
+- The module learns best without a night setback. With a setback usually only the hour before it counts. If the house cools down at night, the suggestion turns out slightly higher, until the room reaches its selected temperature in the evening.
+- A stove, many guests or a window opened often distort single nights. Medians help against that, but not against a permanent load.
 
 ## Assumptions, not yet checked on the device
 

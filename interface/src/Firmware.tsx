@@ -36,20 +36,21 @@ function Online() {
   // Beim Öffnen der Seite einmal nachsehen, sonst fragt das Display nie von selbst im Internet.
   useEffect(() => {
     api.update().then(
-      (first) => (first.checked || first.phase !== 'idle' ? setState(first) : void start(api.checkUpdate())),
+      (first) => (first.checked || first.phase !== 'idle' ? setState(first) : void start(api.checkUpdate(true))),
       () => undefined
     );
   }, []);
 
   const phase = state?.phase;
   useEffect(() => {
-    if (!state || phase === 'idle' || phase === 'restarting') return;
+    if (!state || phase === 'idle' || phase === 'restarting' || phase === 'preparing') return;
     // Neues Objekt, damit nach einem Fehler weiter gefragt wird
     const timer = setTimeout(() => refresh().catch(() => setState({ ...state })), 1000);
     return () => clearTimeout(timer);
   }, [state, phase, refresh]);
 
   if (!state || phase === 'checking') return <p className="muted">{t('updateChecking')}</p>;
+  if (phase === 'preparing') return <Notice kind="good">{t('updatePrepare')}</Notice>;
   if (phase === 'restarting') return <Notice kind="good">{t('updateRestart')}</Notice>;
   if (phase === 'downloading') return <Progress percent={state.percent} text={t('firmwareRunning', state.percent)} />;
 

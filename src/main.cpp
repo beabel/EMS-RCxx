@@ -32,6 +32,7 @@ hal::HttpsDownloader    downloader;
 hal::FirmwareUpdater    updater(downloader, firmwareTarget, UPDATE_REPOSITORY);
 
 bool                     displayReady = false;
+app::UpdateJob           updateJob    = app::UpdateJob::None; // sonst läuft nur das Update
 app::RoomSensorService * roomSensor   = nullptr; // steht, bevor Heizkurve und Webserver starten
 
 float roomTemperature() {
@@ -56,6 +57,16 @@ void setup() {
     }
     transport.begin(heating.gatewayHost());
     displayReady = hal::displayBegin();
+    updateJob = hal::takeUpdateJob(updater);
+    if (updateJob != app::UpdateJob::None) {
+        Serial.println("Update-Modus");
+        if (displayReady) {
+            ui::showUpdateNotice(settings.load().language);
+        }
+        wifi.begin();
+        hal::watchdogBegin();
+        return;
+    }
     if (!displayReady) {
         Serial.println("Display startet nicht, Netz und Weboberfläche laufen weiter");
     }
@@ -79,6 +90,16 @@ void setup() {
 }
 
 void loop() {
+    if (updateJob != app::UpdateJob::None) {
+        const bool connected = wifi.tick(millis()) == app::WifiPhase::Connected;
+        hal::diagnosticsUpdate(false, displayReady);
+        if (displayReady) {
+            lv_timer_handler();
+        }
+        delay(20);
+        hal::updateModeLoop(updater, updateJob, connected);
+        return;
+    }
     web::loop();
     hal::diagnosticsUpdate(heating.link() == app::Link::Online, displayReady);
     hal::displayButton();

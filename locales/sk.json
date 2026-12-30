@@ -436,6 +436,7 @@
     "updateConfirm": "Stiahnuť a nainštalovať verziu {0}? Potom sa displej reštartuje.",
     "updateCheck": "Hľadať znova",
     "updateRestart": "Hotovo. Displej sa reštartuje, potom sa znova prihlás.",
+    "updatePrepare": "V bežnej prevádzke na to nestačí pamäť. Displej sa teraz reštartuje, vykoná to bez používateľského rozhrania a reštartuje sa ešte raz. Prihlás sa znova asi o dve minúty.",
     "updateSafe": "Nastavenia zostanú zachované. Ak sa nová verzia nespustí, displej sa vráti k starej.",
     "releaseNotes": "Informácie o verzii",
     "uploadCard": "Vlastný firmvér",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "V súbore .md5 nie je súčet MD5.",
     "error_updateOffline": "GitHub nie je dostupný. Displej na to potrebuje internet.",
     "error_updateNone": "Na GitHube zatiaľ nie je verzia pre túto dosku alebo repozitár nie je verejný.",
-    "error_updateMemory": "Málo voľnej pamäte. Reštartuj displej a hneď to skús znova.",
+    "error_updateMemory": "Málo voľnej pamäte. Ťukni na „Hľadať znova“ a displej sa na to reštartuje.",
     "error_unknown": "To sa nepodarilo."
   }
 }

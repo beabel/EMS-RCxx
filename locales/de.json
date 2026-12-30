@@ -436,6 +436,7 @@
     "updateConfirm": "Version {0} herunterladen und installieren? Das Display startet danach neu.",
     "updateCheck": "Neu suchen",
     "updateRestart": "Fertig. Das Display startet neu, danach bitte neu anmelden.",
+    "updatePrepare": "Dafür fehlt im normalen Betrieb der Speicher. Das Display startet jetzt neu, erledigt es ohne Bedienoberfläche und startet noch einmal. Bitte in etwa zwei Minuten neu anmelden.",
     "updateSafe": "Die Einstellungen bleiben erhalten. Startet die neue Version nicht, kehrt das Display zur alten zurück.",
     "releaseNotes": "Versionshinweise",
     "uploadCard": "Eigene Firmware",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "In der .md5-Datei steht keine MD5-Summe.",
     "error_updateOffline": "GitHub ist nicht erreichbar. Das Display braucht dafür eine Internetverbindung.",
     "error_updateNone": "Auf GitHub ist noch keine Version für dieses Board veröffentlicht, oder das Repository ist nicht öffentlich.",
-    "error_updateMemory": "Zu wenig freier Speicher. Starte das Display neu und versuche es gleich noch einmal.",
+    "error_updateMemory": "Zu wenig freier Speicher. Tippe auf „Neu suchen“, dann startet das Display dafür neu.",
     "error_unknown": "Das hat nicht geklappt."
   }
 }

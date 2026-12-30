@@ -436,6 +436,7 @@
     "updateConfirm": "Pobrać i zainstalować wersję {0}? Potem wyświetlacz uruchomi się ponownie.",
     "updateCheck": "Szukaj ponownie",
     "updateRestart": "Gotowe. Wyświetlacz uruchamia się ponownie, potem zaloguj się jeszcze raz.",
+    "updatePrepare": "W zwykłej pracy brakuje na to pamięci. Wyświetlacz uruchomi się teraz ponownie, wykona to bez interfejsu i uruchomi się jeszcze raz. Zaloguj się ponownie za około dwie minuty.",
     "updateSafe": "Ustawienia zostają zachowane. Jeśli nowa wersja się nie uruchomi, wyświetlacz wróci do starej.",
     "releaseNotes": "Informacje o wersji",
     "uploadCard": "Własne oprogramowanie",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "W pliku .md5 nie ma sumy MD5.",
     "error_updateOffline": "GitHub jest nieosiągalny. Wyświetlacz potrzebuje do tego internetu.",
     "error_updateNone": "Na GitHubie nie ma jeszcze wersji dla tej płytki albo repozytorium nie jest publiczne.",
-    "error_updateMemory": "Za mało wolnej pamięci. Uruchom wyświetlacz ponownie i od razu spróbuj jeszcze raz.",
+    "error_updateMemory": "Za mało wolnej pamięci. Dotknij „Szukaj ponownie”, a wyświetlacz uruchomi się w tym celu ponownie.",
     "error_unknown": "Nie udało się."
   }
 }

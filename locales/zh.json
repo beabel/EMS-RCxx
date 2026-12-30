@@ -436,6 +436,7 @@
     "updateConfirm": "下载并安装版本 {0}？之后显示屏会重新启动。",
     "updateCheck": "重新搜索",
     "updateRestart": "完成。显示屏正在重新启动，之后请重新登录。",
+    "updatePrepare": "正常运行时内存不足以执行此操作。显示屏现在会重新启动，在不显示操作界面的情况下完成操作，然后再次重新启动。请在大约两分钟后重新登录。",
     "updateSafe": "设置会保留。如果新版本无法启动，显示屏会恢复旧版本。",
     "releaseNotes": "版本信息",
     "uploadCard": "自己的固件",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": ".md5 文件中没有 MD5 校验和。",
     "error_updateOffline": "无法连接 GitHub。显示屏需要互联网才能执行此操作。",
     "error_updateNone": "GitHub 上还没有适用于此主板的版本，或仓库未公开。",
-    "error_updateMemory": "可用内存不足。请重新启动显示屏并立即重试。",
+    "error_updateMemory": "可用内存不足。点按“重新搜索”，显示屏将为此重新启动。",
     "error_unknown": "操作未成功。"
   }
 }

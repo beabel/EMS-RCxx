@@ -21,6 +21,7 @@ Den Vorschlag zeigen das Display und die Weboberfläche.
 
 - Zwischen 21 und 6 Uhr, mindestens eine Stunde lang.
 - Raumtemperatur seit 3 Stunden (Fußboden 6 Stunden) innerhalb von 0,3 K, Raum-Soll unverändert.
+- Der Raum kühlt nicht mehr von einer Absenkung aus: Nach jedem niedrigeren Raum-Soll und nach einem Neustart zählt er erst, wenn er das Soll erreicht hat, spätestens nach 36 Stunden.
 - Es wird geheizt, der Vorlauf ist nicht an seiner Grenze, kein Boost, außen unter 14 °C.
 
 ## Vorschlag
@@ -34,6 +35,12 @@ Dort wirkt die Heizkurve nicht. Das Modul ermittelt dann aus Außentemperatur un
 - Der Kreis muss nachts durchgehend heizen (Heizkörper 3 Stunden, Fußboden 6 Stunden). Schaltet der Regler den Kreis oft ab, dauert das Sammeln lange oder kommt nicht zustande.
 - Mindestens eine Nacht muss kalt genug sein, sonst `NeedsCold`. Bei -14 °C kältester Außentemperatur heißt das 3,5 °C oder kälter.
 - Gerechnet wird mit der geschätzten Kurvenform aus EMS-ESP. Nach einer Umstellung prüft das normale Lernen den Wert nach.
+
+## Grenzen
+
+- Thermostatventile im Raum mit dem Fühler müssen ganz offen sein. Regeln sie ab, stimmt die Temperatur auch bei einer viel zu hohen Kurve, und das Modul meldet, dass sie passt.
+- Am besten lernt das Modul ohne Nachtabsenkung. Mit Absenkung zählt meist nur die Stunde davor. Kühlt das Haus nachts aus, fällt der Vorschlag dann etwas höher aus, bis der Raum abends sein Soll erreicht.
+- Ein Ofen, viele Gäste oder ein oft geöffnetes Fenster verfälschen einzelne Nächte. Dagegen helfen Mediane, gegen eine Dauerlast nicht.
 
 ## Annahmen, am Gerät noch nicht geprüft
 

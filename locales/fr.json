@@ -436,6 +436,7 @@
     "updateConfirm": "Télécharger et installer la version {0} ? L'écran redémarrera ensuite.",
     "updateCheck": "Rechercher à nouveau",
     "updateRestart": "Terminé. L'écran redémarre, reconnecte-toi ensuite.",
+    "updatePrepare": "En fonctionnement normal, la mémoire ne suffit pas. L'écran redémarre maintenant, effectue l'opération sans interface puis redémarre encore une fois. Reconnecte-toi dans environ deux minutes.",
     "updateSafe": "Les réglages sont conservés. Si la nouvelle version ne démarre pas, l'écran revient à l'ancienne.",
     "releaseNotes": "Informations de version",
     "uploadCard": "Micrologiciel personnel",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "Le fichier .md5 ne contient pas de somme MD5.",
     "error_updateOffline": "GitHub est injoignable. L'écran a besoin d'Internet pour cela.",
     "error_updateNone": "Aucune version pour cette carte n'est encore publiée sur GitHub, ou le dépôt n'est pas public.",
-    "error_updateMemory": "Pas assez de mémoire libre. Redémarre l'écran et réessaie aussitôt.",
+    "error_updateMemory": "Pas assez de mémoire libre. Appuie sur « Rechercher à nouveau » et l'écran redémarre pour le faire.",
     "error_unknown": "Cela n'a pas fonctionné."
   }
 }

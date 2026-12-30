@@ -19,6 +19,7 @@ constexpr uint8_t kSteadyRadiator = 36; // 3 Stunden
 constexpr uint8_t kSteadyFloor    = 72; // 6 Stunden
 constexpr float   kSteadyRange    = 0.3f;
 
+constexpr uint32_t kCoolingSec    = 36 * 60 * 60; // länger als ein Tag, sonst zählte jede Nacht einer täglichen Absenkung
 constexpr uint16_t kMinSamples    = 12;    // 1 Stunde je Nacht
 constexpr uint16_t kMaxAgeDays    = 28;
 constexpr float    kMaxOutdoor    = 14.0f; // darüber sagt eine Abweichung kaum etwas über die Kurve
@@ -142,6 +143,28 @@ void HeatCurveLearner::prune(uint16_t day) {
     }
 }
 
+/// Kühlt der Raum nach einer Absenkung noch aus? Gut gedämmte Häuser verlieren so langsam Wärme, dass die Temperatur
+/// ruhig aussieht. Der Raum ist dann wärmer als das Soll, obwohl die Kurve stimmt.
+bool HeatCurveLearner::isCooling(uint32_t localTime, float room, float target) {
+    if (!(target > 0)) {
+        return true;
+    }
+    if (!coolingKnown_ || target < lastTarget_ - 0.25f) { // nach einem Neustart ist unbekannt, was vorher galt
+        coolingKnown_ = true;
+        coolingUntil_ = localTime + kCoolingSec;
+    } else if (target > lastTarget_ + 0.25f) {
+        coolingUntil_ = localTime;
+    }
+    lastTarget_ = target;
+    if (coolingUntil_ > localTime + kCoolingSec) { // die Uhr wurde zurückgestellt
+        coolingUntil_ = localTime + kCoolingSec;
+    }
+    if (room > 0 && room <= target + kTolerance) { // angekommen
+        coolingUntil_ = localTime;
+    }
+    return coolingUntil_ > localTime;
+}
+
 void HeatCurveLearner::update(uint32_t localTime, float room, const HeatCurveReading & reading) {
     if (localTime < kDay) {
         return;
@@ -165,6 +188,7 @@ void HeatCurveLearner::update(uint32_t localTime, float room, const HeatCurveRea
     }
     prune(day);
 
+    const bool cooling = isCooling(localTime, room, reading.roomTarget);
     if (!followSettings(reading, day)) {
         windowCount_ = 0;
         return;
@@ -172,7 +196,7 @@ void HeatCurveLearner::update(uint32_t localTime, float room, const HeatCurveRea
 
     // Ein Vergleich mit NAN ist immer falsch: Fehlt ein Messwert, wird nicht gelernt, eine fehlende Grenze stört nicht.
     const bool heating = reading.flowTarget > 0 && !(reading.flowTarget >= reading.maxFlow) && !(reading.flowTarget <= reading.minFlow);
-    const bool usable  = heating && !reading.boost && room > 0 && room < 50 && reading.roomTarget > 0 && reading.outdoor < kMaxOutdoor;
+    const bool usable  = heating && !cooling && !reading.boost && room > 0 && room < 50 && reading.roomTarget > 0 && reading.outdoor < kMaxOutdoor;
     const auto target  = static_cast<int16_t>(usable ? std::lround(reading.roomTarget * 10) : 0);
     if (!usable || target != windowTarget_) {
         windowCount_  = 0;

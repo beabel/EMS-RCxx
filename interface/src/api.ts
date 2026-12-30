@@ -105,7 +105,7 @@ export interface Release {
 export interface UpdateState {
   installed: string;
   repository: string;
-  phase: 'idle' | 'checking' | 'downloading' | 'restarting';
+  phase: 'idle' | 'checking' | 'downloading' | 'restarting' | 'preparing';
   checked: boolean;
   percent: number;
   error: string;
@@ -148,7 +148,7 @@ export const api = {
   networks: () => call<Networks>('/api/networks'),
   scan: () => call('/api/networks', {}),
   update: () => call<UpdateState>('/api/update'),
-  checkUpdate: () => call('/api/update/check', {}),
+  checkUpdate: (automatic = false) => call('/api/update/check', { automatic }),
   installUpdate: (channel: 'stable' | 'dev') => call('/api/update/install', { channel }),
   restart: () => call('/api/restart', {})
 };

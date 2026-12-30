@@ -1,0 +1,42 @@
+[Deutsch](SETUP_AND_USAGE.md) | English
+
+# Setup and usage
+
+## What you need
+
+- an EMS-ESP32 gateway with EMS-ESP version 3.7 or later that already works with the heating system
+- its address and API key (in the gateway under "Security", at the user with the key)
+- one of the displays listed in the [README](../README.en.md#boards) and a USB cable
+- a 2.4 GHz WiFi network
+
+## Flashing the firmware
+
+```sh
+pio run -e esp32-2432S028 -t upload
+```
+
+This also transfers the flash layout. Settings are kept. Later versions arrive without a cable through the [web interface](WEB_INTERFACE.en.md#firmware-update).
+
+## First start
+
+1. Choose the language.
+2. On a phone: connect to the WiFi network `EMS-RCxx-XXXX`. The display shows the password and the setup code. The page opens by itself, otherwise go to http://192.168.4.1. Everything can also be done directly on the display.
+3. Choose your own WiFi network, then enter the address and API key of the gateway.
+4. 2.8" display: choose the heating circuit it controls. 5" displays: choose what should be visible.
+
+The main page then shows the room temperature and the selected temperature. All pages are described in [USER_INTERFACE.en.md](USER_INTERFACE.en.md).
+
+## Room sensor
+
+A connected sensor is detected automatically. Pins and types are listed in [ROOM_SENSOR.en.md](ROOM_SENSOR.en.md). If the display is to pass its readings to the heating system as a remote thermostat, enable the remote thermostat timeout in the gateway. It is off by default. Without it, the heating system keeps using the last temperature forever if the display fails.
+
+## If something does not work
+
+| Message or behaviour | Cause and remedy |
+| --- | --- |
+| "Test mode" on every change | The write protection is on, see [CORE_LOGIC.en.md](CORE_LOGIC.en.md#write-protection). |
+| Gateway not reachable | Check the address. The display tries again every 5 to 30 seconds. |
+| Wrong API key | Enter it again. After a new address the display always asks for it. |
+| WiFi is missing | After 3 minutes the display opens its own WiFi network again. |
+| New firmware is gone after a restart | It had not proved itself yet, see [firmware update](WEB_INTERFACE.en.md#firmware-update). |
+| Display restarts by itself | Look at the serial output at 115200 baud. The line "letzter Neustart" (last restart) names the reason, see [continuous operation](CONNECTION.en.md#continuous-operation). |

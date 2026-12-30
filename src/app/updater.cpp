@@ -66,8 +66,8 @@ void Updater::release() {
     busy_ = false;
 }
 
-bool Updater::requestCheck() {
-    return request(Job::Check);
+bool Updater::requestCheck(bool mayRestart) {
+    return request(Job::Check, mayRestart);
 }
 
 bool Updater::requestInstall(Channel channel) {
@@ -77,11 +77,38 @@ bool Updater::requestInstall(Channel channel) {
     return request(channel == Channel::Dev ? Job::Dev : Job::Stable);
 }
 
-bool Updater::request(Job job) {
+void Updater::restore(const UpdateState & state) {
+    Lock lock(mutex_);
+    state_         = state;
+    state_.phase   = UpdatePhase::Idle;
+    state_.percent = 0;
+}
+
+bool Updater::repeat(UpdateJob job) {
+    switch (job) {
+    case UpdateJob::Check:
+        return requestCheck();
+    case UpdateJob::Stable:
+        return requestInstall(Channel::Stable);
+    case UpdateJob::Dev:
+        return requestInstall(Channel::Dev);
+    case UpdateJob::None:
+        break;
+    }
+    return false;
+}
+
+void Updater::postpone() {
+    Lock lock(mutex_);
+    state_.phase = UpdatePhase::Preparing;
+}
+
+bool Updater::request(Job job, bool mayRestart) {
     if (!reserve()) {
         return false;
     }
-    job_ = job;
+    job_        = job;
+    mayRestart_ = mayRestart;
     {
         Lock lock(mutex_);
         state_.phase    = job == Job::Check ? UpdatePhase::Checking : UpdatePhase::Downloading;

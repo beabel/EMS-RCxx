@@ -88,6 +88,7 @@ class HeatCurveLearner {
 
     bool followSettings(const HeatCurveReading & reading, uint16_t day);
     void closeNight();
+    bool isCooling(uint32_t localTime, float room, float target);
     void prune(uint16_t day);
 
     State            state_;
@@ -99,6 +100,9 @@ class HeatCurveLearner {
     uint8_t  windowNext_    = 0;
     int16_t  windowTarget_  = 0;
     uint32_t lastSample_    = 0;
+    float    lastTarget_    = NAN;
+    uint32_t coolingUntil_  = 0; // bis dahin kühlt der Raum nach einer Absenkung womöglich noch aus
+    bool     coolingKnown_  = false;
     uint8_t  settingsVotes_ = 0;
     float    voteDesign_    = NAN;
     float    voteOffset_    = NAN;

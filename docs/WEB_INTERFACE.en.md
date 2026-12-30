@@ -55,6 +55,8 @@ There are two ways under "Device":
 
 The display switches over only if size, board identifier, firmware checksum and MD5 checksum are correct. Otherwise the old version stays active. The new one has to prove itself first: 1 minute of connection to the gateway, 5 minutes of uptime or a restart through the web interface. Before that, every restart brings back the old one, including a crash or a pulled plug. If the screen does not work, the new version does not confirm itself. The settings are kept.
 
+Searching and downloading need about 60 KB of free memory for HTTPS. If the 2.8" display does not have that much, it restarts into an update mode in which only WiFi, a notice on the screen and the job are running. It then restarts once more and shows the result in the web interface. This happens only after a click, opening the page alone never causes a restart. If something fails, the display starts normally after 15 minutes at the latest.
+
 The MD5 checksum detects damaged files, but not forged ones. When updating from GitHub the display therefore checks the HTTPS certificate and downloads only from `github.com` and `*.githubusercontent.com`. The firmware is not signed: whoever may create releases in the repository decides what is offered.
 
 ### Creating a release
@@ -79,7 +81,7 @@ The MD5 checksum detects damaged files, but not forged ones. When updating from 
 | `/api/settings` | GET, POST | settings, when writing the changed fields are enough |
 | `/api/networks` | GET, POST | result of the WiFi scan, start a scan |
 | `/api/update` | GET | installed version, versions found, progress |
-| `/api/update/check` | POST | look for versions on GitHub |
+| `/api/update/check` | POST | look for versions on GitHub, `automatic: true` prevents a restart for it |
 | `/api/update/install` | POST | `channel`: `stable` or `dev` |
 | `/api/firmware` | POST | firmware file as raw content, MD5 checksum optionally in the `X-MD5` header |
 | `/api/restart` | POST | restart |

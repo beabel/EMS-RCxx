@@ -148,9 +148,16 @@ const std::string kReleases = "https://github.com/a/b/releases/";
 struct FakeUpdater : app::Updater {
     using app::Updater::Updater;
     bool launches = true;
+    bool tight    = false; ///< zu wenig Speicher im normalen Betrieb
     int  pending  = 0;
 
     bool launch() override {
+        if (tight) {
+            if (mayRestart()) {
+                postpone();
+            }
+            return mayRestart();
+        }
         pending += launches;
         return launches;
     }
@@ -590,6 +597,33 @@ void test_update_by_click() {
     }
 }
 
+void test_update_with_little_memory_restarts_first() {
+    Fixture f;
+    f.login();
+    f.updater.tight = true;
+    // Das Öffnen der Seite sieht von selbst nach. Dabei darf das Display nicht neu starten.
+    TEST_ASSERT_EQUAL(200, f.post("/api/update/check", R"({"automatic":true})"));
+    TEST_ASSERT_TRUE(f.updater.state().phase == app::UpdatePhase::Idle);
+    TEST_ASSERT_TRUE(f.updater.state().error == app::UpdateError::Memory);
+
+    TEST_ASSERT_EQUAL(200, f.post("/api/update/check"));
+    TEST_ASSERT_EQUAL(200, f.get("/api/update"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("phase":"preparing")"));
+    TEST_ASSERT_EQUAL(409, f.post("/api/update/check")); // bis zum Neustart nichts Weiteres
+
+    app::UpdateState before = f.updater.state();
+    strcpy(before.releases[0].version, "0.2.0");
+    before.checked = true;
+    Fixture after; // nach dem Neustart
+    TEST_ASSERT_FALSE(after.updater.repeat(app::UpdateJob::Stable)); // ohne den alten Stand ist die Version unbekannt
+    TEST_ASSERT_FALSE(after.updater.repeat(app::UpdateJob::None));
+    after.updater.restore(before);
+    TEST_ASSERT_TRUE(after.updater.state().phase == app::UpdatePhase::Idle);
+    TEST_ASSERT_TRUE(after.updater.repeat(app::UpdateJob::Stable));
+    TEST_ASSERT_TRUE(after.updater.state().phase == app::UpdatePhase::Downloading);
+    TEST_ASSERT_EQUAL(1, after.updater.pending);
+}
+
 void test_dev_channel_uses_fixed_tag() {
     Fixture f;
     f.downloader.addRelease(kReleases, "dev", "0.3.0-dev.2", app::firmwareBoard(), image());
@@ -721,6 +755,7 @@ void run_web_tests() {
     RUN_TEST(test_receiver_accepts_only_complete_and_correct_firmware);
     RUN_TEST(test_only_github_addresses);
     RUN_TEST(test_update_by_click);
+    RUN_TEST(test_update_with_little_memory_restarts_first);
     RUN_TEST(test_dev_channel_uses_fixed_tag);
     RUN_TEST(test_failed_update_keeps_old_firmware);
     RUN_TEST(test_unusable_release_is_not_offered);

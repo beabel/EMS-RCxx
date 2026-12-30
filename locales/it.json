@@ -436,6 +436,7 @@
     "updateConfirm": "Scaricare e installare la versione {0}? Poi il display si riavvia.",
     "updateCheck": "Cerca di nuovo",
     "updateRestart": "Fatto. Il display si riavvia, poi accedi di nuovo.",
+    "updatePrepare": "Nel funzionamento normale la memoria non basta. Il display ora si riavvia, esegue l'operazione senza interfaccia e si riavvia ancora una volta. Accedi di nuovo tra circa due minuti.",
     "updateSafe": "Le impostazioni restano. Se la nuova versione non si avvia, il display torna a quella vecchia.",
     "releaseNotes": "Informazioni sulla versione",
     "uploadCard": "Firmware personale",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "Il file .md5 non contiene una somma MD5.",
     "error_updateOffline": "GitHub non è raggiungibile. Per questo il display ha bisogno di Internet.",
     "error_updateNone": "Su GitHub non è ancora pubblicata una versione per questa scheda, oppure il repository non è pubblico.",
-    "error_updateMemory": "Memoria libera insufficiente. Riavvia il display e riprova subito.",
+    "error_updateMemory": "Memoria libera insufficiente. Tocca \"Cerca di nuovo\" e il display si riavvia per farlo.",
     "error_unknown": "Non ha funzionato."
   }
 }

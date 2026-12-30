@@ -436,6 +436,7 @@
     "updateConfirm": "Letöltöd és telepíted a(z) {0} verziót? Utána a kijelző újraindul.",
     "updateCheck": "Új keresés",
     "updateRestart": "Kész. A kijelző újraindul, utána jelentkezz be újra.",
+    "updatePrepare": "Normál működés közben ehhez kevés a memória. A kijelző most újraindul, kezelőfelület nélkül elvégzi, majd még egyszer újraindul. Körülbelül két perc múlva jelentkezz be újra.",
     "updateSafe": "A beállítások megmaradnak. Ha az új verzió nem indul el, a kijelző visszatér a régihez.",
     "releaseNotes": "Verzióinformáció",
     "uploadCard": "Saját firmware",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "Az .md5 fájlban nincs MD5-összeg.",
     "error_updateOffline": "A GitHub nem érhető el. A kijelzőnek ehhez internet kell.",
     "error_updateNone": "A GitHubon még nincs verzió ehhez a panelhez, vagy a tároló nem nyilvános.",
-    "error_updateMemory": "Kevés a szabad memória. Indítsd újra a kijelzőt, és azonnal próbáld újra.",
+    "error_updateMemory": "Kevés a szabad memória. Koppints erre: „Új keresés”, és a kijelző ehhez újraindul.",
     "error_unknown": "Nem sikerült."
   }
 }

@@ -135,6 +135,23 @@ void test_night_setback_is_not_a_wrong_curve() {
     TEST_ASSERT_FLOAT_WITHIN(0.01f, 0, h.learner.advice().needCold);
 }
 
+// Gut gedämmt: Der Raum kühlt so langsam aus, dass er ruhig wirkt, und der Regler heizt mit abgesenktem Vorlauf weiter.
+void test_slow_house_with_setback_is_not_a_wrong_curve() {
+    const auto advice = [](float error) {
+        House h;
+        h.days(8, [&](int, int i, float & room) {
+            const bool night     = i >= 120 && i < 204; // 22 bis 5 Uhr
+            h.reading.outdoor    = 3;
+            h.reading.roomTarget = night ? 18 : 21;
+            h.reading.flowTarget = night ? 34 : 40;
+            room                 = 21 + error - (night ? (i - 120) * 0.005f : 0); // 0,06 K je Stunde
+        });
+        return h.learner.advice();
+    };
+    expect(advice(0), Status::Fits);
+    expect(advice(-0.8f), Status::Suggest, Value::Offset, 1); // vor der Absenkung zu kühl zählt weiterhin
+}
+
 // Ofen, Sonne im Mauerwerk oder offenes Fenster: Der Raum ändert sich noch, obwohl das Soll gleich bleibt.
 void test_drifting_room_is_not_counted() {
     House h;
@@ -548,6 +565,7 @@ void run_heat_curve_tests() {
     RUN_TEST(test_error_in_mild_weather_changes_offset);
     RUN_TEST(test_single_storm_night_is_ignored_and_chaos_is_unclear);
     RUN_TEST(test_night_setback_is_not_a_wrong_curve);
+    RUN_TEST(test_slow_house_with_setback_is_not_a_wrong_curve);
     RUN_TEST(test_drifting_room_is_not_counted);
     RUN_TEST(test_room_influence_counts_as_missing_heat);
     RUN_TEST(test_unusable_readings_are_not_learned);

@@ -28,6 +28,9 @@ struct Services {
 /// Die Dienste müssen so lange leben wie die Oberfläche.
 void begin(const Services & services);
 
+/// Statt begin() im Update-Modus: nur ein Hinweis, keine Bedienung
+void showUpdateNotice(const char * language);
+
 /// In jedem Durchlauf von loop() vor lv_timer_handler() aufrufen. Wartet nie.
 void update();
 

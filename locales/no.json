@@ -436,6 +436,7 @@
     "updateConfirm": "Laste ned og installere versjon {0}? Deretter starter displayet på nytt.",
     "updateCheck": "Søk igjen",
     "updateRestart": "Ferdig. Displayet starter på nytt, logg deretter inn igjen.",
+    "updatePrepare": "I vanlig drift er det for lite minne til dette. Displayet starter nå på nytt, gjør det uten brukergrensesnitt og starter en gang til. Logg inn igjen om omtrent to minutter.",
     "updateSafe": "Innstillingene beholdes. Hvis den nye versjonen ikke starter, går displayet tilbake til den gamle.",
     "releaseNotes": "Versjonsinformasjon",
     "uploadCard": "Egen firmware",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "Det finnes ingen MD5-sum i .md5-filen.",
     "error_updateOffline": "GitHub kan ikke nås. Displayet trenger internett til dette.",
     "error_updateNone": "På GitHub finnes ingen versjon for dette kortet ennå, eller så er arkivet ikke offentlig.",
-    "error_updateMemory": "For lite ledig minne. Start displayet på nytt og prøv igjen med en gang.",
+    "error_updateMemory": "For lite ledig minne. Trykk på «Søk igjen», så starter displayet på nytt for dette.",
     "error_unknown": "Det gikk ikke."
   }
 }

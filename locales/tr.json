@@ -436,6 +436,7 @@
     "updateConfirm": "Sürüm {0} indirilip kurulsun mu? Sonra ekran yeniden başlar.",
     "updateCheck": "Yeniden ara",
     "updateRestart": "Tamam. Ekran yeniden başlıyor, sonra tekrar oturum aç.",
+    "updatePrepare": "Normal çalışmada bunun için bellek yetmiyor. Ekran şimdi yeniden başlıyor, işlemi arayüz olmadan yapıyor ve bir kez daha başlıyor. Yaklaşık iki dakika sonra tekrar oturum aç.",
     "updateSafe": "Ayarlar korunur. Yeni sürüm başlamazsa ekran eskisine döner.",
     "releaseNotes": "Sürüm bilgisi",
     "uploadCard": "Kendi yazılımın",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": ".md5 dosyasında MD5 toplamı yok.",
     "error_updateOffline": "GitHub'a ulaşılamıyor. Ekranın bunun için internete ihtiyacı var.",
     "error_updateNone": "GitHub'da bu kart için henüz sürüm yayımlanmadı veya depo herkese açık değil.",
-    "error_updateMemory": "Yeterli boş bellek yok. Ekranı yeniden başlat ve hemen tekrar dene.",
+    "error_updateMemory": "Yeterli boş bellek yok. \"Yeniden ara\" düğmesine dokun, ekran bunun için yeniden başlar.",
     "error_unknown": "Olmadı."
   }
 }

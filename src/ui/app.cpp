@@ -184,6 +184,16 @@ void begin(const Services & value) {
     showTop();
 }
 
+void showUpdateNotice(const char * language) {
+    setLanguage(language);
+    lv_obj_t * screen = lv_screen_active();
+    lv_obj_set_style_bg_color(screen, lv_color_hex(color::kBackground), 0);
+    lv_obj_t * text = label(screen, "", color::kText, metrics().text);
+    lv_label_set_text_fmt(text, "Update\n%s", tr(Text::Moment));
+    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_center(text);
+}
+
 void update() {
     checkWrite();
     applyChange();

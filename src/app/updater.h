@@ -39,7 +39,14 @@ struct Release {
     uint32_t size        = 0;
 };
 
-enum class UpdatePhase : uint8_t { Idle, Checking, Downloading, Restarting };
+enum class UpdatePhase : uint8_t {
+    Idle,
+    Checking,
+    Downloading,
+    Restarting,
+    Preparing, ///< startet neu, um den Auftrag mit mehr freiem Speicher auszuführen
+};
+enum class UpdateJob : uint8_t { None, Check, Stable, Dev };
 enum class UpdateError : uint8_t { None, Offline, NoRelease, Memory, Firmware };
 
 struct UpdateState {
@@ -63,8 +70,13 @@ class Updater {
 
     // Aus jedem Task
     UpdateState state();
-    bool        requestCheck(); ///< false, wenn schon etwas läuft
+    /// false, wenn schon etwas läuft. "mayRestart" = bei zu wenig Speicher neu starten, statt Memory zu melden
+    bool        requestCheck(bool mayRestart = true);
     bool        requestInstall(Channel channel);
+
+    /// Nach einem Neustart weitermachen: erst den Stand von vorher übernehmen, dann den Auftrag wiederholen.
+    void restore(const UpdateState & state);
+    bool repeat(UpdateJob job);
 
     /// Nur eine Firmware auf einmal: Das Hochladen von Hand reserviert den Bereich ebenfalls.
     bool reserve();
@@ -79,13 +91,22 @@ class Updater {
     }
 
   protected:
-    /// Startet den Task, der run() aufruft. false, wenn der Speicher nicht reicht.
+    /// Startet den Task, der run() aufruft, oder ruft postpone() auf. false, wenn der Speicher nicht reicht.
     virtual bool launch() = 0;
 
-  private:
-    enum class Job : uint8_t { None, Check, Stable, Dev };
+    /// Der Auftrag läuft erst nach einem Neustart. Bis dahin ist alles Weitere gesperrt.
+    void      postpone();
+    bool      mayRestart() const {
+        return mayRestart_;
+    }
+    UpdateJob job() const {
+        return job_;
+    }
 
-    bool        request(Job job);
+  private:
+    using Job = UpdateJob;
+
+    bool        request(Job job, bool mayRestart = true);
     void        finish(UpdateError error, FirmwareError firmware = FirmwareError::None);
     UpdateError readRelease(Channel channel, Release & out);
     bool        install(Channel channel);
@@ -94,7 +115,8 @@ class Updater {
     FirmwareTarget &  target_;
     const char *      repository_;
     std::atomic<bool> busy_{false};
-    Job               job_ = Job::None; ///< gesetzt, bevor der Task startet
+    Job               job_        = Job::None; ///< gesetzt, bevor der Task startet
+    bool              mayRestart_ = true;      ///< ebenso
 
     std::mutex  mutex_; ///< schützt state_
     UpdateState state_;

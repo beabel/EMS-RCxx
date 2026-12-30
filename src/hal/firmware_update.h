@@ -61,4 +61,11 @@ class FirmwareUpdater : public app::Updater {
     bool launch() override;
 };
 
+/// Auftrag, für den das Gerät neu gestartet hat. Er wird dabei gelöscht, ein Absturz führt also zum normalen Start.
+/// Das Ergebnis eines früheren Auftrags übernimmt der Updater ebenfalls. Einmal in setup() aufrufen.
+app::UpdateJob takeUpdateJob(app::Updater & updater);
+
+/// Arbeitet den Auftrag ohne Bedienung, Gateway und Weboberfläche ab. In loop() aufrufen, startet am Ende neu.
+void updateModeLoop(app::Updater & updater, app::UpdateJob job, bool connected);
+
 } // namespace hal

@@ -1,13 +1,17 @@
 #include "hal/firmware_update.h"
 
 #include <esp_crt_bundle.h>
+#include <esp_attr.h>
 #include <esp_heap_caps.h>
+#include <esp_rom_crc.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <esp32-hal.h>
 
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 #include "hal/diagnostics.h"
 
@@ -21,6 +25,35 @@ constexpr int      kMaxRedirects   = 5;
 constexpr int      kUrlBuffer      = 2048;
 constexpr size_t   kFreeHeapNeeded = 60 * 1024; // zwei Puffer von 16 KB für TLS, Zertifikate, Stapel und Adressen
 constexpr size_t   kBlockNeeded    = 17 * 1024;
+constexpr uint32_t kNoticeMs       = 3000; // die Weboberfläche soll den Neustart noch ankündigen
+constexpr uint32_t kNoWifiMs       = 2 * 60 * 1000;
+constexpr uint32_t kGiveUpMs       = 15 * 60 * 1000;
+constexpr uint32_t kMagic          = 0x45525532; // ändern, sobald sich Handover ändert
+
+/// Überdauert im RTC-Speicher einen Neustart, aber keinen Stromausfall.
+struct Handover {
+    app::UpdateJob   job = app::UpdateJob::None;
+    app::UpdateState state;
+};
+static_assert(std::is_trivially_copyable_v<Handover>);
+
+RTC_NOINIT_ATTR uint32_t handoverMagic;
+RTC_NOINIT_ATTR uint32_t handoverCrc;
+RTC_NOINIT_ATTR uint8_t  handoverBytes[sizeof(Handover)];
+
+bool updateMode = false; // dann ist schon alles abgeschaltet, ein weiterer Neustart brächte nichts
+
+void store(const Handover & handover) {
+    memcpy(handoverBytes, &handover, sizeof(handover));
+    handoverCrc   = esp_rom_crc32_le(0, handoverBytes, sizeof(handoverBytes));
+    handoverMagic = kMagic;
+}
+
+void restartWith(app::UpdateJob job, const app::UpdateState & state) {
+    store({job, state});
+    confirmFirmware(); // sonst brächte der Neustart die vorige Fassung zurück
+    esp_restart();
+}
 
 } // namespace
 
@@ -135,7 +168,16 @@ size_t HttpsDownloader::Body::readBytes(char * buffer, size_t count) {
 bool FirmwareUpdater::launch() {
     if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kFreeHeapNeeded
         || heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kBlockNeeded) {
-        return false;
+        if (updateMode || !mayRestart()) {
+            return false;
+        }
+        postpone();
+        const auto restart = [](void * self) {
+            auto * updater = static_cast<FirmwareUpdater *>(self);
+            vTaskDelay(pdMS_TO_TICKS(kNoticeMs));
+            restartWith(updater->job(), updater->state());
+        };
+        return xTaskCreatePinnedToCore(restart, "update", 4 * 1024, this, 1, nullptr, 0) == pdPASS;
     }
     const auto task = [](void * self) {
         if (static_cast<FirmwareUpdater *>(self)->run()) {
@@ -145,6 +187,39 @@ bool FirmwareUpdater::launch() {
         vTaskDelete(nullptr);
     };
     return xTaskCreatePinnedToCore(task, "update", kStackBytes, this, 1, nullptr, 0) == pdPASS;
+}
+
+app::UpdateJob takeUpdateJob(app::Updater & updater) {
+    Handover handover;
+    const bool valid = handoverMagic == kMagic && handoverCrc == esp_rom_crc32_le(0, handoverBytes, sizeof(handoverBytes));
+    handoverMagic    = 0;
+    if (!valid) { // nach dem Einschalten steht dort Zufall
+        return app::UpdateJob::None;
+    }
+    memcpy(static_cast<void *>(&handover), handoverBytes, sizeof(handover));
+    updater.restore(handover.state);
+    updateMode = handover.job != app::UpdateJob::None;
+    return handover.job;
+}
+
+void updateModeLoop(app::Updater & updater, app::UpdateJob job, bool connected) {
+    static bool      requested = false;
+    const uint32_t   now       = millis();
+    app::UpdateState state     = updater.state();
+    if (!requested) {
+        if (connected) {
+            requested = true;
+            if (updater.repeat(job)) {
+                return;
+            }
+        } else if (now < kNoWifiMs) {
+            return;
+        }
+        state.error = app::UpdateError::Offline;
+    } else if (state.phase != app::UpdatePhase::Idle && now < kGiveUpMs) {
+        return; // läuft noch, nach Erfolg startet der Task selbst neu
+    }
+    restartWith(app::UpdateJob::None, state);
 }
 
 } // namespace hal

@@ -49,6 +49,7 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 | --- | --- |
 | Stack of the network task | 8 KB |
 | Open list on the 2.8" display | 24 KB at most, briefly twice that while refreshing |
+| LVGL on the 2.8" display | fixed block of 32 KB, measured peak 16 KB |
 | HTTP buffers | 1 KB receive, 640 bytes send, 512 bytes read buffer |
 
 On every change of state, free heap and stack reserve are printed to the serial port, but no addresses or credentials.

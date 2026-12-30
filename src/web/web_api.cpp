@@ -343,7 +343,7 @@ void WebApi::handle(const Request & request, Response & response) {
     } else if (is(false, "/api/update")) {
         response.status = readUpdate(out);
     } else if (is(true, "/api/update/check")) {
-        response.status = updater_.requestCheck() ? 200 : fail(out, 409, "firmwareBusy");
+        response.status = updater_.requestCheck(!(in["automatic"] | false)) ? 200 : fail(out, 409, "firmwareBusy");
     } else if (is(true, "/api/update/install")) {
         response.status = installUpdate(in, out);
     } else if (is(true, "/api/restart")) {
@@ -568,7 +568,7 @@ const char * firmwareErrorName(app::FirmwareError error) {
 }
 
 int WebApi::readUpdate(JsonDocument & out) {
-    static constexpr const char * kPhases[] = {"idle", "checking", "downloading", "restarting"}; // wie UpdatePhase
+    static constexpr const char * kPhases[] = {"idle", "checking", "downloading", "restarting", "preparing"}; // wie UpdatePhase
     static constexpr const char * kErrors[] = {"", "updateOffline", "updateNone", "updateMemory", ""}; // wie UpdateError
 
     const app::UpdateState state = updater_.state();

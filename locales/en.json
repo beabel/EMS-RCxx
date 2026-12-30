@@ -436,6 +436,7 @@
     "updateConfirm": "Download and install version {0}? The display restarts afterwards.",
     "updateCheck": "Search again",
     "updateRestart": "Done. The display is restarting, please sign in again afterwards.",
+    "updatePrepare": "Normal operation leaves too little memory for this. The display now restarts, does it without the user interface and restarts once more. Please sign in again in about two minutes.",
     "updateSafe": "Your settings are kept. If the new version does not start, the display returns to the old one.",
     "releaseNotes": "Release notes",
     "uploadCard": "Your own firmware",
@@ -481,7 +482,7 @@
     "error_firmwareMd5File": "The .md5 file contains no MD5 checksum.",
     "error_updateOffline": "GitHub cannot be reached. The display needs an internet connection for this.",
     "error_updateNone": "No version for this board has been published on GitHub yet, or the repository is not public.",
-    "error_updateMemory": "Not enough free memory. Restart the display and try again right away.",
+    "error_updateMemory": "Not enough free memory. Tap \"Search again\" and the display restarts to do it.",
     "error_unknown": "That did not work."
   }
 }

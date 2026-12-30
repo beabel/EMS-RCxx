@@ -160,7 +160,9 @@ void HomePage::tick() {
     setText(link_, link == app::Link::Online ? icon::kWifi : icon::kOffline);
 
     Status status = statusOf(link, values_);
-    if (link == app::Link::Online && settings.circuit == 0) {
+    core::SystemInfo system;
+    // Ohne Regler, etwa nur mit Kessel oder Wärmepumpe, gibt es nichts zu wählen.
+    if (link == app::Link::Online && settings.circuit == 0 && services().heating.system(system) && system.heatingCircuits) {
         status = {icon::kInfo, color::kWarning, tr(Text::ChooseCircuitFirst), false};
     }
     setText(statusIcon_, status.icon);
