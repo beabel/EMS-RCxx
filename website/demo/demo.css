@@ -23,6 +23,7 @@ a { color: var(--accent); }
 
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 2rem; }
 header h1 span { font-weight: 400; }
+h1 small { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
 nav { display: flex; gap: 1.25rem; }
 nav a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
 

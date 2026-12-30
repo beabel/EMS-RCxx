@@ -3,7 +3,8 @@
   const TEXTS = {
     de: {
       title: 'Live-Demo',
-      intro: 'Hier läuft die Oberfläche von EMS-RCxx im Browser. Die Heizung dahinter ist simuliert, alle Werte sind erfunden. Was du eingibst, bleibt in diesem Fenster und ist nach dem Neuladen weg.',
+      version: 'Version',
+      intro: 'Hier läuft die Oberfläche von EMS-RCxx im Browser. Gezeigt wird der neueste Entwicklungsstand, er kann der fertigen Version voraus sein. Die Heizung dahinter ist simuliert, alle Werte sind erfunden. Was du eingibst, bleibt in diesem Fenster und ist nach dem Neuladen weg.',
       display: 'Display',
       plant: 'Heizungsanlage',
       offline: 'Gateway getrennt',
@@ -32,7 +33,8 @@
     },
     en: {
       title: 'live demo',
-      intro: 'This is the EMS-RCxx interface running in your browser. The heating system behind it is simulated and all values are made up. Whatever you enter stays in this window and is gone after a reload.',
+      version: 'Version',
+      intro: 'This is the EMS-RCxx interface running in your browser. It shows the latest development build, which may be ahead of the released version. The heating system behind it is simulated and all values are made up. Whatever you enter stays in this window and is gone after a reload.',
       display: 'Display',
       plant: 'Heating system',
       offline: 'Gateway disconnected',
@@ -129,6 +131,7 @@
       request(display, { post: true, path: '/api/login', body: JSON.stringify({ password: code }) });
       $('code').textContent = code;
       $('web').src = `build/web.html?lang=${language}&start=${number}`;
+      $('version').textContent = `${text.version} ${module.ccall('demo_version', 'string', [], [])}`;
       $('message').hidden = true;
     } catch (error) {
       console.error(error);

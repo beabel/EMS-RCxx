@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ems_rcxx_demo C CXX)
 
-# LIBRARIES: Ordner mit lvgl und ArduinoJson, LOCALE_DIR: erzeugte Texte, SIZE: 320X240 oder 800X480
+# LIBRARIES: Ordner mit lvgl und ArduinoJson, LOCALE_DIR: erzeugte Texte, SIZE: 320X240 oder 800X480, COMMIT: Git-Stand
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 set(CMAKE_CXX_STANDARD 17)
 
@@ -20,6 +20,7 @@ target_compile_options(lvgl PRIVATE -w)
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS ${ROOT}/src/ui/*.c ${ROOT}/src/ui/*.cpp ${ROOT}/src/core/*.cpp ${ROOT}/src/app/*.cpp)
 add_executable(display main.cpp ${ROOT}/lib_standalone/simulator/plants.cpp ${ROOT}/src/web/web_api.cpp ${SOURCES})
 target_compile_options(display PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
+set_source_files_properties(main.cpp PROPERTIES COMPILE_DEFINITIONS "DEMO_COMMIT=\"${COMMIT}\"")
 target_link_libraries(display lvgl)
 target_link_options(display PRIVATE
     --no-entry

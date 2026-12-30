@@ -25,12 +25,18 @@ def run(*command, **options):
         sys.exit("Fehler bei: " + " ".join(str(part) for part in command))
 
 
+def commit():
+    """Kurzer Name des Git-Stands für die Anzeige, leer ohne Git"""
+    result = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+    return result.stdout.strip()
+
+
 def build_displays():
     for size, codes in DISPLAYS.items():
         locales, folder = WORK / f"locales_{size}", WORK / size
         run(sys.executable, ROOT / "scripts" / "generate_locales.py", codes, locales)
         run("emcmake", "cmake", "-S", ROOT / "lib_standalone" / "demo", "-B", folder, "-DCMAKE_BUILD_TYPE=Release",
-            f"-DSIZE={size}", f"-DLOCALE_DIR={locales}", f"-DLIBRARIES={LIBRARIES}")
+            f"-DSIZE={size}", f"-DLOCALE_DIR={locales}", f"-DLIBRARIES={LIBRARIES}", f"-DCOMMIT={commit()}")
         run("cmake", "--build", folder, "--parallel", os.cpu_count() or 2)
         shutil.copy(folder / "display.js", OUTPUT / f"display_{size.lower()}.js")
 

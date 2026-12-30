@@ -34,7 +34,7 @@ npm ci
 npm run dev                           # Weboberfläche im Browser, siehe docs/WEB_INTERFACE.md
 ```
 
-Die Live-Demo für den Browser baut `python scripts/build_demo.py`, dafür wird zusätzlich [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) gebraucht. Danach läuft `website/demo/index.html` per Doppelklick oder auf jedem Webspace. Display und Weboberfläche sind die echten, nur die Anlage ist simuliert. GitHub Pages veröffentlicht `website/` bei jeder Änderung auf `main` (`.github/workflows/website.yml`), sobald unter „Settings“ > „Pages“ als Quelle „GitHub Actions“ gewählt ist.
+Die Live-Demo für den Browser baut `python scripts/build_demo.py`, dafür wird zusätzlich [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) gebraucht. Danach läuft `website/demo/index.html` per Doppelklick oder auf jedem Webspace. Display und Weboberfläche sind die echten, nur die Anlage ist simuliert. GitHub Pages veröffentlicht `website/` bei jeder Änderung auf `main` oder `dev` (`.github/workflows/website.yml`): die Anleitung aus `main`, die Demo immer aus `dev`. Dafür muss unter „Settings“ > „Pages“ als Quelle „GitHub Actions“ gewählt sein.
 
 Der Simulator liegt unter `.pio/build/<Umgebung>/program`.
 

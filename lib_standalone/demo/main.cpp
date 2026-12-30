@@ -216,7 +216,8 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int fresh, const char * language
 
     const std::string base  = std::string("https://github.com/") + UPDATE_REPOSITORY + "/releases/";
     const std::string image = '\xE9' + std::string(200 * 1000, 'x') + app::firmwareMarker();
-    d.downloader.addRelease(base, "v0.2.0", "0.2.0", app::firmwareBoard(), image);
+    d.downloader.addRelease(base, "v9.9.9", "9.9.9", app::firmwareBoard(), image);
+    d.downloader.addRelease(base, "dev", "9.9.9-dev.1", app::firmwareBoard(), image);
     d.target.room = 2 * 1024 * 1024;
 
     lv_display_t * display = lv_display_create(hal::BOARD.width, hal::BOARD.height);
@@ -294,6 +295,10 @@ EMSCRIPTEN_KEEPALIVE const app::Settings * demo_settings() {
 }
 EMSCRIPTEN_KEEPALIVE int demo_settings_size() {
     return sizeof(app::Settings);
+}
+/// Version der Firmware und Git-Stand, z. B. "0.2.0-dev.1, b771568"
+EMSCRIPTEN_KEEPALIVE const char * demo_version() {
+    return DEMO_COMMIT[0] ? APP_VERSION ", " DEMO_COMMIT : APP_VERSION;
 }
 EMSCRIPTEN_KEEPALIVE const char * demo_setup_code() {
     return demo->store.value.setupCode;
