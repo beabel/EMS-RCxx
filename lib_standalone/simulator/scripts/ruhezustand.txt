@@ -1,0 +1,11 @@
+# nur 320x240: Ruhezustand einstellen
+tap Mehr
+at 270 222
+wait 300
+tap Im Ruhezustand
+wait 300
+expect Bildschirm aus
+shot ruhezustand
+tap 10 %
+wait 400
+expect 10 %

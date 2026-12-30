@@ -44,6 +44,17 @@ Status statusOf(app::Link link, const app::HomeValues & values) {
     return {icon::kOk, color::kMuted, tr(Text::StatusIdle), true};
 }
 
+float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own) {
+    float measured = NAN;
+    if (std::isnan(values.room) && services().sensor && hc == services().settings.load().circuit) {
+        measured = services().sensor->state(lv_tick_get()).temperature;
+    }
+    if (own) {
+        *own = !std::isnan(measured);
+    }
+    return std::isnan(measured) ? values.room : targetStep() == 1 ? measured * 1.8f + 32 : measured;
+}
+
 int32_t CircuitPanel::programHeight() {
     return lv_font_get_line_height(metrics().text) + 5 * metrics().pad;
 }
@@ -262,16 +273,16 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
         circuitName(hc, text, sizeof(text));
         setText(name_, text);
     }
-    // Meldet das Gateway keine Raumtemperatur, zeigt das Display die des eigenen Sensors, in seinem eigenen Raum.
     app::SensorState sensor;
     if (services().sensor && hc == settings.circuit) {
         sensor = services().sensor->state(lv_tick_get());
     }
-    const bool own = std::isnan(values_.room) && !std::isnan(sensor.temperature);
+    bool        own  = false;
+    const float room = roomTemperature(hc, values_, &own);
     if (roomCaption_) {
         setText(roomCaption_, own ? tr(Text::RoomSensor) : tr(Text::InRoom));
     }
-    formatDegrees(own ? (targetStep() == 1 ? sensor.temperature * 1.8f + 32 : sensor.temperature) : values_.room, text, sizeof(text));
+    formatDegrees(room, text, sizeof(text));
     setText(room_, text);
     if (humidity_) {
         const float humidity = std::isnan(values_.humidity) ? sensor.humidity : values_.humidity;

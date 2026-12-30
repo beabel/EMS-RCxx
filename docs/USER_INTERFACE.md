@@ -10,7 +10,7 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutze
 | --- | --- |
 | Hauptseite | Raum- und Wunschtemperatur, Zustand, Störung, Sprung zu den übrigen Seiten |
 | Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
-| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Bild drehen, Raumsensor, Handy, WLAN und Gateway, System, Fachmann-PIN, Zurücksetzen |
+| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Ruhezustand, Bild drehen, Raumsensor, Handy, WLAN und Gateway, System, Fachmann-PIN, Zurücksetzen |
 | System | Versionen, Verbindung und Werte des Displays, siehe [Verbindung, System und Update](#verbindung-system-und-update) |
 | Einrichtung | erscheint beim ersten Start nach der Wahl der Sprache: am Handy oder direkt am Display |
 
@@ -67,6 +67,7 @@ Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptsei
 - Ein Tag des Zeitprogramms lässt sich in einem Zug auf mehrere andere kopieren, wenn das Gateway die ganze Woche liefert. Sonst geht es Tag für Tag. Jeder Schaltpunkt ist ein eigener Auftrag, mehrere Tage dauern deshalb. Lehnt das Gateway weitere Aufträge ab (Schreibbegrenzung), wartet das Display und macht dann weiter.
 - Störungen meldet EMS-ESP nur als Code, zum Beispiel `A01(816)`. Antippen erklärt häufige Codes und was zu tun ist. Grundlage sind die Servicehandbücher zu Logamatic EMS und EMS plus. Die Zuordnung steht in `src/ui/logic/fault.cpp`. Unbekannte Codes verweisen auf die Anleitung des Geräts.
 - Die Verlaufskurven zeichnet das Display selbst auf, je 10 Minuten ein Mittelwert. Sie liegen im RAM (40 KB) und beginnen nach einem Neustart von vorn.
+- Nach der Wartezeit („Ruhezustand“, ab Werk 5 Minuten) geht der Bildschirm aus oder zeigt gedimmt die Uhr („Im Ruhezustand“, 5 bis 40 % Helligkeit, ab Werk aus). Die Uhr zeigt dazu Raum- und Außentemperatur und, falls vorhanden, die Störung oder die fehlende Verbindung. Ohne Verbindung bleibt nur die Temperatur eines eigenen Raumsensors stehen. Heller als im Betrieb wird das Ruhebild nie. Die erste Berührung weckt nur. Auf den 5"-Displays zählt der Raum, in dem das Display hängt.
 - Ein Urlaubszeitraum lässt sich über das Gateway nicht löschen. „Beenden“ setzt ihn deshalb in die Vergangenheit.
 - Die Fachmann-Ebene bleibt nach der PIN fünf Minuten ohne Bedienung offen. Nach fünf falschen Eingaben ist sie eine Minute gesperrt.
 - Mit `TEST_SAFE_MODE` meldet das Display bei Änderungen „Testbetrieb“ und sendet nichts an die Heizung.
@@ -105,4 +106,4 @@ Deutsch, Englisch, Niederländisch, Schwedisch, Polnisch, Norwegisch, Französis
 
 ## Schriften
 
-`scripts/build_fonts.sh` erzeugt die Dateien in `src/ui/fonts/` aus Montserrat, Font Awesome Free Solid und Noto Sans SC. `ui_font_20_ext` ergänzt Buchstaben anderer europäischer Sprachen, `ui_font_28` nutzen nur die 5"-Displays. Kyrillisch und Chinesisch kommen nur in die Firmware, wenn die Sprache enthalten ist (`fallback.h`). Chinesisch umfasst die Zeichen der eigenen Texte und die in `locales/gateway_letters_zh.txt` für Texte des Gateways. Nach neuen chinesischen Texten die Schriften deshalb neu erzeugen. Alle drei Schriften stehen unter der SIL Open Font License 1.1.
+`scripts/build_fonts.sh` erzeugt die Dateien in `src/ui/fonts/` aus Montserrat, Font Awesome Free Solid und Noto Sans SC. `ui_font_20_ext` ergänzt Buchstaben anderer europäischer Sprachen, `ui_font_28` nutzen nur die 5"-Displays. `ui_font_88` und `ui_font_160` enthalten nur Ziffern und Doppelpunkt für die Uhr im Ruhezustand. Kyrillisch und Chinesisch kommen nur in die Firmware, wenn die Sprache enthalten ist (`fallback.h`). Chinesisch umfasst die Zeichen der eigenen Texte und die in `locales/gateway_letters_zh.txt` für Texte des Gateways. Nach neuen chinesischen Texten die Schriften deshalb neu erzeugen. Alle drei Schriften stehen unter der SIL Open Font License 1.1.

@@ -20,8 +20,8 @@ only_with() { # Name, Schalter, Ersatzschrift
     [ -z "$2" ] || sed -i -e "0,/^#ifndef/s//#if $2\n\n#ifndef/" -e "\$a #endif /* $2 */" "$out/$1.c"
 }
 
-make_font() { # Name, Größe, Zeichenbereiche, Symbole, Ersatzschrift für fehlende Zeichen
-    npx --yes lv_font_conv@1.5.3 --size "$2" --bpp 4 --format lvgl --no-compress --lv-include lvgl.h \
+make_font() { # Name, Größe, Zeichenbereiche, Symbole, Ersatzschrift für fehlende Zeichen, Bit je Pixel
+    npx --yes lv_font_conv@1.5.3 --size "$2" --bpp "${6:-4}" --format lvgl --no-compress --lv-include lvgl.h \
         --font "$text_font" -r "$3" ${4:+--font "$icon_font" -r "$4"} \
         --lv-font-name "$1" ${5:+--lv-fallback "$5"} -o "$out/$1.c"
     sed -i '/^ \* Opts:/d' "$out/$1.c" # enthält Pfade des Rechners
@@ -35,6 +35,9 @@ make_font ui_font_20_ext 20 "0x100-0x17f"
 # Nur für 800x480
 make_font ui_font_28 28 "0x20-0x7e,0xa0-0x17f,$punctuation" "$large_icons"
 make_font ui_font_48 48 "0x20,0x2b-0x39,0xb0,0x2013"
+# Uhr im Ruhebild, nur Ziffern und Doppelpunkt
+make_font ui_font_88 88 "0x30-0x3a" "" "" 2
+make_font ui_font_160 160 "0x30-0x3a" "" "" 2 # nur für 800x480
 
 only_with ui_font_14 "" "AFTER_LATIN(14)"
 only_with ui_font_20_ext "" "AFTER_LATIN(20)"

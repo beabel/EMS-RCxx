@@ -6,6 +6,8 @@ wait 500
 shot heizkurve
 back
 at 270 222
+wait 300
+at 270 222
 tap Raumsensor
 shot raumsensor
 tap Für die Heizung nutzen
@@ -20,3 +22,8 @@ shot stoerung_start
 tap A01
 wait 300
 shot stoerung
+back
+standby 10
+screenoff 1
+wait 62000
+shot ruhebild_stoerung

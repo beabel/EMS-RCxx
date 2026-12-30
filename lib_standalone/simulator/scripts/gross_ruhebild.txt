@@ -1,0 +1,11 @@
+# nur 800x480: Ruhezustand einstellen
+tap Mehr
+wait 300
+shot gross_mehr
+tap Im Ruhezustand
+wait 300
+expect Bildschirm aus
+shot gross_ruhezustand
+tap 10 %
+wait 400
+expect 10 %

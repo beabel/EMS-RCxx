@@ -75,6 +75,8 @@ export interface Settings {
   pinSet: boolean;
   brightness: number;
   screenOffMinutes: number;
+  /** nach dieser Zeit: 0 = Bildschirm aus, sonst Uhr und Temperatur mit so viel % */
+  standbyBrightness: number;
   /** Bild und Touch um 180° gedreht */
   flipped: boolean;
   /** erfundene Anlage statt Gateway, wirkt nach einem Neustart des Displays */

@@ -64,7 +64,7 @@ void chooseLevel() {
 
 void chooseTimeout() {
     const uint8_t current = services().settings.load().screenOffMinutes;
-    auto *        page    = new OptionsPage(tr(Text::ScreenOff), "", app::List::None, [](uint8_t index, const char *) {
+    auto *        page    = new OptionsPage(tr(Text::Standby), "", app::List::None, [](uint8_t index, const char *) {
         app::Settings settings    = services().settings.load();
         settings.screenOffMinutes = kTimeouts[index].minutes;
         saveSettings(settings);
@@ -72,6 +72,24 @@ void chooseTimeout() {
     });
     for (const Timeout & timeout : kTimeouts) {
         page->add(tr(timeout.text), timeout.minutes == current);
+    }
+    push(page);
+}
+
+constexpr uint8_t kStandbyLevels[] = {0, 5, 10, 20, 40};
+
+void chooseStandby() {
+    const uint8_t current = services().settings.load().standbyBrightness;
+    auto *        page    = new OptionsPage(tr(Text::StandbyShows), "", app::List::None, [](uint8_t index, const char *) {
+        app::Settings settings     = services().settings.load();
+        settings.standbyBrightness = kStandbyLevels[index];
+        saveSettings(settings);
+        pop();
+    });
+    for (const uint8_t level : kStandbyLevels) {
+        char text[40];
+        snprintf(text, sizeof(text), level ? tr(Text::StandbyLevel) : tr(Text::ScreenOff), static_cast<unsigned>(level));
+        page->add(text, level == current);
     }
     push(page);
 }
@@ -542,7 +560,7 @@ class CircuitPage : public RowsPage {
 
 class SettingsPage : public RowsPage {
   protected:
-    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Flip, Setup, Web, WebReset, Pin, System, Reset };
+    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Standby, Flip, Setup, Web, WebReset, Pin, System, Reset };
 
     void title(char * out, size_t size) override {
         snprintf(out, size, "%s", tr(Text::More));
@@ -552,7 +570,7 @@ class SettingsPage : public RowsPage {
     }
     size_t count() override {
         count_ = 0;
-        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::System, Entry::Pin, Entry::Reset}) {
+        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Standby, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::System, Entry::Pin, Entry::Reset}) {
             const bool missing = (entry == Entry::Language && kLanguageCount < 2) || (entry == Entry::Curve && !services().curve) || (entry == Entry::History && !services().history) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
                                  || (kLarge ? entry == Entry::Values : entry == Entry::View || entry == Entry::Names);
             if (!missing) {
@@ -590,10 +608,13 @@ class SettingsPage : public RowsPage {
         case Entry::ScreenOff:
             for (const Timeout & timeout : kTimeouts) {
                 if (timeout.minutes == s.screenOffMinutes) {
-                    return fill(icon::kPower, tr(Text::ScreenOff), tr(timeout.text));
+                    return fill(icon::kPower, tr(Text::Standby), tr(timeout.text));
                 }
             }
-            return fill(icon::kPower, tr(Text::ScreenOff));
+            return fill(icon::kPower, tr(Text::Standby));
+        case Entry::Standby:
+            snprintf(text, sizeof(text), s.standbyBrightness ? tr(Text::StandbyClock) : tr(Text::Off), static_cast<unsigned>(s.standbyBrightness));
+            return fill(icon::kClock, tr(Text::StandbyShows), text);
         case Entry::Flip:
             return fill(icon::kReset, tr(Text::FlipScreen), s.flipped ? "180°" : "0°");
         case Entry::Remote:
@@ -633,6 +654,8 @@ class SettingsPage : public RowsPage {
             return chooseBrightness();
         case Entry::ScreenOff:
             return chooseTimeout();
+        case Entry::Standby:
+            return chooseStandby();
         case Entry::Flip:
             flipScreen();
             return rebuild();
@@ -684,7 +707,7 @@ class SettingsPage : public RowsPage {
     }
 
   private:
-    Entry   entries_[17];
+    Entry   entries_[20];
     uint8_t count_ = 0;
 };
 

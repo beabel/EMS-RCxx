@@ -200,9 +200,13 @@ function DisplayForm({ settings, save }: PageProps) {
   const [level, setLevel] = useState(settings.menuLevel);
   const [brightness, setBrightness] = useState(String(settings.brightness));
   const [screenOff, setScreenOff] = useState(String(settings.screenOffMinutes));
+  const [standby, setStandby] = useState(settings.standbyBrightness);
   const [flipped, setFlipped] = useState(settings.flipped);
   const [zone, setZone] = useState(settings.timezone);
   const [pin, setPin] = useState('');
+
+  const standbyLevels = [0, 5, 10, 20, 40]; // wie im Menü des Displays
+  if (!standbyLevels.includes(settings.standbyBrightness)) standbyLevels.push(settings.standbyBrightness);
 
   const zones: [string, string][] = [
     ['CET-1CEST,M3.5.0,M10.5.0/3', t('tzCentral')],
@@ -220,6 +224,7 @@ function DisplayForm({ settings, save }: PageProps) {
           menuLevel: level,
           brightness: Number(brightness),
           screenOffMinutes: Number(screenOff),
+          standbyBrightness: standby,
           flipped,
           timezone: zone,
           pin
@@ -255,6 +260,12 @@ function DisplayForm({ settings, save }: PageProps) {
       )}
       <Field label={t('brightness')} type="number" min={10} max={100} required value={brightness} onChange={setBrightness} />
       <Field label={t('screenOff')} type="number" min={0} max={60} required value={screenOff} onChange={setScreenOff} />
+      <Select
+        label={t('standby')}
+        value={standby}
+        onChange={(value) => setStandby(Number(value))}
+        options={standbyLevels.map((percent) => [percent, percent ? t('standbyClock', percent) : t('standbyOff')])}
+      />
       <Check label={t('flipScreen')} checked={flipped} onChange={() => setFlipped(!flipped)} />
       <Select label={t('timezone')} value={zone} onChange={setZone} options={zones} />
     </Form>

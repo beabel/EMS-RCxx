@@ -21,5 +21,7 @@ tap Menü-Tiefe
 absent geöffnet
 back
 at 270 222
+wait 300
+at 270 222
 tap Raumsensor
 tap Für die Heizung nutzen

@@ -30,7 +30,7 @@ bool       writeQuiet = false;
 uint32_t   lastTick   = 0;
 lv_obj_t * toastBox   = nullptr;
 uint32_t   toastSince = 0;
-lv_obj_t * screenOff  = nullptr; // fängt die Berührung ab, die nur das Display wecken soll
+lv_obj_t * standby    = nullptr; // fängt die Berührung ab, die nur das Display wecken soll
 uint8_t    brightness = 0;
 bool       flipped    = false;
 Section    shown      = Section::Overview;
@@ -130,21 +130,23 @@ void setBrightness(uint8_t percent) {
     brightness = percent;
 }
 
-void checkScreenOff(const app::Settings & settings) {
-    const uint32_t idle = lv_display_get_inactive_time(nullptr);
-    const bool     off  = settings.screenOffMinutes && idle >= settings.screenOffMinutes * 60000UL;
-    if (off && !screenOff) {
+void checkStandby(const app::Settings & settings) {
+    const uint32_t idle    = lv_display_get_inactive_time(nullptr);
+    const bool     resting = settings.screenOffMinutes && idle >= settings.screenOffMinutes * 60000UL;
+    const uint8_t  normal  = settings.brightness < 5 ? 5 : settings.brightness;
+    if (resting && !standby) {
         if (!needsSetup(settings)) {
             goHome();
         }
-        screenOff = lv_obj_create(lv_layer_top());
-        lv_obj_set_size(screenOff, LV_PCT(100), LV_PCT(100));
-        lv_obj_set_clickable(screenOff, true);
-    } else if (!off && screenOff && !lv_obj_has_state(screenOff, LV_STATE_PRESSED)) {
-        lv_obj_delete(screenOff);
-        screenOff = nullptr;
+        standby = makeStandby();
+    } else if (!resting && standby && !lv_obj_has_state(standby, LV_STATE_PRESSED)) {
+        lv_obj_delete(standby);
+        standby = nullptr;
     }
-    setBrightness(off ? 0 : settings.brightness < 5 ? 5 : settings.brightness);
+    if (standby) {
+        updateStandby(standby, settings.standbyBrightness != 0);
+    }
+    setBrightness(!resting ? normal : settings.standbyBrightness < normal ? settings.standbyBrightness : normal);
 }
 
 bool startWrite(bool accepted, bool quiet) {
@@ -218,7 +220,7 @@ void update() {
     }
     tickConnectionBadge();
     const app::Settings settings = services().settings.load();
-    checkScreenOff(settings);
+    checkStandby(settings);
     if (flipped != (settings.flipped != 0) && services().flip) { // auch nach einer Änderung im Browser
         flipped = settings.flipped != 0;
         services().flip(flipped);

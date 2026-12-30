@@ -628,6 +628,7 @@ int WebApi::readSettings(JsonDocument & out) {
     out["pinSet"]            = settings.pin[0] != '\0';
     out["brightness"]        = settings.brightness;
     out["screenOffMinutes"]  = settings.screenOffMinutes;
+    out["standbyBrightness"] = settings.standbyBrightness;
     out["flipped"]           = settings.flipped != 0;
     out["simulation"]        = settings.demo != 0;
 
@@ -718,7 +719,8 @@ int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
     }
 
     if (!readInteger(in, "menuLevel", 0, 2, next.menuLevel) || !readInteger(in, "brightness", 10, 100, next.brightness)
-        || !readInteger(in, "screenOffMinutes", 0, 60, next.screenOffMinutes)) {
+        || !readInteger(in, "screenOffMinutes", 0, 60, next.screenOffMinutes)
+        || !readInteger(in, "standbyBrightness", 0, 100, next.standbyBrightness)) {
         return fail(out, 400, "display");
     }
     if (!readFlag(in, "flipped", next.flipped) || !readFlag(in, "simulation", next.demo)) {

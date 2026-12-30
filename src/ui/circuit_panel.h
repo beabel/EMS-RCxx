@@ -22,6 +22,9 @@ Status statusOf(app::Link link, const app::HomeValues & values);
 
 void formatDegrees(float value, char * out, size_t size); ///< "21,5°", bei NAN ein Strich
 
+/// Meldet das Gateway keine Raumtemperatur, gilt im Heizkreis des Displays die des eigenen Sensors. own: kommt von dort
+float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own = nullptr);
+
 class CircuitPanel {
   public:
     enum class Shape : uint8_t {

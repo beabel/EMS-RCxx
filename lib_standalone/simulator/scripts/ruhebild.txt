@@ -1,0 +1,27 @@
+# Ruhezustand: Uhr mit Temperatur und Störung oder Bildschirm aus. Läuft auf allen Größen.
+standby 10
+screenoff 1
+wait 61000
+expect 17:11
+expect °
+expect Außen
+absent Störung
+shot ruhebild
+fault A01 (816)
+wait 40000
+expect A01
+shot ruhebild_stoerung
+offline
+wait 90000
+expect Gateway nicht erreichbar
+absent Außen 7,2°
+shot ruhebild_offline
+online
+fault 
+wait 90000
+# Die erste Berührung weckt nur
+at 60 100
+absent 17:11
+shot geweckt
+standby 0
+wait 61000

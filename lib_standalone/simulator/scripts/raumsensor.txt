@@ -3,6 +3,7 @@ shot home_waermepumpe
 tap Mehr
 at 270 222
 shot mehr2
+at 270 222
 tap Raumsensor
 expect 21,4 °C
 expect SHT3x

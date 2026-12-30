@@ -379,6 +379,7 @@ void test_invalid_settings_change_nothing() {
         R"({"circuit":1,"humidityOffset":-21})",
         R"({"circuit":1,"menuLevel":3})",
         R"({"circuit":1,"brightness":0})",
+        R"({"circuit":1,"standbyBrightness":101})",
         R"({"circuit":1,"pin":"12a4"})",
         R"({"circuit":1,"pin":"12345"})",
         R"({"circuit":1)",
@@ -442,11 +443,12 @@ void test_small_display_has_no_view() {
 void test_valid_settings_are_reported_once() {
     Fixture f;
     f.login();
-    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"circuit":3,"sensor":6,"sensorDataPin":22,"temperatureOffset":-1.5,"brightness":50})"));
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"circuit":3,"sensor":6,"sensorDataPin":22,"temperatureOffset":-1.5,"brightness":50,"standbyBrightness":10})"));
     TEST_ASSERT_EQUAL(3, f.store.value.circuit);
     TEST_ASSERT_EQUAL(22, f.store.value.sensorDataPin);
     TEST_ASSERT_EQUAL_FLOAT(-1.5f, f.store.value.temperatureOffset);
     TEST_ASSERT_EQUAL(50, f.store.value.brightness);
+    TEST_ASSERT_EQUAL(10, f.store.value.standbyBrightness);
     TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"flipped":true,"simulation":true})"));
     TEST_ASSERT_EQUAL(1, f.store.value.flipped);
     TEST_ASSERT_EQUAL(1, f.store.value.demo);

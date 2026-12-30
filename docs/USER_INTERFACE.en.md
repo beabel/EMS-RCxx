@@ -10,7 +10,7 @@ The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the 
 | --- | --- |
 | Main page | room temperature and selected room temperature, state, fault, access to the other pages |
 | Heizung, Wasser, Urlaub (heating, hot water, vacation) | everything the gateway reports for the heating circuit, domestic hot water (DHW) and vacations |
-| Mehr (more) | heating curve, readings, menu depth, language, brightness, rotate screen, room sensor, phone, WiFi and gateway, system, installer PIN, reset |
+| Mehr (more) | heating curve, readings, menu depth, language, brightness, standby, rotate screen, room sensor, phone, WiFi and gateway, system, installer PIN, reset |
 | System | versions, connection and values of the display, see [Connection, system and update](#connection-system-and-update) |
 | Einrichtung (setup) | appears on first start after the choice of language: on the phone or directly on the display |
 
@@ -67,6 +67,7 @@ On 320×240 the state of WiFi and gateway is shown at the top right of the main 
 - One day of the time program can be copied to several other days in one go if the gateway provides the whole week. Otherwise it works day by day. Each switching point is a separate request, so several days take a while. If the gateway rejects further requests (write limit), the display waits and then continues.
 - EMS-ESP reports faults only as a code, for example `A01(816)`. Tapping it explains common codes and what to do. The explanations are based on the service manuals for Logamatic EMS and EMS plus. The assignment is in `src/ui/logic/fault.cpp`. For unknown codes the display refers to the manual of the appliance.
 - The display records the history curves itself, one mean value every 10 minutes. They are kept in RAM (40 KB) and start again after a restart.
+- After the waiting time ("Standby", 5 minutes by default) the screen turns off or shows a dimmed clock ("In standby", 5 to 40 % brightness, off by default). The clock also shows room and outdoor temperature and, if there is one, the fault or the missing connection. Without a connection only the temperature of the display's own room sensor remains. The standby screen is never brighter than normal operation. The first touch only wakes the display. On the 5" displays the room the display hangs in counts.
 - A vacation period cannot be deleted through the gateway. „Beenden“ (end) therefore moves it into the past.
 - After the PIN has been entered, the installer level stays open for five minutes without operation. After five wrong entries it is locked for one minute.
 - With `TEST_SAFE_MODE` the display reports „Testbetrieb“ (test mode) on changes and sends nothing to the heating system.
@@ -105,4 +106,4 @@ German, English, Dutch, Swedish, Polish, Norwegian, French, Turkish, Italian, Sl
 
 ## Fonts
 
-`scripts/build_fonts.sh` generates the files in `src/ui/fonts/` from Montserrat, Font Awesome Free Solid and Noto Sans SC. `ui_font_20_ext` adds letters of other European languages, `ui_font_28` is only used by the 5" displays. Cyrillic and Chinese are only included in the firmware if the language is (`fallback.h`). Chinese covers the characters of our own texts and those in `locales/gateway_letters_zh.txt` for texts from the gateway. Generate the fonts again after adding Chinese texts. All three fonts are licensed under the SIL Open Font License 1.1.
+`scripts/build_fonts.sh` generates the files in `src/ui/fonts/` from Montserrat, Font Awesome Free Solid and Noto Sans SC. `ui_font_20_ext` adds letters of other European languages, `ui_font_28` is only used by the 5" displays. `ui_font_88` and `ui_font_160` only contain digits and the colon for the standby clock. Cyrillic and Chinese are only included in the firmware if the language is (`fallback.h`). Chinese covers the characters of our own texts and those in `locales/gateway_letters_zh.txt` for texts from the gateway. Generate the fonts again after adding Chinese texts. All three fonts are licensed under the SIL Open Font License 1.1.

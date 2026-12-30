@@ -60,3 +60,11 @@ release dev 0.3.0-dev.1
 tap Firmware-Update
 wait 1500
 shot update
+back
+back
+back
+# Ruhebild
+standby 10
+screenoff 1
+wait 62000
+shot ruhebild

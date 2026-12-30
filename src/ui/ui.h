@@ -23,6 +23,8 @@ LV_FONT_DECLARE(ui_font_14)
 LV_FONT_DECLARE(ui_font_20)
 LV_FONT_DECLARE(ui_font_28)
 LV_FONT_DECLARE(ui_font_48)
+LV_FONT_DECLARE(ui_font_88)
+LV_FONT_DECLARE(ui_font_160)
 
 namespace ui {
 
@@ -291,6 +293,10 @@ Page * makeCurvePage();
 uint32_t modeColor(const char * mode); ///< Farbe einer Stufe im Zeitprogramm
 Page * makeRemotePage();
 Page * makeSensorPage();
+
+/// Ruhebild über allen Seiten: schwarz, mit clock dazu Uhr, Temperatur und anliegende Störung
+lv_obj_t * makeStandby();
+void       updateStandby(lv_obj_t * standby, bool clock);
 
 const char * linkText(app::Link link);
 const char * groupName(Group group);

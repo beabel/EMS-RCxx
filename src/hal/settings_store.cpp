@@ -39,6 +39,7 @@ constexpr struct {
     {"menuLevel", &Settings::menuLevel},
     {"brightness", &Settings::brightness},
     {"screenOff", &Settings::screenOffMinutes},
+    {"standby", &Settings::standbyBrightness},
     {"flipped", &Settings::flipped},
     {"demo", &Settings::demo},
     {"hideCircuits", &Settings::hiddenCircuits},
