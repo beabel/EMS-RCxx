@@ -11,6 +11,8 @@ Deutsch | [English](SETUP_AND_USAGE.en.md)
 
 ## Firmware aufspielen
 
+Ohne eigenes Bauen: Aus dem [neuesten Release](https://github.com/beabel/EMS-RCxx/releases/latest) die Datei `-full.bin` für das Board laden und per USB ab Adresse `0x0` schreiben, zum Beispiel mit [esptool-js](https://espressif.github.io/esptool-js/) im Browser. Das setzt die Einstellungen zurück. Aus dem Quellcode:
+
 ```sh
 pio run -e esp32-2432S028 -t upload
 ```

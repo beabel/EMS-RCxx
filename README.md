@@ -4,7 +4,9 @@ Deutsch | [English](README.en.md)
 
 Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [EMS-ESP32](https://github.com/emsesp/EMS-ESP32)-Gateways.
 
-**Stand:** In Entwicklung. Die Firmware läuft auf dem 2,8"-Display, die 5"-Boards sind noch nicht am Gerät erprobt. Der Schreibschutz `TEST_SAFE_MODE` ist an: Änderungen werden angezeigt, aber nicht an die Heizung gesendet.
+**Stand:** Erste Version. Die Firmware läuft auf dem 2,8"-Display, die 5"-Boards sind noch nicht am Gerät erprobt. Der Schreibschutz `TEST_SAFE_MODE` ist an: Änderungen werden angezeigt, aber nicht an die Heizung gesendet.
+
+Fertige Firmware steht unter [Releases](https://github.com/beabel/EMS-RCxx/releases), die Anleitung mit Bildern liegt in [`website/de/`](website/de/index.html).
 
 ## Boards
 
@@ -32,7 +34,9 @@ npm ci
 npm run dev                           # Weboberfläche im Browser, siehe docs/WEB_INTERFACE.md
 ```
 
-Der Simulator liegt danach unter `.pio/build/<Umgebung>/program`.
+Die Live-Demo für den Browser baut `python scripts/build_demo.py`, dafür wird zusätzlich [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) gebraucht. Danach läuft `website/demo/index.html` per Doppelklick oder auf jedem Webspace. Display und Weboberfläche sind die echten, nur die Anlage ist simuliert. GitHub Pages veröffentlicht `website/` bei jeder Änderung auf `main` (`.github/workflows/website.yml`), sobald unter „Settings“ > „Pages“ als Quelle „GitHub Actions“ gewählt ist.
+
+Der Simulator liegt unter `.pio/build/<Umgebung>/program`.
 
 Einrichtung, Ausprobieren ohne Gateway und Hilfe bei Problemen stehen in [docs/SETUP_AND_USAGE.md](docs/SETUP_AND_USAGE.md).
 
@@ -59,6 +63,7 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 | `locales/` | Texte aller Sprachen für Display und Weboberfläche, siehe [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md#sprachen) |
 | `scripts/` | baut die Weboberfläche und die Texte aller Sprachen vor der Firmware, erzeugt die Schriften, stellt die Dateien für einen Release zusammen |
 | `lib_standalone/` | Simulator und Nachbildungen für den PC |
+| `website/` | Webseite: Anleitung mit Bildern auf Deutsch und Englisch, Live-Demo. Läuft auf jedem Webspace. `scripts/build_guide_images.py` erzeugt die Bilder aus dem Simulator |
 | `test/` | Unit-Tests und Live-Test |
 
 ## Dokumentation in zwei Sprachen

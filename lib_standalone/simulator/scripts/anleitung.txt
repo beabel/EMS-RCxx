@@ -1,0 +1,54 @@
+# Bilder für website/, erzeugt von scripts/build_guide_images.py. Anlage -1, 320x240
+unmarked
+wait 3000
+at 160 175
+wait 500
+tap Heizkreis 1
+wait 12000
+shot start
+at 180 90
+at 180 90
+wait 700
+shot start_geaendert
+wait 6000
+tap Heizung
+wait 4000
+shot heizung
+at 160 60
+wait 500
+shot wert
+back
+back
+tap Wasser
+wait 4000
+shot wasser
+back
+tap Urlaub
+wait 3000
+shot urlaub
+back
+level 1
+tap Heizung
+wait 5000
+tap Zeitprogramm
+wait 500
+at 160 135
+wait 2500
+shot tag
+at 60 96
+wait 400
+shot schaltzeit
+back
+back
+back
+back
+wait 5000
+tap Mehr
+wait 300
+shot mehr1
+at 270 219
+wait 300
+shot mehr2
+at 270 219
+wait 300
+shot mehr3

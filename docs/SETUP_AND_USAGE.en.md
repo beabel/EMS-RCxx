@@ -11,6 +11,8 @@
 
 ## Flashing the firmware
 
+Without building it yourself: download the `-full.bin` file for your board from the [latest release](https://github.com/beabel/EMS-RCxx/releases/latest) and write it over USB at address `0x0`, for example with [esptool-js](https://espressif.github.io/esptool-js/) in the browser. This resets the settings. From the source code:
+
 ```sh
 pio run -e esp32-2432S028 -t upload
 ```

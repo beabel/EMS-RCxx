@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMS-RCxx: guide to the heating display</title>
+<meta name="description" content="Touch display for heating systems with EMS-ESP32: how it works, setup, operation, simulation and help.">
+<link rel="alternate" hreflang="de" href="../de/">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+<nav class="top"><strong>EMS-RCxx</strong><a href="../demo/">Live demo</a><a href="https://github.com/beabel/EMS-RCxx">Source code</a><a href="../de/" lang="de" hreflang="de">Deutsch</a></nav>
+<div class="day"></div>
+<div class="hero">
+<div><h1>Keep an eye on your heating without a trip to the basement</h1><p>EMS-RCxx turns an inexpensive touch display into a control unit for heating systems with an EMS-ESP32 gateway. It shows temperatures, schedules and faults and runs entirely on your own WiFi.</p><div class="buttons"><a class="button main" href="../demo/">Try it in the browser</a><a class="button" href="#install">Install and set up</a></div></div>
+<div class="screen"><img src="img/gross_start.png" width="800" height="480" alt="Home page on the 5-inch display with three heating circuits, hot water, heating and solar"></div>
+</div>
+</header>
+<div class="page">
+<nav class="toc" aria-label="Contents"><details open><summary>Contents</summary><ul>
+<li><a href="#overview">What EMS-RCxx does</a></li>
+<li><a href="#how-it-works">How it works</a></li>
+<li><a href="#hardware">What you need</a></li>
+<li><a href="#install">Install the firmware</a></li>
+<li><a href="#setup">First start</a></li>
+<li><a href="#rotate">Rotate the screen</a></li>
+<li><a href="#simulation">Try it without a gateway</a></li>
+<li><a href="#operate">Using the 2.8-inch display</a></li>
+<li><a href="#large">Using the 5-inch display</a></li>
+<li><a href="#schedule">Change the schedule</a></li>
+<li><a href="#room-sensor">Room sensor</a></li>
+<li><a href="#heating-curve">Learning heating curve</a></li>
+<li><a href="#faults">Faults</a></li>
+<li><a href="#browser">Settings in the browser</a></li>
+<li><a href="#update">Update the firmware</a></li>
+<li><a href="#write-protection">Write protection</a></li>
+<li><a href="#help">If something does not work</a></li>
+</ul></details></nav>
+<main>
+<section id="overview">
+<h2>What EMS-RCxx does</h2>
+<p>Many heating systems by Buderus, Bosch, Junkers, Nefit and Worcester talk internally over the EMS bus. The <a href="https://github.com/emsesp/EMS-ESP32">EMS-ESP32</a> gateway listens to this bus and makes the values available on your home network. EMS-RCxx is the display for it.</p>
+<ul>
+<li><strong>2.8 inch:</strong> control unit for one room, which means one heating circuit, plus hot water and vacation.</li>
+<li><strong>5 inch:</strong> overview of the whole system with all heating circuits, hot water, solar, readings and history curves.</li>
+</ul>
+<p>The display asks the gateway what your system has and shows only that. Two systems can therefore look different. All pictures here show a made-up system.</p>
+<div class="note warn"><p><strong>State of the first version:</strong> write protection is permanently on. With a real heating system the display shows everything but sends no changes. In the <a href="#simulation">simulation</a> you can operate everything.</p><p>So far only the firmware for the 2.8-inch display runs on a real device. The 5-inch devices have only been tested on a PC.</p></div>
+</section>
+
+<section id="how-it-works">
+<h2>How it works</h2>
+<ol class="chain">
+<li><strong>Display</strong><span>shows values and takes your input</span></li>
+<li><strong>WiFi</strong><span>only on your home network, 2.4 GHz</span></li>
+<li><strong>EMS-ESP32</strong><span>translates between network and EMS bus</span></li>
+<li><strong>Heating system</strong><span>thermostat, boiler or heat pump, modules</span></li>
+</ol>
+<ul>
+<li>The display reads the values every few seconds through the interface of the gateway. No cloud is involved.</li>
+<li>The thermostat of the heating system stays in charge. If the display fails, the system keeps heating with its own settings.</li>
+<li>The display uses the internet for the time of day and when you look for new firmware.</li>
+<li>WiFi password and API key stay in the display and are never shown again.</li>
+</ul>
+</section>
+
+<section id="hardware">
+<h2>What you need</h2>
+<ul>
+<li>an EMS-ESP32 gateway with EMS-ESP 3.7 or later that already works with your heating system (you can also try it <a href="#simulation">without one</a>)</li>
+<li>its address and an API key. You find the key in the web interface of the gateway under “Security”, next to the user.</li>
+<li>a 2.4 GHz WiFi, a USB cable with data lines and one of these displays:</li>
+</ul>
+<div class="table"><table>
+<thead><tr><th>Device</th><th>Screen</th><th>Purpose</th><th>Tested</th></tr></thead>
+<tbody>
+<tr><td>ESP32-2432S028 (“CYD”)</td><td>2.8 inch, 320 × 240</td><td>one heating circuit</td><td>runs on the device</td></tr>
+<tr><td>ESP32-8048S050C</td><td>5 inch, 800 × 480, capacitive</td><td>whole system</td><td>PC only</td></tr>
+<tr><td>ES3R50T</td><td>5 inch, 800 × 480, resistive</td><td>whole system</td><td>PC only</td></tr>
+</tbody></table></div>
+<p>A room sensor is possible but not required, see <a href="#room-sensor">Room sensor</a>.</p>
+</section>
+
+<section id="install">
+<h2>Install the firmware</h2>
+<p>The first time you install it from a PC over USB, for example with Chrome or Edge:</p>
+<ol>
+<li>From the <a href="https://github.com/beabel/EMS-RCxx/releases/latest">latest version</a>, download the file for your device that ends in <code>-full.bin</code>.</li>
+<li>Connect the display over USB. If Windows finds no port, the CH340 driver is usually missing.</li>
+<li>Open the <a href="https://espressif.github.io/esptool-js/">flash tool by the chip manufacturer</a> and click “Connect” under “Program”. Choose the port of the display.</li>
+<li>Enter <code>0x0</code> as the address, choose the file and click “Program”.</li>
+<li>Then unplug the cable briefly. The display starts with the language selection.</li>
+</ol>
+<p>If no connection is made, hold the BOOT button while connecting.</p>
+<div class="note"><p>The <code>-full.bin</code> file resets all settings. You install later versions without a cable and keep your settings, see <a href="#update">Update the firmware</a>.</p></div>
+</section>
+
+<section id="setup">
+<h2>First start</h2>
+<ol>
+<li><strong>Choose a language.</strong></li>
+<li><strong>Connect your phone.</strong> Tap “Easier with your phone” and scan the code. The phone joins the WiFi of the display and the setup page opens. If it does not, go to <code>http://192.168.4.1</code>. The password shown is valid there too.</li>
+<li><strong>Enter your WiFi,</strong> then the address and API key of the gateway.</li>
+<li><strong>Choose what the display shows.</strong> On the 2.8-inch display this is one heating circuit, on 5 inches you choose which parts of the system are visible.</li>
+</ol>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/sprache_start.png" width="320" height="240" alt="On the first start the display asks for the language." loading="lazy"></div><figcaption>On the first start the display asks for the language.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/einrichtung.png" width="320" height="240" alt="Setup shows what is still missing." loading="lazy"></div><figcaption>Setup shows what is still missing.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/handy.png" width="320" height="240" alt="It is quicker with your phone. Name and password differ on every device." loading="lazy"></div><figcaption>It is quicker with your phone. Name and password differ on every device.</figcaption></figure>
+<figure class="web"><img src="img/web_einrichtung.png" width="780" height="1400" alt="The same steps in the browser of your phone." loading="lazy"><figcaption>The same steps in the browser of your phone.</figcaption></figure>
+</div>
+<p>Without a phone you can do everything on the display:</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/wlan.png" width="320" height="240" alt="“1. WiFi” looks for networks nearby." loading="lazy"></div><figcaption>“1. WiFi” looks for networks nearby.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/gateway.png" width="320" height="240" alt="“2. Gateway” asks for address and API key." loading="lazy"></div><figcaption>“2. Gateway” asks for address and API key.</figcaption></figure>
+</div>
+</section>
+
+<section id="rotate">
+<h2>Rotate the screen</h2>
+<p>Some displays are mounted upside down. The “↺ 180°” button at the top right rotates picture and touch. It is already there during language selection and setup.</p>
+<div class="shots">
+<figure class="small turned"><div class="screen"><img src="img/einrichtung.png" width="320" height="240" alt="Mounted upside down: tap “↺ 180°”, here at the bottom left." loading="lazy"></div><figcaption>Mounted upside down: tap “↺ 180°”, here at the bottom left.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/einrichtung.png" width="320" height="240" alt="Now the picture is the right way up and touch matches." loading="lazy"></div><figcaption>Now the picture is the right way up and touch matches.</figcaption></figure>
+</div>
+<p>Later you find it under “More” &gt; “Rotate screen” and in the browser under “Device”.</p>
+<div class="note"><p><strong>Wrong colours, mirrored or empty picture?</strong> The 2.8-inch device comes with different screens. Hold the BOOT button for 3 seconds while it is running. The display then restarts with the next model, there are four in total.</p></div>
+</section>
+
+<section id="simulation">
+<h2>Try it without a gateway</h2>
+<p>The display comes with a made-up heating system: a thermostat with three heating circuits and hot water, on 5 inches also mixing valves and solar. You need neither a gateway nor WiFi.</p>
+<ol>
+<li>Tap “2. Gateway” during setup, later under “More” &gt; “WiFi and gateway”.</li>
+<li>Choose “Try without gateway”. The display restarts.</li>
+</ol>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/simulation.png" width="320" height="240" alt="Here you switch between gateway and simulation." loading="lazy"></div><figcaption>Here you switch between gateway and simulation.</figcaption></figure>
+</div>
+<ul>
+<li>The home page says “Simulation”. You can operate everything, rooms and hot water warm up over time.</li>
+<li>The display does not talk to your real heating system during this time. Its access data stays stored.</li>
+<li>Changes last until the next restart. The learning heating curve and the use of the room sensor as a room unit are off.</li>
+<li>To go back, choose “End simulation” in the same place.</li>
+</ul>
+<p>To try it without any device, use the <a href="../demo/">live demo in the browser</a>.</p>
+</section>
+
+<section id="operate">
+<h2>Using the 2.8-inch display</h2>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/start.png" width="320" height="240" alt="Home page: room temperature, target temperature and today’s schedule. Orange means comfort, blue means lowered, the white line is now." loading="lazy"></div><figcaption>Home page: room temperature, target temperature and today’s schedule. Orange means comfort, blue means lowered, the white line is now.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/start_geaendert.png" width="320" height="240" alt="Change the target temperature with − and +. In automatic mode it applies until the next switching point, shown in green." loading="lazy"></div><figcaption>Change the target temperature with − and +. In automatic mode it applies until the next switching point, shown in green.</figcaption></figure>
+</div>
+<p>The buttons at the bottom lead to “Heating”, “Water”, “Vacation” and “More”. You can tap and change orange values, grey ones are readings.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/heizung.png" width="320" height="240" alt="Heating: temperature, operating mode and whatever else your thermostat offers." loading="lazy"></div><figcaption>Heating: temperature, operating mode and whatever else your thermostat offers.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/wert.png" width="320" height="240" alt="Changing a value: the permitted range is shown below the number." loading="lazy"></div><figcaption>Changing a value: the permitted range is shown below the number.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/wasser.png" width="320" height="240" alt="Hot water. Above 60 °C the display warns about scalding." loading="lazy"></div><figcaption>Hot water. Above 60 °C the display warns about scalding.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/urlaub.png" width="320" height="240" alt="Vacation. Depending on the thermostat you can also enter periods here." loading="lazy"></div><figcaption>Vacation. Depending on the thermostat you can also enter periods here.</figcaption></figure>
+</div>
+<h3>More</h3>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/mehr1.png" width="320" height="240" alt="Heating curve, readings, menu level and language." loading="lazy"></div><figcaption>Heating curve, readings, menu level and language.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/mehr2.png" width="320" height="240" alt="Brightness, screen off, rotate screen and room sensor." loading="lazy"></div><figcaption>Brightness, screen off, rotate screen and room sensor.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/mehr3.png" width="320" height="240" alt="Phone, WiFi and gateway, expert PIN and reset." loading="lazy"></div><figcaption>Phone, WiFi and gateway, expert PIN and reset.</figcaption></figure>
+</div>
+<p>The “Menu level” decides how many settings you see: “Standard” for everyday use, “Advanced” with schedule and heating curve, “Expert” with everything. A PIN protects the expert level.</p>
+</section>
+
+<section id="large">
+<h2>Using the 5-inch display</h2>
+<p>Switch between the sections on the left. Only what your system has appears there.</p>
+<figure class="large"><div class="screen"><img src="img/gross_start.png" width="800" height="480" alt="Home page: every heating circuit with its own target temperature, below it hot water, heating and solar. Tap for details." loading="lazy"></div><figcaption>Home page: every heating circuit with its own target temperature, below it hot water, heating and solar. Tap for details.</figcaption></figure>
+<figure class="large"><div class="screen"><img src="img/gross_kreis.png" width="800" height="480" alt="A heating circuit: topics on the left, settings on the right." loading="lazy"></div><figcaption>A heating circuit: topics on the left, settings on the right.</figcaption></figure>
+<figure class="large"><div class="screen"><img src="img/gross_anlage.png" width="800" height="480" alt="Plant: readings of heat source, solar and control. Tap to open the full list." loading="lazy"></div><figcaption>Plant: readings of heat source, solar and control. Tap to open the full list.</figcaption></figure>
+<h3>History</h3>
+<p>The “History” button on the “Plant” page shows curves over 24 hours or 7 days, for the system and for every heating circuit.</p>
+<figure class="large"><div class="screen"><img src="img/gross_verlauf.png" width="800" height="480" alt="Outside temperature, flow and hot water. Gaps mean that no values arrived at that time." loading="lazy"></div><figcaption>Outside temperature, flow and hot water. Gaps mean that no values arrived at that time.</figcaption></figure>
+<p>The display records the values itself. After a restart the history begins again.</p>
+<h3>Choose what is shown</h3>
+<p>Under “More” &gt; “Display” you hide heating circuits and parts of the system. This changes nothing on the heating system. Under “Names of heating circuits” you give them your own names, such as “Ground floor”.</p>
+</section>
+
+<section id="schedule">
+<h2>Change the schedule</h2>
+<p>You see the schedule from menu level “Advanced” under “Heating” &gt; “Schedule”, on 5 inches inside the heating circuit.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/tag.png" width="320" height="240" alt="One day with its switching times. Tap a time to open it, “+ Time” adds a new one." loading="lazy"></div><figcaption>One day with its switching times. Tap a time to open it, “+ Time” adds a new one.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/schaltzeit.png" width="320" height="240" alt="Move the time with the arrows, tap to change the level, then “Apply”." loading="lazy"></div><figcaption>Move the time with the arrows, tap to change the level, then “Apply”.</figcaption></figure>
+</div>
+<p>Only “Save” on the page of the day sends it to the thermostat.</p>
+<figure class="large"><div class="screen"><img src="img/gross_woche.png" width="800" height="480" alt="On 5 inches the whole week is shown next to the selected day." loading="lazy"></div><figcaption>On 5 inches the whole week is shown next to the selected day.</figcaption></figure>
+<figure class="large"><div class="screen"><img src="img/gross_kopieren.png" width="800" height="480" alt="The symbol with two sheets copies one day to other days." loading="lazy"></div><figcaption>The symbol with two sheets copies one day to other days.</figcaption></figure>
+<ul>
+<li>The thermostat decides how many switching times are possible. With an RC310 there are 6 per day in steps of 15 minutes.</li>
+<li>Saving several days takes a while because every switching time is sent on its own.</li>
+<li>The bar for the day and the weekly view need EMS-ESP 3.10 or later and a suitable thermostat.</li>
+</ul>
+</section>
+
+<section id="room-sensor">
+<h2>Room sensor</h2>
+<p>A connected sensor measures temperature and, depending on the type, humidity. DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 and BMP280 are supported. The display detects it by itself.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/raumsensor.png" width="320" height="240" alt="Readings, type and adjustment of the sensor." loading="lazy"></div><figcaption>Readings, type and adjustment of the sensor.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/raumgeraet.png" width="320" height="240" alt="If you like, the display acts as a room unit for the heating system. It only offers what fits the thermostat." loading="lazy"></div><figcaption>If you like, the display acts as a room unit for the heating system. It only offers what fits the thermostat.</figcaption></figure>
+</div>
+<div class="table"><table>
+<thead><tr><th>Device</th><th>DHT or DS18B20</th><th>I²C (SDA / SCL)</th><th>Connector</th></tr></thead>
+<tbody>
+<tr><td>ESP32-2432S028</td><td>GPIO 27</td><td>27 / 22</td><td>CN1</td></tr>
+<tr><td>ESP32-8048S050C</td><td>GPIO 17</td><td>17 / 18</td><td>P4</td></tr>
+<tr><td>ES3R50T</td><td>GPIO 17</td><td>17 / 18</td><td>Extended Pins</td></tr>
+</tbody></table></div>
+<div class="note warn"><p><strong>Measure before you connect it:</strong> the sensor needs 3.3 V. If plus and ground are swapped, sensor and display can be destroyed.</p></div>
+<ul>
+<li>DHT and DS18B20 need a resistor of 4.7 to 10 kΩ between data line and 3.3 V. Ready-made modules usually have one.</li>
+<li>Do not place the sensor behind the display, its heat distorts the reading.</li>
+<li>If the display is to pass the temperature to the heating system, switch on the timeout for room units in the gateway. Otherwise the heating system keeps using the last value if the display fails.</li>
+</ul>
+</section>
+
+<section id="heating-curve">
+<h2>Learning heating curve</h2>
+<p>The heating curve defines how warm the heating water gets at which outside temperature. Set too high it costs energy, set too low the rooms stay cool. On quiet nights the display checks whether the curve suits the house.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/heizkurve.png" width="320" height="240" alt="After some nights you find a suggestion here, which you set on the thermostat yourself." loading="lazy"></div><figcaption>After some nights you find a suggestion here, which you set on the thermostat yourself.</figcaption></figure>
+</div>
+<ul>
+<li>Nights count between 9 pm and 6 am if the heating is running and the room temperature stays steady. There is a suggestion after 5 nights or more.</li>
+<li>The radiator valves in the room with the sensor must be fully open. Otherwise they hide a curve that is too high.</li>
+<li>The display learns best without a night setback.</li>
+<li>It never changes anything by itself.</li>
+</ul>
+</section>
+
+<section id="faults">
+<h2>Faults</h2>
+<p>If the heating system reports a fault, its code appears on the home page. Tap it for an explanation of common codes in plain words.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/stoerung_start.png" width="320" height="240" alt="The code is shown below the schedule." loading="lazy"></div><figcaption>The code is shown below the schedule.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/stoerung.png" width="320" height="240" alt="Explanation of the code and what you can do." loading="lazy"></div><figcaption>Explanation of the code and what you can do.</figcaption></figure>
+</div>
+<p>Look up unknown codes in the manual of your heating system. The explanation does not replace a specialist. If you smell gas, leave the house and call the emergency service from outside.</p>
+</section>
+
+<section id="browser">
+<h2>Settings in the browser</h2>
+<p>The display has its own page for phone and PC. You find the address under “More” &gt; “Open with your phone”.</p>
+<div class="shots">
+<figure class="web"><img src="img/web_uebersicht.png" width="780" height="2088" alt="Overview with the values of the heating system and the connection." loading="lazy"><figcaption>Overview with the values of the heating system and the connection.</figcaption></figure>
+</div>
+<ul>
+<li>Here you change WiFi, gateway, sensor, display and firmware. Heating values can only be changed on the display itself.</li>
+<li>The first password is the setup code shown on the display. Set your own under “Device”.</li>
+<li>Forgot the password? Reset it on the display under “More” &gt; “Web access”.</li>
+<li>The connection is not encrypted. Do not expose the page to the internet, and use a password you use nowhere else.</li>
+</ul>
+</section>
+
+<section id="update">
+<h2>Update the firmware</h2>
+<p>Open the page of the display in your browser and go to “Device”. It looks for new versions itself and installs them only when you click “Update”.</p>
+<div class="shots">
+<figure class="web"><img src="img/web_update.png" width="716" height="1088" alt="The stable channel for everyday use, the development channel for testing new functions." loading="lazy"><figcaption>The stable channel for everyday use, the development channel for testing new functions.</figcaption></figure>
+</div>
+<ul>
+<li>You can also upload a file yourself, together with the <code>.md5</code> as a check if you like. Use the <code>.bin</code> <strong>without</strong> <code>-full</code> in its name.</li>
+<li>Your settings are kept.</li>
+<li>If the display restarts before the new version has proven itself, it returns to the old one. So do not unplug it during the first 5 minutes.</li>
+</ul>
+</section>
+
+<section id="write-protection">
+<h2>Write protection</h2>
+<p>The first version changes nothing on real heating systems. This is built into the firmware and cannot be switched off by accident. On every change the display says “Test mode: nothing sent to the heating”.</p>
+<p>The reason: sending has only been tested in the simulation so far. It will be enabled once it has proven itself with real gateways.</p>
+</section>
+
+<section id="help">
+<h2>If something does not work</h2>
+<div class="table"><table>
+<thead><tr><th>Message or behaviour</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Picture is upside down</td><td>Tap “↺ 180°”, see <a href="#rotate">Rotate the screen</a>.</td></tr>
+<tr><td>Picture empty, mirrored or wrong colours</td><td>On the 2.8-inch device hold BOOT for 3 seconds, up to three times.</td></tr>
+<tr><td>“No WiFi”</td><td>Check name and password, the network must use 2.4 GHz. After 3 minutes the display opens its own WiFi again.</td></tr>
+<tr><td>“Gateway cannot be reached”</td><td>Check the address. The display keeps trying by itself.</td></tr>
+<tr><td>“API key is missing or wrong”</td><td>Enter it again. After a change of address the display always asks for it.</td></tr>
+<tr><td>“EMS-ESP too old, 3.7 is required”</td><td>Update the gateway first.</td></tr>
+<tr><td>“Test mode” on every change</td><td><a href="#write-protection">Write protection</a> is on.</td></tr>
+<tr><td>New firmware is gone again</td><td>The display restarted too early. Install it again and let it run for 5 minutes.</td></tr>
+<tr><td>Start all over again</td><td>“More” &gt; “Reset”.</td></tr>
+</tbody></table></div>
+<p>Nothing helps? Describe the problem <a href="https://github.com/beabel/EMS-RCxx/issues">on GitHub</a>. Leave out passwords and API keys.</p>
+</section>
+</main>
+</div>
+<footer>EMS-RCxx is free software under the <a href="https://github.com/beabel/EMS-RCxx/blob/main/LICENSE">GPL-3.0</a>. It is a private project with no connection to the manufacturers of the heating systems.<br><a href="https://github.com/beabel/EMS-RCxx">Source code and documentation for developers</a></footer>
+</body>
+</html>

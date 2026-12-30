@@ -62,7 +62,7 @@ The MD5 checksum detects damaged files, but not forged ones. When updating from 
 ### Creating a release
 
 1. Set the version in `src/version.h` and build all three boards.
-2. `python scripts/build_release.py` places the files in `.pio/release/`.
+2. `python scripts/build_release.py` places the files in `.pio/release/`. The `-full.bin` is for the first installation over USB at address `0x0`, the display does not offer it as an update.
 3. Create a release on GitHub with all files from this folder:
 
 | Channel | Version | Tag | Type |

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMS-RCxx: Anleitung für das Heizungs-Display</title>
+<meta name="description" content="Touch-Display für Heizungen mit EMS-ESP32: Aufbau, Einrichtung, Bedienung, Simulation und Hilfe.">
+<link rel="alternate" hreflang="en" href="../en/">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+<nav class="top"><strong>EMS-RCxx</strong><a href="../demo/">Live-Demo</a><a href="https://github.com/beabel/EMS-RCxx">Quellcode</a><a href="../en/" lang="en" hreflang="en">English</a></nav>
+<div class="day"></div>
+<div class="hero">
+<div><h1>Die Heizung im Blick, ohne in den Keller zu gehen</h1><p>EMS-RCxx macht aus einem günstigen Touch-Display ein Bediengerät für Heizungen mit EMS-ESP32-Gateway. Es zeigt Temperaturen, Zeitprogramme und Störungen und läuft ganz im eigenen WLAN.</p><div class="buttons"><a class="button main" href="../demo/">Im Browser ausprobieren</a><a class="button" href="#aufspielen">Aufspielen und einrichten</a></div></div>
+<div class="screen"><img src="img/gross_start.png" width="800" height="480" alt="Startseite auf dem 5-Zoll-Display mit drei Heizkreisen, Warmwasser, Heizung und Solar"></div>
+</div>
+</header>
+<div class="page">
+<nav class="toc" aria-label="Inhalt"><details open><summary>Inhalt</summary><ul>
+<li><a href="#ueberblick">Was EMS-RCxx macht</a></li>
+<li><a href="#funktionsweise">So funktioniert es</a></li>
+<li><a href="#hardware">Was du brauchst</a></li>
+<li><a href="#aufspielen">Firmware aufspielen</a></li>
+<li><a href="#einrichten">Erster Start</a></li>
+<li><a href="#drehen">Bild drehen</a></li>
+<li><a href="#simulation">Ohne Gateway ausprobieren</a></li>
+<li><a href="#bedienen">Bedienen am 2,8-Zoll-Display</a></li>
+<li><a href="#gross">Bedienen am 5-Zoll-Display</a></li>
+<li><a href="#zeitprogramm">Zeitprogramm ändern</a></li>
+<li><a href="#raumsensor">Raumsensor</a></li>
+<li><a href="#heizkurve">Lernende Heizkurve</a></li>
+<li><a href="#stoerung">Störungen</a></li>
+<li><a href="#browser">Einstellungen im Browser</a></li>
+<li><a href="#update">Firmware aktualisieren</a></li>
+<li><a href="#schreibschutz">Schreibschutz</a></li>
+<li><a href="#hilfe">Wenn etwas nicht geht</a></li>
+</ul></details></nav>
+<main>
+<section id="ueberblick">
+<h2>Was EMS-RCxx macht</h2>
+<p>Viele Heizungen von Buderus, Bosch, Junkers, Nefit und Worcester sprechen intern über den EMS-Bus. Das Gateway <a href="https://github.com/emsesp/EMS-ESP32">EMS-ESP32</a> liest diesen Bus mit und stellt die Werte im Heimnetz bereit. EMS-RCxx ist das Display dazu.</p>
+<ul>
+<li><strong>2,8 Zoll:</strong> Bediengerät für einen Raum, also für einen Heizkreis, dazu Warmwasser und Urlaub.</li>
+<li><strong>5 Zoll:</strong> Übersicht der ganzen Anlage mit allen Heizkreisen, Warmwasser, Solar, Messwerten und Verlaufskurven.</li>
+</ul>
+<p>Das Display fragt das Gateway, was es an deiner Anlage gibt, und zeigt nur das. Zwei Anlagen können deshalb unterschiedlich aussehen. Alle Bilder hier zeigen eine erfundene Anlage.</p>
+<div class="note warn"><p><strong>Stand der ersten Version:</strong> Der Schreibschutz ist fest eingeschaltet. An einer echten Heizung zeigt das Display alles an, sendet aber keine Änderung. In der <a href="#simulation">Simulation</a> lässt sich alles bedienen.</p><p>Auf echten Geräten läuft bisher nur die Firmware für das 2,8-Zoll-Display. Die 5-Zoll-Geräte sind nur am PC getestet.</p></div>
+</section>
+
+<section id="funktionsweise">
+<h2>So funktioniert es</h2>
+<ol class="chain">
+<li><strong>Display</strong><span>zeigt an und nimmt Eingaben entgegen</span></li>
+<li><strong>WLAN</strong><span>nur im eigenen Heimnetz, 2,4 GHz</span></li>
+<li><strong>EMS-ESP32</strong><span>übersetzt zwischen Netz und EMS-Bus</span></li>
+<li><strong>Heizung</strong><span>Regler, Kessel oder Wärmepumpe, Module</span></li>
+</ol>
+<ul>
+<li>Das Display liest die Werte alle paar Sekunden über die Schnittstelle des Gateways. Eine Cloud ist nicht beteiligt.</li>
+<li>Der Regler der Heizung bleibt der Chef. Fällt das Display aus, heizt die Anlage nach ihren eigenen Einstellungen weiter.</li>
+<li>Ins Internet geht das Display für die Uhrzeit und wenn du nach einer neuen Firmware suchst.</li>
+<li>WLAN-Passwort und API-Schlüssel bleiben im Display und werden nirgends wieder angezeigt.</li>
+</ul>
+</section>
+
+<section id="hardware">
+<h2>Was du brauchst</h2>
+<ul>
+<li>ein EMS-ESP32-Gateway mit EMS-ESP ab Version 3.7, das schon mit der Heizung läuft (zum Ausprobieren geht es auch <a href="#simulation">ohne</a>)</li>
+<li>dessen Adresse und einen API-Schlüssel. Er steht in der Weboberfläche des Gateways unter „Sicherheit“ beim Benutzer.</li>
+<li>ein WLAN mit 2,4 GHz, ein USB-Kabel mit Datenleitungen und eines dieser Displays:</li>
+</ul>
+<div class="table"><table>
+<thead><tr><th>Gerät</th><th>Bildschirm</th><th>Aufgabe</th><th>Erprobt</th></tr></thead>
+<tbody>
+<tr><td>ESP32-2432S028 („CYD“)</td><td>2,8 Zoll, 320 × 240</td><td>ein Heizkreis</td><td>läuft am Gerät</td></tr>
+<tr><td>ESP32-8048S050C</td><td>5 Zoll, 800 × 480, kapazitiv</td><td>ganze Anlage</td><td>nur am PC</td></tr>
+<tr><td>ES3R50T</td><td>5 Zoll, 800 × 480, resistiv</td><td>ganze Anlage</td><td>nur am PC</td></tr>
+</tbody></table></div>
+<p>Ein Raumsensor ist möglich, aber nicht nötig, siehe <a href="#raumsensor">Raumsensor</a>.</p>
+</section>
+
+<section id="aufspielen">
+<h2>Firmware aufspielen</h2>
+<p>Beim ersten Mal geht es per USB vom PC aus, zum Beispiel im Browser Chrome oder Edge:</p>
+<ol>
+<li>Lade von der <a href="https://github.com/beabel/EMS-RCxx/releases/latest">neuesten Version</a> die Datei für dein Gerät herunter, die auf <code>-full.bin</code> endet.</li>
+<li>Schließe das Display per USB an. Findet Windows keinen Anschluss, fehlt meist der Treiber für den CH340.</li>
+<li>Öffne das <a href="https://espressif.github.io/esptool-js/">Flash-Werkzeug des Chip-Herstellers</a> und klicke unter „Program“ auf „Connect“. Wähle den Anschluss des Displays.</li>
+<li>Trage als Adresse <code>0x0</code> ein, wähle die Datei und klicke auf „Program“.</li>
+<li>Trenne danach kurz das Kabel. Das Display startet mit der Sprachwahl.</li>
+</ol>
+<p>Kommt keine Verbindung zustande, halte beim Verbinden die Taste BOOT gedrückt.</p>
+<div class="note"><p>Die Datei <code>-full.bin</code> setzt alle Einstellungen zurück. Spätere Versionen installierst du ohne Kabel, dabei bleiben die Einstellungen erhalten, siehe <a href="#update">Firmware aktualisieren</a>.</p></div>
+</section>
+
+<section id="einrichten">
+<h2>Erster Start</h2>
+<ol>
+<li><strong>Sprache wählen.</strong></li>
+<li><strong>Mit dem Handy verbinden.</strong> Tippe auf „Bequem mit dem Handy“ und scanne den Code. Das Handy verbindet sich mit dem WLAN des Displays, danach öffnet sich die Einrichtung. Wenn nicht, rufe <code>http://192.168.4.1</code> auf. Das angezeigte Passwort gilt auch dort.</li>
+<li><strong>WLAN eintragen,</strong> dann Adresse und API-Schlüssel des Gateways.</li>
+<li><strong>Auswählen, was das Display zeigt.</strong> Beim 2,8-Zoll-Display ist das ein Heizkreis, bei 5 Zoll legst du fest, welche Teile der Anlage zu sehen sind.</li>
+</ol>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/sprache_start.png" width="320" height="240" alt="Beim ersten Start fragt das Display nach der Sprache." loading="lazy"></div><figcaption>Beim ersten Start fragt das Display nach der Sprache.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/einrichtung.png" width="320" height="240" alt="Die Einrichtung zeigt, was noch fehlt." loading="lazy"></div><figcaption>Die Einrichtung zeigt, was noch fehlt.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/handy.png" width="320" height="240" alt="Mit dem Handy geht es schneller. Name und Passwort sind bei jedem Gerät anders." loading="lazy"></div><figcaption>Mit dem Handy geht es schneller. Name und Passwort sind bei jedem Gerät anders.</figcaption></figure>
+<figure class="web"><img src="img/web_einrichtung.png" width="780" height="1400" alt="Dieselben Schritte im Browser am Handy." loading="lazy"><figcaption>Dieselben Schritte im Browser am Handy.</figcaption></figure>
+</div>
+<p>Ohne Handy geht alles direkt am Display:</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/wlan.png" width="320" height="240" alt="„1. WLAN“ sucht die Netze in der Nähe." loading="lazy"></div><figcaption>„1. WLAN“ sucht die Netze in der Nähe.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/gateway.png" width="320" height="240" alt="„2. Gateway“ fragt nach Adresse und API-Schlüssel." loading="lazy"></div><figcaption>„2. Gateway“ fragt nach Adresse und API-Schlüssel.</figcaption></figure>
+</div>
+</section>
+
+<section id="drehen">
+<h2>Bild drehen</h2>
+<p>Manche Displays sind verkehrt herum eingebaut. Der Knopf „↺ 180°“ oben rechts dreht Bild und Touch. Er steht schon bei der Sprachwahl und in der Einrichtung.</p>
+<div class="shots">
+<figure class="small turned"><div class="screen"><img src="img/einrichtung.png" width="320" height="240" alt="Verkehrt herum eingebaut: auf „↺ 180°“ tippen, hier unten links." loading="lazy"></div><figcaption>Verkehrt herum eingebaut: auf „↺ 180°“ tippen, hier unten links.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/einrichtung.png" width="320" height="240" alt="Danach steht das Bild richtig, auch der Touch passt." loading="lazy"></div><figcaption>Danach steht das Bild richtig, auch der Touch passt.</figcaption></figure>
+</div>
+<p>Später findest du die Funktion unter „Mehr“ &gt; „Bild drehen“ und im Browser unter „Gerät“.</p>
+<div class="note"><p><strong>Farben falsch, Bild gespiegelt oder leer?</strong> Das 2,8-Zoll-Gerät gibt es mit verschiedenen Bildschirmen. Halte im Betrieb die Taste BOOT 3 Sekunden gedrückt. Das Display startet dann mit dem nächsten Modell neu, insgesamt gibt es vier.</p></div>
+</section>
+
+<section id="simulation">
+<h2>Ohne Gateway ausprobieren</h2>
+<p>Das Display bringt eine erfundene Heizung mit: einen Regler mit drei Heizkreisen und Warmwasser, auf 5 Zoll dazu Mischer und Solar. Du brauchst dafür weder Gateway noch WLAN.</p>
+<ol>
+<li>In der Einrichtung auf „2. Gateway“ tippen, später unter „Mehr“ &gt; „WLAN und Gateway“.</li>
+<li>„Ohne Gateway testen“ wählen. Das Display startet neu.</li>
+</ol>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/simulation.png" width="320" height="240" alt="Hier schaltest du zwischen Gateway und Simulation um." loading="lazy"></div><figcaption>Hier schaltest du zwischen Gateway und Simulation um.</figcaption></figure>
+</div>
+<ul>
+<li>Auf der Startseite steht „Simulation“. Alles lässt sich bedienen, Räume und Warmwasser werden mit der Zeit warm.</li>
+<li>Mit deiner echten Heizung spricht das Display in dieser Zeit nicht. Ihre Zugangsdaten bleiben gespeichert.</li>
+<li>Änderungen gelten bis zum nächsten Neustart. Lernende Heizkurve und Raumsensor als Raumgerät sind aus.</li>
+<li>Zurück geht es an derselben Stelle mit „Simulation beenden“.</li>
+</ul>
+<p>Ganz ohne Gerät geht es mit der <a href="../demo/">Live-Demo im Browser</a>.</p>
+</section>
+
+<section id="bedienen">
+<h2>Bedienen am 2,8-Zoll-Display</h2>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/start.png" width="320" height="240" alt="Startseite: Raumtemperatur, Wunschtemperatur und das Tagesprogramm. Orange heißt Komfort, blau abgesenkt, der weiße Strich ist jetzt." loading="lazy"></div><figcaption>Startseite: Raumtemperatur, Wunschtemperatur und das Tagesprogramm. Orange heißt Komfort, blau abgesenkt, der weiße Strich ist jetzt.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/start_geaendert.png" width="320" height="240" alt="Mit − und + änderst du die Wunschtemperatur. Im Automatikbetrieb gilt sie bis zum nächsten Schaltpunkt, hier grün." loading="lazy"></div><figcaption>Mit − und + änderst du die Wunschtemperatur. Im Automatikbetrieb gilt sie bis zum nächsten Schaltpunkt, hier grün.</figcaption></figure>
+</div>
+<p>Unten geht es zu den Seiten „Heizung“, „Wasser“, „Urlaub“ und „Mehr“. Orange Werte kannst du antippen und ändern, graue sind Messwerte.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/heizung.png" width="320" height="240" alt="Heizung: Temperatur, Betriebsart und was dein Regler sonst anbietet." loading="lazy"></div><figcaption>Heizung: Temperatur, Betriebsart und was dein Regler sonst anbietet.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/wert.png" width="320" height="240" alt="Werte ändern: unter der Zahl steht der erlaubte Bereich." loading="lazy"></div><figcaption>Werte ändern: unter der Zahl steht der erlaubte Bereich.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/wasser.png" width="320" height="240" alt="Warmwasser. Über 60 °C warnt das Display vor Verbrühung." loading="lazy"></div><figcaption>Warmwasser. Über 60 °C warnt das Display vor Verbrühung.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/urlaub.png" width="320" height="240" alt="Urlaub. Je nach Regler stehen hier auch Zeiträume." loading="lazy"></div><figcaption>Urlaub. Je nach Regler stehen hier auch Zeiträume.</figcaption></figure>
+</div>
+<h3>Mehr</h3>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/mehr1.png" width="320" height="240" alt="Heizkurve, Messwerte, Umfang der Menüs und Sprache." loading="lazy"></div><figcaption>Heizkurve, Messwerte, Umfang der Menüs und Sprache.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/mehr2.png" width="320" height="240" alt="Helligkeit, Abschalten des Bildschirms, Bild drehen und Raumsensor." loading="lazy"></div><figcaption>Helligkeit, Abschalten des Bildschirms, Bild drehen und Raumsensor.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/mehr3.png" width="320" height="240" alt="Handy, WLAN und Gateway, Fachmann-PIN und Zurücksetzen." loading="lazy"></div><figcaption>Handy, WLAN und Gateway, Fachmann-PIN und Zurücksetzen.</figcaption></figure>
+</div>
+<p>Die „Menü-Tiefe“ bestimmt, wie viele Einstellungen zu sehen sind: „Standard“ für den Alltag, „Erweitert“ mit Zeitprogramm und Heizkurve, „Fachmann“ mit allem. Mit einer PIN schützt du die Fachmann-Ebene.</p>
+</section>
+
+<section id="gross">
+<h2>Bedienen am 5-Zoll-Display</h2>
+<p>Links wechselst du zwischen den Bereichen. Es erscheint nur, was deine Anlage hat.</p>
+<figure class="large"><div class="screen"><img src="img/gross_start.png" width="800" height="480" alt="Startseite: jeder Heizkreis mit eigener Wunschtemperatur, darunter Warmwasser, Heizung und Solar. Antippen öffnet die Einzelheiten." loading="lazy"></div><figcaption>Startseite: jeder Heizkreis mit eigener Wunschtemperatur, darunter Warmwasser, Heizung und Solar. Antippen öffnet die Einzelheiten.</figcaption></figure>
+<figure class="large"><div class="screen"><img src="img/gross_kreis.png" width="800" height="480" alt="Ein Heizkreis: links die Themen, rechts die Einstellungen." loading="lazy"></div><figcaption>Ein Heizkreis: links die Themen, rechts die Einstellungen.</figcaption></figure>
+<figure class="large"><div class="screen"><img src="img/gross_anlage.png" width="800" height="480" alt="Anlage: Messwerte von Wärmeerzeuger, Solar und Regelung. Antippen öffnet die vollständige Liste." loading="lazy"></div><figcaption>Anlage: Messwerte von Wärmeerzeuger, Solar und Regelung. Antippen öffnet die vollständige Liste.</figcaption></figure>
+<h3>Verlauf</h3>
+<p>Der Knopf „Verlauf“ auf der Seite „Anlage“ zeigt Kurven über 24 Stunden oder 7 Tage, für die Anlage und für jeden Heizkreis.</p>
+<figure class="large"><div class="screen"><img src="img/gross_verlauf.png" width="800" height="480" alt="Außentemperatur, Vorlauf und Warmwasser. Lücken heißen, dass in der Zeit keine Werte kamen." loading="lazy"></div><figcaption>Außentemperatur, Vorlauf und Warmwasser. Lücken heißen, dass in der Zeit keine Werte kamen.</figcaption></figure>
+<p>Das Display zeichnet selbst auf. Nach einem Neustart beginnt der Verlauf von vorn.</p>
+<h3>Anzeige anpassen</h3>
+<p>Unter „Mehr“ &gt; „Anzeige“ blendest du Heizkreise und Teile der Anlage aus. An der Heizung ändert sich dadurch nichts. Unter „Namen der Heizkreise“ vergibst du eigene Namen wie „Erdgeschoss“.</p>
+</section>
+
+<section id="zeitprogramm">
+<h2>Zeitprogramm ändern</h2>
+<p>Das Zeitprogramm siehst du ab der Menü-Tiefe „Erweitert“ unter „Heizung“ &gt; „Zeitprogramm“, bei 5 Zoll im Heizkreis.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/tag.png" width="320" height="240" alt="Ein Tag mit seinen Schaltzeiten. Antippen öffnet eine Zeit, „+ Zeit“ legt eine neue an." loading="lazy"></div><figcaption>Ein Tag mit seinen Schaltzeiten. Antippen öffnet eine Zeit, „+ Zeit“ legt eine neue an.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/schaltzeit.png" width="320" height="240" alt="Uhrzeit mit den Pfeilen verschieben, Stufe durch Antippen wechseln, dann „Übernehmen“." loading="lazy"></div><figcaption>Uhrzeit mit den Pfeilen verschieben, Stufe durch Antippen wechseln, dann „Übernehmen“.</figcaption></figure>
+</div>
+<p>Erst „Speichern“ auf der Tagesseite schickt den Tag an den Regler.</p>
+<figure class="large"><div class="screen"><img src="img/gross_woche.png" width="800" height="480" alt="Auf 5 Zoll steht die ganze Woche neben dem gewählten Tag." loading="lazy"></div><figcaption>Auf 5 Zoll steht die ganze Woche neben dem gewählten Tag.</figcaption></figure>
+<figure class="large"><div class="screen"><img src="img/gross_kopieren.png" width="800" height="480" alt="Das Symbol mit den zwei Blättern kopiert einen Tag auf andere Tage." loading="lazy"></div><figcaption>Das Symbol mit den zwei Blättern kopiert einen Tag auf andere Tage.</figcaption></figure>
+<ul>
+<li>Wie viele Schaltzeiten möglich sind, gibt der Regler vor. Beim RC310 sind es 6 je Tag im Abstand von 15 Minuten.</li>
+<li>Mehrere Tage zu speichern dauert, weil jede Schaltzeit einzeln übertragen wird.</li>
+<li>Tagesleiste und Wochenansicht brauchen EMS-ESP ab Version 3.10 und einen passenden Regler.</li>
+</ul>
+</section>
+
+<section id="raumsensor">
+<h2>Raumsensor</h2>
+<p>Ein angeschlossener Sensor misst Temperatur und je nach Bauart die Luftfeuchte. Unterstützt werden DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 und BMP280. Das Display erkennt ihn von selbst.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/raumsensor.png" width="320" height="240" alt="Messwerte, Bauart und Abgleich des Sensors." loading="lazy"></div><figcaption>Messwerte, Bauart und Abgleich des Sensors.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/raumgeraet.png" width="320" height="240" alt="Auf Wunsch meldet sich das Display bei der Heizung als Raumgerät. Angeboten wird nur, was zum Regler passt." loading="lazy"></div><figcaption>Auf Wunsch meldet sich das Display bei der Heizung als Raumgerät. Angeboten wird nur, was zum Regler passt.</figcaption></figure>
+</div>
+<div class="table"><table>
+<thead><tr><th>Gerät</th><th>DHT oder DS18B20</th><th>I²C (SDA / SCL)</th><th>Stecker</th></tr></thead>
+<tbody>
+<tr><td>ESP32-2432S028</td><td>GPIO 27</td><td>27 / 22</td><td>CN1</td></tr>
+<tr><td>ESP32-8048S050C</td><td>GPIO 17</td><td>17 / 18</td><td>P4</td></tr>
+<tr><td>ES3R50T</td><td>GPIO 17</td><td>17 / 18</td><td>Extended Pins</td></tr>
+</tbody></table></div>
+<div class="note warn"><p><strong>Vor dem Anschließen nachmessen:</strong> Der Sensor bekommt 3,3 V. Sind Plus und Masse vertauscht, können Sensor und Display kaputtgehen.</p></div>
+<ul>
+<li>DHT und DS18B20 brauchen einen Widerstand von 4,7 bis 10 kΩ zwischen Datenleitung und 3,3 V. Auf fertigen Modulen ist er meist schon drauf.</li>
+<li>Setze den Sensor nicht hinter das Display, dessen Wärme verfälscht die Messung.</li>
+<li>Soll das Display die Temperatur an die Heizung geben, schalte im Gateway den Timeout für Raumgeräte ein. Sonst rechnet die Heizung bei einem Ausfall mit dem letzten Wert weiter.</li>
+</ul>
+</section>
+
+<section id="heizkurve">
+<h2>Lernende Heizkurve</h2>
+<p>Die Heizkurve legt fest, wie warm das Heizwasser bei welcher Außentemperatur wird. Zu hoch eingestellt kostet sie Energie, zu niedrig bleibt es kühl. Das Display prüft in ruhigen Nächten, ob sie zum Haus passt.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/heizkurve.png" width="320" height="240" alt="Nach einigen Nächten steht hier ein Vorschlag, den du selbst am Regler einstellst." loading="lazy"></div><figcaption>Nach einigen Nächten steht hier ein Vorschlag, den du selbst am Regler einstellst.</figcaption></figure>
+</div>
+<ul>
+<li>Es zählen Nächte zwischen 21 und 6 Uhr, in denen geheizt wird und die Raumtemperatur ruhig bleibt. Ab 5 Nächten gibt es einen Vorschlag.</li>
+<li>Die Thermostatventile im Raum mit dem Fühler müssen ganz offen sein. Sonst verdecken sie eine zu hohe Kurve.</li>
+<li>Am besten lernt das Display ohne Nachtabsenkung.</li>
+<li>Es verstellt nichts von selbst.</li>
+</ul>
+</section>
+
+<section id="stoerung">
+<h2>Störungen</h2>
+<p>Meldet die Heizung eine Störung, steht der Code auf der Startseite. Antippen erklärt häufige Codes in einfachen Worten.</p>
+<div class="shots">
+<figure class="small"><div class="screen"><img src="img/stoerung_start.png" width="320" height="240" alt="Der Code steht unter dem Tagesprogramm." loading="lazy"></div><figcaption>Der Code steht unter dem Tagesprogramm.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/stoerung.png" width="320" height="240" alt="Erklärung zum Code und was du tun kannst." loading="lazy"></div><figcaption>Erklärung zum Code und was du tun kannst.</figcaption></figure>
+</div>
+<p>Unbekannte Codes findest du in der Anleitung deiner Heizung. Die Erklärung ersetzt keinen Fachbetrieb. Bei Gasgeruch das Haus verlassen und von draußen den Notdienst rufen.</p>
+</section>
+
+<section id="browser">
+<h2>Einstellungen im Browser</h2>
+<p>Das Display hat eine eigene Seite für Handy und PC. Die Adresse steht unter „Mehr“ &gt; „Mit dem Handy öffnen“.</p>
+<div class="shots">
+<figure class="web"><img src="img/web_uebersicht.png" width="780" height="2088" alt="Übersicht mit den Werten der Heizung und der Verbindung." loading="lazy"><figcaption>Übersicht mit den Werten der Heizung und der Verbindung.</figcaption></figure>
+</div>
+<ul>
+<li>Hier änderst du WLAN, Gateway, Sensor, Anzeige und Firmware. Heizungswerte änderst du nur am Display.</li>
+<li>Das erste Passwort ist der Einrichtungscode vom Display. Lege unter „Gerät“ ein eigenes fest.</li>
+<li>Passwort vergessen? Am Display unter „Mehr“ &gt; „Webzugang“ zurücksetzen.</li>
+<li>Die Verbindung ist nicht verschlüsselt. Gib die Seite nicht ins Internet frei und nimm ein Passwort, das du sonst nirgends benutzt.</li>
+</ul>
+</section>
+
+<section id="update">
+<h2>Firmware aktualisieren</h2>
+<p>Öffne im Browser die Seite des Displays und dort „Gerät“. Es sucht selbst nach neuen Versionen und installiert sie nur, wenn du auf „Aktualisieren“ klickst.</p>
+<div class="shots">
+<figure class="web"><img src="img/web_update.png" width="716" height="1088" alt="„Stabil“ für den Alltag, „Entwicklung“ zum Testen neuer Funktionen." loading="lazy"><figcaption>„Stabil“ für den Alltag, „Entwicklung“ zum Testen neuer Funktionen.</figcaption></figure>
+</div>
+<ul>
+<li>Du kannst auch selbst eine Datei hochladen, auf Wunsch zusammen mit der <code>.md5</code> zur Prüfung. Nimm dafür die <code>.bin</code> <strong>ohne</strong> <code>-full</code> im Namen.</li>
+<li>Die Einstellungen bleiben erhalten.</li>
+<li>Startet das Display neu, bevor sich die neue Version bewährt hat, kehrt es zur alten zurück. Trenne es deshalb in den ersten 5 Minuten nicht vom Strom.</li>
+</ul>
+</section>
+
+<section id="schreibschutz">
+<h2>Schreibschutz</h2>
+<p>Die erste Version ändert nichts an echten Heizungen. Das ist in der Firmware fest eingebaut und lässt sich nicht versehentlich ausschalten. Bei jeder Änderung meldet das Display „Testbetrieb: nichts an die Heizung gesendet“.</p>
+<p>Der Grund: Das Senden ist bisher nur in der Simulation getestet. Freigegeben wird es, wenn es sich an echten Gateways bewährt hat.</p>
+</section>
+
+<section id="hilfe">
+<h2>Wenn etwas nicht geht</h2>
+<div class="table"><table>
+<thead><tr><th>Anzeige oder Verhalten</th><th>Abhilfe</th></tr></thead>
+<tbody>
+<tr><td>Bild steht auf dem Kopf</td><td>„↺ 180°“ antippen, siehe <a href="#drehen">Bild drehen</a>.</td></tr>
+<tr><td>Bild leer, gespiegelt oder falsche Farben</td><td>Beim 2,8-Zoll-Gerät BOOT 3 Sekunden halten, bis zu dreimal.</td></tr>
+<tr><td>„Kein WLAN“</td><td>Name und Passwort prüfen, das Netz muss 2,4 GHz haben. Nach 3 Minuten öffnet das Display wieder sein eigenes WLAN.</td></tr>
+<tr><td>„Gateway nicht erreichbar“</td><td>Adresse prüfen. Das Display versucht es von selbst weiter.</td></tr>
+<tr><td>„API-Schlüssel fehlt oder ist falsch“</td><td>Neu eintragen. Nach einer neuen Adresse verlangt ihn das Display immer.</td></tr>
+<tr><td>„EMS-ESP zu alt, nötig ist 3.7“</td><td>Zuerst das Gateway aktualisieren.</td></tr>
+<tr><td>„Testbetrieb“ bei jeder Änderung</td><td>Der <a href="#schreibschutz">Schreibschutz</a> ist an.</td></tr>
+<tr><td>Neue Firmware ist wieder weg</td><td>Das Display hat zu früh neu gestartet. Noch einmal installieren und 5 Minuten laufen lassen.</td></tr>
+<tr><td>Noch einmal ganz von vorn</td><td>„Mehr“ &gt; „Zurücksetzen“.</td></tr>
+</tbody></table></div>
+<p>Nichts davon hilft? Beschreibe das Problem <a href="https://github.com/beabel/EMS-RCxx/issues">auf GitHub</a>. Lass dabei Passwörter und API-Schlüssel weg.</p>
+</section>
+</main>
+</div>
+<footer>EMS-RCxx ist freie Software unter der <a href="https://github.com/beabel/EMS-RCxx/blob/main/LICENSE">GPL-3.0</a>. Es ist ein privates Projekt ohne Verbindung zu den Herstellern der Heizungen.<br><a href="https://github.com/beabel/EMS-RCxx">Quellcode und Dokumentation für Entwickler</a></footer>
+</body>
+</html>

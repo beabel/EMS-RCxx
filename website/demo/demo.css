@@ -1,0 +1,49 @@
+/* Farben wie in der Weboberfläche, siehe interface/src/style.css */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f5f6, #14191c);
+  --card: light-dark(#fff, #1e2529);
+  --text: light-dark(#1b2529, #e8edef);
+  --muted: light-dark(#56656c, #9aa9b0);
+  --line: light-dark(#d5dde0, #35414a);
+  --accent: light-dark(#0b6275, #6cc7da);
+  font: 16px/1.5 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 84rem; padding: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 1.5rem; line-height: 1.2; }
+h2 { font-size: 1.1rem; }
+a { color: var(--accent); }
+.lead { max-width: 46rem; }
+.hint { color: var(--muted); font-size: 0.875rem; }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 2rem; }
+header h1 span { font-weight: 400; }
+nav { display: flex; gap: 1.25rem; }
+nav a[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
+
+form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; }
+label { display: grid; gap: 0.25rem; font-size: 0.875rem; min-width: 0; }
+.check { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 1rem; }
+.check input { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
+select, button { font: inherit; min-height: 2.75rem; max-width: 100%; border-radius: 6px; padding: 0.4rem 0.8rem; }
+select { background: var(--card); color: inherit; border: 1px solid var(--muted); }
+button { font-weight: 600; background: none; color: var(--accent); border: 1px solid var(--accent); cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.bezel { justify-self: start; max-width: 100%; padding: 14px; border-radius: 12px; background: #0c0f11; border: 1px solid var(--line); }
+canvas { display: block; width: 100%; height: auto; background: #000; touch-action: none; user-select: none; cursor: pointer; }
+canvas.small { width: 640px; }
+@media (min-width: 44rem) {
+  canvas.small { image-rendering: pixelated; } /* genau doppelte Größe */
+}
+iframe { width: 100%; height: 34rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+@media (min-width: 68rem) {
+  main { grid-template-columns: minmax(0, 1fr) 25rem; }
+}

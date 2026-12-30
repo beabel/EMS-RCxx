@@ -37,3 +37,6 @@ compile_commands.json
 .DS_Store
 Thumbs.db
 *.log
+
+# Gebaute Live-Demo, siehe scripts/build_demo.py
+website/demo/build/

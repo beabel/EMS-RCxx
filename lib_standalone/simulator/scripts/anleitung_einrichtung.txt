@@ -1,0 +1,16 @@
+# Bilder für website/. Mit --new, 320x240
+shot einrichtung
+tap Bequem
+wait 300
+shot handy
+back
+tap 1. WLAN
+wait 2300
+shot wlan
+back
+tap 2. Gateway
+wait 300
+shot simulation
+tap Mit Gateway verbinden
+wait 300
+shot gateway

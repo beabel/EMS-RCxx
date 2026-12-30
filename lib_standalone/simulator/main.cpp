@@ -9,7 +9,7 @@
  * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
  * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten",
- * "turned 0|1" und "simulation 0|1" (erwartete Einstellung), "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
+ * "unmarked" (blendet den Hinweis "Simulation" aus), "turned 0|1" und "simulation 0|1" (erwartete Einstellung), "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
  * Endet mit Fehler, wenn ein Text fehlt. Bilder entstehen als PPM.
  */
 #include <lvgl.h>
@@ -36,91 +36,13 @@
 #include "app/remote_job.h"
 #include "hal/board.h"
 #include "plants.h"
+#include "services.h"
 #include "ui/logic/texts.h"
 #include "ui/ui.h"
 
+using namespace simulator;
+
 namespace {
-
-struct MemoryStore : app::SettingsStore {
-    app::Settings value;
-
-    app::Settings load() override {
-        return value;
-    }
-    bool save(const app::Settings & settings) override {
-        value = settings;
-        return true;
-    }
-};
-
-struct SimulatedNetwork : app::NetworkService {
-    app::SettingsStore & store;
-    uint32_t             scanEnds = 0;
-
-    explicit SimulatedNetwork(app::SettingsStore & settings)
-        : store(settings) {
-    }
-    app::NetworkState state() override {
-        app::NetworkState s;
-        s.connected   = store.load().wifiSsid[0] != '\0';
-        s.accessPoint = !s.connected;
-        snprintf(s.apSsid, sizeof(s.apSsid), "EMS-RCxx-4F2A");
-        snprintf(s.ip, sizeof(s.ip), "%s", s.connected ? "192.168.1.60" : "192.168.4.1");
-        s.rssi = -58;
-        return s;
-    }
-    bool startScan() override {
-        scanEnds = lv_tick_get() + 1500;
-        return true;
-    }
-    bool scanning() override {
-        return lv_tick_get() < scanEnds;
-    }
-    size_t networks(app::FoundNetwork * out, size_t max) override {
-        const app::FoundNetwork all[] = {{"Zuhause", -48, true}, {"Zuhause-Garten", -71, true}, {"Nachbar", -80, true}, {"Gäste", -82, false}};
-        size_t                  n     = 0;
-        for (; n < max && n < 4; n++) {
-            out[n] = all[n];
-        }
-        return n;
-    }
-};
-
-struct SimulatedCurve : app::CurveService {
-    core::CurveAdvice value;
-
-    core::CurveAdvice advice() override {
-        return value;
-    }
-    void show(int status) {
-        value        = core::CurveAdvice{};
-        value.status = static_cast<core::CurveAdvice::Status>(status);
-        value.nights = status == 0 ? 3 : 8;
-        if (value.status == core::CurveAdvice::Status::Suggest || value.status == core::CurveAdvice::Status::SwitchCurve) {
-            value.value    = core::CurveAdvice::Value::Design;
-            value.current  = 55;
-            value.proposed = 52;
-        }
-        if (value.status == core::CurveAdvice::Status::SwitchCurve || value.status == core::CurveAdvice::Status::NeedsCold || status == 0) {
-            value.reason = core::CurveAdvice::Reason::RoomControlled;
-        }
-    }
-};
-
-struct MemorySession : app::RemoteSessionStorage {
-    core::RemoteSession value;
-
-    bool save(const core::RemoteSession & session) override {
-        value = session;
-        return true;
-    }
-    void clear() override {
-        value = {};
-    }
-    core::RemoteSession load() override {
-        return value;
-    }
-};
 
 bool     flipped  = false; // zuletzt an das Display gemeldete Drehung
 bool     scripted = false;
@@ -187,27 +109,6 @@ struct Simulation {
         history.tick(clockMs, heating);
         ui::update();
         lv_timer_handler();
-    }
-
-    /// Erfundene Tage: kalte Nächte, Nachtabsenkung und eine Stunde ohne Verbindung
-    void recordHistory(int steps) {
-        for (int i = steps; i-- > 0;) {
-            const float hour  = fmodf(41 - i / 6.0f + 24 * 8, 24);
-            const float sun   = cosf((hour - 14) / 24 * 6.2832f);
-            const bool  night = hour >= 22 || hour < 5.5f;
-            float       values[app::History::kSeries];
-            std::fill(std::begin(values), std::end(values), NAN);
-            if (i < 60 || i > 66) {
-                values[app::History::Outdoor]  = 2 + 4 * sun + 2 * sinf(i / 200.0f);
-                values[app::History::HotWater] = 48 + 6 * cosf(i / 9.0f);
-                values[app::History::Flow]     = night ? 30 : 42 - 3 * sun;
-                for (int hc = 0; hc < 4; hc++) {
-                    values[app::History::Target + hc] = night ? 17.0f : 21.0f - hc;
-                    values[app::History::Room + hc]   = (night ? 19.4f : 20.8f) - hc + 0.3f * sinf(i / 7.0f);
-                }
-            }
-            history.push(values);
-        }
     }
 };
 
@@ -562,7 +463,7 @@ struct Runner {
                 sim.store.value.hiddenCircuits = static_cast<uint8_t>(std::stoi(rest, &next));
                 sim.store.value.hiddenParts    = static_cast<uint8_t>(std::stoi(rest.substr(next)));
             } else if (command == "history") {
-                sim.recordHistory(std::stoi(rest));
+                recordHistory(sim.history, std::stoi(rest));
             } else if (command == "turned") {
                 if (sim.store.value.flipped != atoi(rest.c_str()) || flipped != (sim.store.value.flipped != 0)) {
                     fail(line, "Bild ist nicht wie erwartet gedreht");
@@ -571,6 +472,9 @@ struct Runner {
                 if (sim.store.value.demo != atoi(rest.c_str())) {
                     fail(line, "Simulation ist nicht wie erwartet geschaltet");
                 }
+            } else if (command == "unmarked") { // Bilder für die Anleitung ohne den Hinweis "Simulation"
+                sim.store.value.demo = 0;
+                ui::rebuild();
             } else if (command == "screenoff") {
                 sim.store.value.screenOffMinutes = static_cast<uint8_t>(std::stoi(rest));
             } else {

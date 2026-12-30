@@ -1,0 +1,222 @@
+// Live-Demo: startet das Display als WebAssembly und verbindet es mit der Weboberfläche im Rahmen daneben.
+(() => {
+  const TEXTS = {
+    de: {
+      title: 'Live-Demo',
+      intro: 'Hier läuft die Oberfläche von EMS-RCxx im Browser. Die Heizung dahinter ist simuliert, alle Werte sind erfunden. Was du eingibst, bleibt in diesem Fenster und ist nach dem Neuladen weg.',
+      display: 'Display',
+      plant: 'Heizungsanlage',
+      offline: 'Gateway getrennt',
+      reset: 'Neu starten',
+      setup: 'Ersteinrichtung zeigen',
+      deviceTitle: 'Display',
+      deviceHint: 'Mit Maus oder Finger bedienen wie den Touchscreen. In der Ersteinrichtung gilt jedes WLAN-Passwort ab 8 Zeichen und jeder API-Key, bitte keine echten.',
+      licenses: 'Lizenzen',
+      webTitle: 'Weboberfläche',
+      webHint: 'So erscheint dasselbe Display im Browser. Änderungen wirken auf beiden Seiten. Zum erneuten Anmelden:',
+      loading: 'Die Demo wird geladen …',
+      failed: 'Die Demo lässt sich nicht starten. Sie braucht einen aktuellen Browser mit WebAssembly.',
+      living: 'Werte ändern sich mit der Zeit',
+      fixed: 'Feste Werte',
+      displays: { '320x240': '2,8 Zoll, ein Heizkreis', '800x480': '5 Zoll, ganze Anlage' },
+      plants: {
+        '-1': 'Gasheizung mit RC310, drei Heizkreise',
+        1: 'Gasheizung mit RC35',
+        2: 'Wärmepumpe mit UI800',
+        3: 'Junkers FW120, ohne Warmwasser',
+        4: 'RC310 in °F, Gateway auf Englisch',
+        5: 'Gasheizung mit CW100',
+        6: 'RC310 mit vier Heizkreisen und Solar',
+        7: 'Wärmepumpe mit UI800 und Solar'
+      }
+    },
+    en: {
+      title: 'live demo',
+      intro: 'This is the EMS-RCxx interface running in your browser. The heating system behind it is simulated and all values are made up. Whatever you enter stays in this window and is gone after a reload.',
+      display: 'Display',
+      plant: 'Heating system',
+      offline: 'Gateway disconnected',
+      reset: 'Restart',
+      setup: 'Show first-time setup',
+      deviceTitle: 'Display',
+      deviceHint: 'Use your mouse or finger like on the touchscreen. The first-time setup accepts any Wi-Fi password with 8 or more characters and any API key, please do not use real ones.',
+      licenses: 'Licenses',
+      webTitle: 'Web interface',
+      webHint: 'The same display as seen in a browser. Changes take effect on both sides. To log in again:',
+      loading: 'Loading the demo …',
+      failed: 'The demo cannot start. It needs a current browser with WebAssembly.',
+      living: 'Values change over time',
+      fixed: 'Fixed values',
+      displays: { '320x240': '2.8 inch, one heating circuit', '800x480': '5 inch, whole system' },
+      plants: {
+        '-1': 'Gas boiler with RC310, three heating circuits',
+        1: 'Gas boiler with RC35',
+        2: 'Heat pump with UI800',
+        3: 'Junkers FW120, no hot water',
+        4: 'RC310 in °F, gateway in English',
+        5: 'Gas boiler with CW100',
+        6: 'RC310 with four heating circuits and solar',
+        7: 'Heat pump with UI800 and solar'
+      }
+    }
+  };
+  const LIVING = -1; // Simulation der Firmware, alle anderen siehe lib_standalone/simulator/plants.h
+  const PLANTS = { '320x240': [1, 2, 3, 5, 4], '800x480': [6, 7, 1, 3, 5, 4] };
+
+  const $ = (id) => document.getElementById(id);
+  const wanted = new URLSearchParams(location.search).get('lang') ?? navigator.language.slice(0, 2);
+  const language = wanted === 'de' ? 'de' : 'en';
+  const text = TEXTS[language];
+  const canvas = $('screen');
+  const context = canvas.getContext('2d');
+  let current; // laufendes Display
+  let starts = 0;
+  let flipped = false; // Bild um 180° gedreht, die Berührung muss folgen
+
+  // --- Display ---
+
+  function loadScript(size) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = `build/display_${size}.js`;
+      script.onload = () => {
+        script.remove();
+        resolve(window.createDisplay);
+      };
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  }
+  const factories = {};
+
+  /** Startet ein Display. Mit "saved" behält es seine Einstellungen, wie nach einem Neustart. */
+  async function start({ fresh = false, saved } = {}) {
+    const number = ++starts;
+    const size = $('display').value;
+    current = undefined;
+    $('message').textContent = text.loading;
+    $('message').hidden = false;
+    try {
+      const create = await (factories[size] ??= loadScript(size));
+      const module = await create({
+        onBrightness: (percent) => {
+          canvas.style.filter = `brightness(${percent ? 0.4 + percent * 0.006 : 0})`;
+        },
+        onFlip: (value) => {
+          flipped = Boolean(value);
+          canvas.style.rotate = flipped ? '180deg' : '';
+        },
+        onRestart: () => {
+          if (current === display) void start({ saved: module.HEAPU8.slice(module._demo_settings(), module._demo_settings() + module._demo_settings_size()) });
+        }
+      });
+      if (number !== starts) return; // inzwischen wurde etwas anderes gewählt
+      const display = { module, cookie: '', width: module._demo_width(), height: module._demo_height() };
+      let settings = 0;
+      if (saved) {
+        settings = module._malloc(saved.length);
+        module.HEAPU8.set(saved, settings);
+      }
+      module.ccall('demo_start', null, ['number', 'number', 'string', 'number'], [Number($('plant').value), Number(fresh), language, settings]);
+      if (settings) module._free(settings);
+      module._demo_offline(Number($('offline').checked));
+      canvas.width = display.width;
+      canvas.height = display.height;
+      canvas.className = display.width < 400 ? 'small' : '';
+      current = display;
+
+      const code = module.ccall('demo_setup_code', 'string', [], []);
+      request(display, { post: true, path: '/api/login', body: JSON.stringify({ password: code }) });
+      $('code').textContent = code;
+      $('web').src = `build/web.html?lang=${language}&start=${number}`;
+      $('message').hidden = true;
+    } catch (error) {
+      console.error(error);
+      if (number === starts) $('message').textContent = text.failed;
+    }
+  }
+
+  function draw() {
+    if (current?.module._demo_step() && current) {
+      const { module, width, height } = current;
+      const at = module._demo_pixels();
+      context.putImageData(new ImageData(new Uint8ClampedArray(module.HEAPU8.buffer, at, width * height * 4), width, height), 0, 0);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function touch(event, down) {
+    if (!current) return;
+    const area = canvas.getBoundingClientRect();
+    const turn = (part) => (flipped ? 1 - part : part);
+    const x = Math.floor(turn((event.clientX - area.left) / area.width) * current.width);
+    const y = Math.floor(turn((event.clientY - area.top) / area.height) * current.height);
+    current.module._demo_touch(Math.max(0, Math.min(x, current.width - 1)), Math.max(0, Math.min(y, current.height - 1)), Number(down));
+  }
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    canvas.setPointerCapture(event.pointerId);
+    touch(event, true);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.buttons & 1) touch(event, true);
+  });
+  for (const name of ['pointerup', 'pointercancel']) canvas.addEventListener(name, (event) => touch(event, false));
+
+  // --- Weboberfläche ---
+
+  function request(display, { post, path, body }) {
+    const answer = display.module.ccall('demo_request', 'string', ['number', 'string', 'string', 'string'], [Number(post), path, display.cookie, body]);
+    const [status, cookie, ...rest] = answer.split('\n');
+    if (cookie) display.cookie = cookie.split(';')[0];
+    return { status: Number(status), body: rest.join('\n') };
+  }
+
+  function upload({ module, cookie }, { upload: data, md5 }) {
+    const at = module._malloc(data.byteLength);
+    module.HEAPU8.set(new Uint8Array(data), at);
+    const error = module.ccall('demo_upload', 'string', ['string', 'string', 'number', 'number'], [cookie, md5, at, data.byteLength]);
+    module._free(at);
+    return { status: error ? 400 : 200, body: JSON.stringify(error ? { error } : {}) };
+  }
+
+  addEventListener('message', (event) => {
+    if (event.source !== $('web').contentWindow || event.data?.demo !== 'request' || !current) return;
+    const answer = event.data.upload ? upload(current, event.data) : request(current, event.data);
+    event.source.postMessage({ demo: 'answer', id: event.data.id, ...answer }, '*');
+  });
+
+  // --- Seite ---
+
+  function fillPlants() {
+    const group = (label, ids) => {
+      const element = document.createElement('optgroup');
+      element.label = label;
+      element.append(...ids.map((id) => new Option(text.plants[id], id)));
+      return element;
+    };
+    $('plant').replaceChildren(group(text.living, [LIVING]), group(text.fixed, PLANTS[$('display').value]));
+  }
+
+  document.documentElement.lang = language;
+  document.title = `EMS-RCxx ${text.title}`;
+  for (const element of document.querySelectorAll('[data-text]')) element.textContent = text[element.dataset.text];
+  document.querySelector(`nav a[lang=${language}]`).setAttribute('aria-current', 'page');
+  $('licenses').href = `https://github.com/beabel/EMS-RCxx/blob/main/THIRD_PARTY_LICENSES${language === 'de' ? '' : '.en'}.md`;
+  $('web').title = text.webTitle;
+  canvas.setAttribute('aria-label', text.deviceTitle);
+  $('display').replaceChildren(...Object.entries(text.displays).map(([size, name]) => new Option(name, size)));
+  $('display').value = '800x480';
+  fillPlants();
+
+  $('display').addEventListener('change', () => {
+    fillPlants();
+    void start();
+  });
+  $('plant').addEventListener('change', () => void start());
+  $('offline').addEventListener('change', () => current?.module._demo_offline(Number($('offline').checked)));
+  $('reset').addEventListener('click', () => void start());
+  $('setup').addEventListener('click', () => void start({ fresh: true }));
+  void start();
+  requestAnimationFrame(draw);
+})();

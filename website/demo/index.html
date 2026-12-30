@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EMS-RCxx Live-Demo</title>
+    <meta name="description" content="EMS-RCxx im Browser ausprobieren, mit simulierter Heizung. Try EMS-RCxx in your browser with a simulated heating system." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="demo.css" />
+  </head>
+  <body>
+    <header>
+      <h1>EMS-RCxx <span data-text="title"></span></h1>
+      <nav>
+        <a href="?lang=de" lang="de" hreflang="de">Deutsch</a>
+        <a href="?lang=en" lang="en" hreflang="en">English</a>
+        <a href="../">Anleitung / Guide</a>
+        <a href="https://github.com/beabel/EMS-RCxx">GitHub</a>
+      </nav>
+    </header>
+    <p class="lead" data-text="intro"></p>
+
+    <form id="controls">
+      <label><span data-text="display"></span><select id="display"></select></label>
+      <label><span data-text="plant"></span><select id="plant"></select></label>
+      <label class="check"><input type="checkbox" id="offline" /><span data-text="offline"></span></label>
+      <button type="button" id="reset" data-text="reset"></button>
+      <button type="button" id="setup" data-text="setup"></button>
+    </form>
+
+    <main>
+      <section class="device">
+        <h2 data-text="deviceTitle"></h2>
+        <div class="bezel"><canvas id="screen" width="800" height="480"></canvas></div>
+        <p id="message" role="status" data-text="loading"></p>
+        <p class="hint" data-text="deviceHint"></p>
+      </section>
+      <section class="web">
+        <h2 data-text="webTitle"></h2>
+        <iframe id="web"></iframe>
+        <p class="hint"><span data-text="webHint"></span> <code id="code"></code></p>
+      </section>
+    </main>
+    <footer class="hint">EMS-RCxx, GPL-3.0. <a id="licenses" data-text="licenses"></a></footer>
+    <noscript>Die Demo braucht JavaScript. This demo needs JavaScript.</noscript>
+    <script src="demo.js"></script>
+  </body>
+</html>

@@ -1,0 +1,27 @@
+# Bilder für website/. Anlage -1, 800x480. Die Namen der Heizkreise setzt scripts/build_guide_images.py davor
+unmarked
+wait 9000
+shot gross_start
+tap Anlage
+wait 6000
+shot gross_anlage
+tap Verlauf
+wait 300
+history 1008
+wait 500
+shot gross_verlauf
+back
+level 1
+tap Start
+wait 500
+at 200 60
+wait 5000
+shot gross_kreis
+tap Zeitprogramm
+wait 1000
+at 570 240
+wait 2500
+shot gross_woche
+at 148 442
+wait 400
+shot gross_kopieren

@@ -62,7 +62,7 @@ Die MD5-Summe erkennt beschädigte Dateien, aber keine gefälschten. Beim Weg ü
 ### Release anlegen
 
 1. Version in `src/version.h` setzen, alle drei Boards bauen.
-2. `python scripts/build_release.py` legt die Dateien in `.pio/release/` ab.
+2. `python scripts/build_release.py` legt die Dateien in `.pio/release/` ab. Die `-full.bin` ist für die erste Installation per USB ab Adresse `0x0`, das Display bietet sie nicht als Update an.
 3. Release auf GitHub mit allen Dateien aus diesem Ordner anlegen:
 
 | Kanal | Version | Tag | Art |

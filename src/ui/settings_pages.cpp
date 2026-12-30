@@ -124,7 +124,7 @@ void flipScreen() {
 void addFlipButton(lv_obj_t * root) {
     lv_obj_t * flip = button(root, "", [](lv_event_t *) { flipScreen(); }, nullptr);
     lv_label_set_text_fmt(lv_obj_get_child(flip, 0), "%s 180°", icon::kReset);
-    lv_obj_set_size(flip, metrics().header * 9 / 4, metrics().header);
+    lv_obj_set_size(flip, metrics().header * 2, metrics().header);
     lv_obj_align(flip, LV_ALIGN_TOP_RIGHT, 0, 0);
 }
 

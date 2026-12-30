@@ -4,7 +4,9 @@
 
 Touch display for operating a heating system through the REST API of an existing [EMS-ESP32](https://github.com/emsesp/EMS-ESP32) gateway.
 
-**Status:** In development. The firmware runs on the 2.8" display, the 5" boards have not been tried on real hardware yet. The write protection `TEST_SAFE_MODE` is on: changes are shown but not sent to the heating system.
+**Status:** First version. The firmware runs on the 2.8" display, the 5" boards have not been tried on real hardware yet. The write protection `TEST_SAFE_MODE` is on: changes are shown but not sent to the heating system.
+
+Ready-made firmware is available under [Releases](https://github.com/beabel/EMS-RCxx/releases), the illustrated guide is in [`website/en/`](website/en/index.html).
 
 ## Boards
 
@@ -32,7 +34,9 @@ npm ci
 npm run dev                           # web interface in the browser, see docs/WEB_INTERFACE.en.md
 ```
 
-The simulator is then located at `.pio/build/<environment>/program`.
+`python scripts/build_demo.py` builds the live demo for the browser. It also needs [Emscripten](https://emscripten.org/docs/getting_started/downloads.html). Afterwards `website/demo/index.html` runs with a double-click or on any web space. Display and web interface are the real ones, only the heating system is simulated. GitHub Pages publishes `website/` on every change to `main` (`.github/workflows/website.yml`) once “GitHub Actions” is selected as the source under “Settings” > “Pages”.
+
+The simulator is located at `.pio/build/<environment>/program`.
 
 Setup, trying it without a gateway and troubleshooting are described in [docs/SETUP_AND_USAGE.en.md](docs/SETUP_AND_USAGE.en.md).
 
@@ -59,6 +63,7 @@ The script `gateway_auslesen.py` in the same folder uses them to read the real g
 | `locales/` | texts of all languages for display and web interface, see [docs/USER_INTERFACE.en.md](docs/USER_INTERFACE.en.md#languages) |
 | `scripts/` | builds the web interface and the texts of all languages before the firmware, generates the fonts, collects the files for a release |
 | `lib_standalone/` | simulator and mocks for the PC |
+| `website/` | website: illustrated guide in German and English, live demo. Runs on any web space. `scripts/build_guide_images.py` creates the pictures from the simulator |
 | `test/` | unit tests and live test |
 
 ## Documentation in two languages
