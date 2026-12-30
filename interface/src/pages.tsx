@@ -22,28 +22,38 @@ function SensorRow({ sensor }: Pick<Status, 'sensor'>) {
   return sensor.temperature === undefined ? null : <Row label={t('sensor')}>{t(`use_${sensor.use}`, sensor.profile || 'RC')}</Row>;
 }
 
+/** Meldet der Heizkreis des Displays keine Raumtemperatur, zählt wie am Display der eigene Sensor. Er misst in °C. */
+function roomValue(room: number | undefined, { sensor, system }: Status) {
+  if (room !== undefined || sensor.temperature === undefined) return room;
+  return system?.fahrenheit ? sensor.temperature * 1.8 + 32 : sensor.temperature;
+}
+
 /** Displays für die ganze Anlage: alle Heizkreise und Anlagenteile, die nicht abgewählt sind */
 function PlantOverview({ overview, status, settings, degree }: { overview: Overview; status: Status; settings: Settings; degree: string }) {
   const { circuits, hotWater, generator, solar } = overview;
   return (
     <>
       <div className="cards">
-        {circuits.map((circuit) => (
-          <Card key={circuit.id} title={circuitTitle(settings, circuit.id)}>
-            <div className="values">
-              <Value main label={t('room')}>
-                {number(circuit.room, degree)}
-              </Value>
-              <Value label={t('target')}>{number(circuit.target, degree)}</Value>
-              {circuit.humidity !== undefined && <Value label={t('humidity')}>{number(circuit.humidity, '%', 0)}</Value>}
-            </div>
-            <dl>
-              <Row label={t('mode')}>{circuit.mode || t('unknown')}</Row>
-              {circuit.vacation && <Row label={t('part_4')}>{yesNo(true)}</Row>}
-              {circuit.id === status.circuit && <SensorRow sensor={status.sensor} />}
-            </dl>
-          </Card>
-        ))}
+        {circuits.map((circuit) => {
+          const own = circuit.id === status.circuit;
+          const humidity = circuit.humidity ?? (own ? status.sensor.humidity : undefined);
+          return (
+            <Card key={circuit.id} title={circuitTitle(settings, circuit.id)}>
+              <div className="values">
+                <Value main label={t('room')}>
+                  {number(own ? roomValue(circuit.room, status) : circuit.room, degree)}
+                </Value>
+                <Value label={t('target')}>{number(circuit.target, degree)}</Value>
+                {humidity !== undefined && <Value label={t('humidity')}>{number(humidity, '%', 0)}</Value>}
+              </div>
+              <dl>
+                <Row label={t('mode')}>{circuit.mode || t('unknown')}</Row>
+                {circuit.vacation && <Row label={t('part_4')}>{yesNo(true)}</Row>}
+                {own && <SensorRow sensor={status.sensor} />}
+              </dl>
+            </Card>
+          );
+        })}
       </div>
       <div className="cards">
         {hotWater && (
@@ -107,7 +117,7 @@ export function StatusPage({ status, settings }: PageProps) {
           <Card title={circuitTitle(settings, status.circuit)}>
             <div className="values">
               <Value main label={t('room')}>
-                {number(home.room, degree)}
+                {number(roomValue(home.room, status), degree)}
               </Value>
               <Value label={t('target')}>{number(home.target, degree)}</Value>
               <Value label={t('outdoor')}>{number(home.outdoor, degree)}</Value>

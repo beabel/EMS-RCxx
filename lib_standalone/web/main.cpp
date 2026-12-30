@@ -89,6 +89,9 @@ class Heating : public app::HeatingService {
             strcpy(v.mode, hc == 2 ? "eco" : "auto");
             v.vacation = hc == 3;
         }
+        if (hc == 3) { // ohne Raumgerät, hier zählt der Sensor des Displays
+            v.room = v.humidity = NAN;
+        }
         return v;
     }
     bool system(core::SystemInfo & out) override {
