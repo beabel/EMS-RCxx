@@ -9,6 +9,7 @@
 
 #include "MockEmsEspRestServer.h"
 #include "app/heating_service_impl.h"
+#include "app/time_server.h"
 
 using namespace app;
 using core::ApiStatus;
@@ -548,6 +549,44 @@ void test_clock_only_from_synchronized_gateway() {
     }
 }
 
+void test_time_server_of_the_gateway() {
+    Plant plant;
+    plant.run(3000);
+    TEST_ASSERT_EQUAL_STRING("", plant.service.gatewayTimeServer()); // Abschnitt "ntp" fehlt
+
+    plant.gateway.ntp = R"("enabled":true,"server":"fritz.box")";
+    plant.run(HeatingServiceImpl::kDiscoverMs + 1000);
+    TEST_ASSERT_EQUAL_STRING("fritz.box", plant.service.gatewayTimeServer());
+
+    plant.gateway.offline = -1; // ohne Verbindung bleibt er bekannt
+    plant.run(HeatingServiceImpl::kDiscoverMs + 1000);
+    TEST_ASSERT_EQUAL_STRING("fritz.box", plant.service.gatewayTimeServer());
+    plant.gateway.offline = 0;
+
+    plant.gateway.ntp = R"("enabled":false,"server":"fritz.box")";
+    plant.run(HeatingServiceImpl::kDiscoverMs + 1000);
+    TEST_ASSERT_EQUAL_STRING("", plant.service.gatewayTimeServer());
+}
+
+void test_choice_of_time_servers() {
+    const auto check = [](const char * own, const char * gateway, const char * first, const char * second) {
+        const app::TimeServers servers = app::chooseTimeServers(own, gateway);
+        TEST_ASSERT_EQUAL_STRING(first, servers.first);
+        TEST_ASSERT_EQUAL_STRING(second, servers.second);
+    };
+    check("", "", "pool.ntp.org", "");
+    check("", "pool.ntp.org", "pool.ntp.org", "");
+    check("", "time.google.com", "time.google.com", "pool.ntp.org");
+    check("", "http://x/", "pool.ntp.org", ""); // unbrauchbarer Eintrag im Gateway
+    check("192.0.2.1", "time.google.com", "192.0.2.1", ""); // der eigene gilt allein
+
+    TEST_ASSERT_FALSE(app::validTimeServer(""));
+    TEST_ASSERT_FALSE(app::validTimeServer("a b"));
+    TEST_ASSERT_FALSE(app::validTimeServer("host:123"));
+    TEST_ASSERT_TRUE(app::validTimeServer(std::string(63, 'a').c_str()));
+    TEST_ASSERT_FALSE(app::validTimeServer(std::string(64, 'a').c_str()));
+}
+
 void test_write_is_blocked_in_safe_mode() {
     Plant plant(core::WritePolicy::TestEntitiesOnly);
     plant.run(3000);
@@ -694,6 +733,8 @@ void run_connection_tests() {
     RUN_TEST(test_refreshing_a_list_spares_the_gateway);
     RUN_TEST(test_huge_or_nested_answer_is_an_error);
     RUN_TEST(test_clock_only_from_synchronized_gateway);
+    RUN_TEST(test_time_server_of_the_gateway);
+    RUN_TEST(test_choice_of_time_servers);
     RUN_TEST(test_write_reaches_gateway_once_and_is_read_back);
     RUN_TEST(test_week_program_is_read_when_available);
     RUN_TEST(test_changed_target_is_temporary_only_where_the_controller_can);

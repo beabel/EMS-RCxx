@@ -60,7 +60,7 @@
 <ul>
 <li>The display reads the values every few seconds through the interface of the gateway. No cloud is involved.</li>
 <li>The thermostat of the heating system stays in charge. If the display fails, the system keeps heating with its own settings.</li>
-<li>The display uses the internet for the time of day and when you look for new firmware.</li>
+<li>The display gets the time from the time server entered in the gateway, otherwise from pool.ntp.org. Under “More” &gt; “Time server” you can enter your own, for example your router. Apart from that it only uses the internet when you look for new firmware.</li>
 <li>WiFi password and API key stay in the display and are never shown again.</li>
 </ul>
 </section>
@@ -164,7 +164,8 @@
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/mehr1.png" width="320" height="240" alt="Heating curve, readings, menu level and language." loading="lazy"></div><figcaption>Heating curve, readings, menu level and language.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/mehr2.png" width="320" height="240" alt="Brightness, standby and rotate screen." loading="lazy"></div><figcaption>Brightness, standby and rotate screen.</figcaption></figure>
-<figure class="small"><div class="screen"><img src="img/mehr3.png" width="320" height="240" alt="Room sensor, phone, WiFi and gateway and system. Expert PIN and “Reset” are on the last page." loading="lazy"></div><figcaption>Room sensor, phone, WiFi and gateway and system. Expert PIN and “Reset” are on the last page.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/mehr3.png" width="320" height="240" alt="Room sensor, phone, WiFi and gateway, and time server." loading="lazy"></div><figcaption>Room sensor, phone, WiFi and gateway, and time server.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/mehr4.png" width="320" height="240" alt="System, expert PIN and reset." loading="lazy"></div><figcaption>System, expert PIN and reset.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/system.png" width="320" height="240" alt="System: versions, connection and values of the display. The update is here too." loading="lazy"></div><figcaption>System: versions, connection and values of the display. The update is here too.</figcaption></figure>
 </div>
 <p>The top right corner of the home page shows the connection: the WiFi symbol and “EMS” for the gateway. Green means connected, yellow connecting or weak signal, red with a cross not reachable, grey not set up or currently unknown. Tap it to open “System”.</p>
@@ -211,6 +212,7 @@
 <section id="room-sensor">
 <h2>Room sensor</h2>
 <p>A connected sensor measures temperature and, depending on the type, humidity. DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 and BMP280 are supported. The display detects it by itself.</p>
+<p>By default the readings are only shown. Under "More" &gt; "Room sensor" &gt; "Use for the heating" the display reports them to the heating system as a room unit. The line shows the current state: "Display only" or, for example, "as RC100H". While the display reports to the heating system, the start page shows this in green as well.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/raumsensor.png" width="320" height="240" alt="Readings, type and adjustment of the sensor." loading="lazy"></div><figcaption>Readings, type and adjustment of the sensor.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/raumgeraet.png" width="320" height="240" alt="If you like, the display acts as a room unit for the heating system. It only offers what fits the thermostat." loading="lazy"></div><figcaption>If you like, the display acts as a room unit for the heating system. It only offers what fits the thermostat.</figcaption></figure>

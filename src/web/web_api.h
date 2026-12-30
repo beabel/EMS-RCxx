@@ -14,6 +14,7 @@
 #include "app/curve_service.h"
 #include "app/heating_service.h"
 #include "app/network.h"
+#include "app/remote_service.h"
 #include "app/settings.h"
 #include "app/updater.h"
 #include "hal/board.h"
@@ -41,7 +42,11 @@ struct RoomReading {
     float        humidity    = NAN; ///< %, NAN = kein gültiger Wert oder Sensor ohne Feuchte
     const char * health      = "off"; ///< off, notFound, ok, failed oder implausible
     const char * model       = ""; ///< erkannte Bauart
+    const char * use         = "display"; ///< display (nur Anzeige), heating (meldet als profile) oder busy (startet oder endet)
+    char         profile[16] = {}; ///< Raumgerät, als das sich das Display meldet, z. B. "RC100H"
 };
+/// Trägt use und profile ein. nullptr: kein Fernthermostat
+void addSensorUse(RoomReading & out, app::RemoteService * remote);
 using RoomSource = RoomReading (*)(); ///< aus jedem Task erlaubt
 
 struct Request {

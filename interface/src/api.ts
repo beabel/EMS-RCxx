@@ -43,8 +43,8 @@ export interface Status {
   localTime: number;
   circuit: number;
   link: Link;
-  network: { ssid: string; connected: boolean; accessPoint: boolean; ip: string; rssi: number };
-  sensor: { health: 'off' | 'notFound' | 'ok' | 'failed' | 'implausible'; model: string; temperature?: number; humidity?: number };
+  network: { ssid: string; connected: boolean; accessPoint: boolean; ip: string; rssi: number; timeServer: string; timeAnswered: boolean };
+  sensor: { health: 'off' | 'notFound' | 'ok' | 'failed' | 'implausible'; model: string; temperature?: number; humidity?: number; use: 'display' | 'heating' | 'busy'; profile: string };
   system?: {
     version: string;
     writable: boolean;
@@ -65,6 +65,8 @@ export interface Settings {
   gatewayHost: string;
   gatewayKeySet: boolean;
   timezone: string;
+  /** eigener Zeitserver, leer = automatisch */
+  timeServer: string;
   circuit: number;
   sensor: number;
   sensorDataPin: number;

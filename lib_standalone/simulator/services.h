@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <string>
 
@@ -19,6 +20,7 @@
 #include "app/network.h"
 #include "app/remote_job.h"
 #include "app/settings.h"
+#include "app/time_server.h"
 #include "app/updater.h"
 #include "hal/board.h"
 #include "version.h"
@@ -53,6 +55,9 @@ struct SimulatedNetwork : app::NetworkService {
         snprintf(s.apSsid, sizeof(s.apSsid), "EMS-RCxx-4F2A");
         snprintf(s.ip, sizeof(s.ip), "%s", s.connected ? "192.168.1.60" : s.accessPoint ? "192.168.4.1" : "");
         s.rssi = s.connected ? rssi : int8_t{0};
+        const app::Settings settings = store.load();
+        snprintf(s.timeServer, sizeof(s.timeServer), "%s", app::chooseTimeServers(settings.timeServer, "time.example").first);
+        s.timeAnswered = s.connected && strcmp(settings.timeServer, "falsch.example") != 0;
         return s;
     }
     bool startScan() override {

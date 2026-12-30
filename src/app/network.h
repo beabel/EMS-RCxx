@@ -15,6 +15,8 @@ struct NetworkState {
     char   apSsid[33]  = {};
     char   ip[16]      = {}; ///< Adresse, unter der die Weboberfläche erreichbar ist
     int8_t rssi        = 0;  ///< dBm
+    char   timeServer[64] = {}; ///< Zeitserver, der die Uhr stellt oder gerade gefragt wird
+    bool   timeAnswered   = false; ///< Er hat geantwortet, seit er eingestellt ist
 };
 
 struct FoundNetwork {

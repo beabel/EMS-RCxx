@@ -144,6 +144,7 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     session_.hc         = hc;
     session_.humidity   = chosen->humidity;
     session_.fahrenheit = available.fahrenheit;
+    snprintf(session_.profile, sizeof(session_.profile), "%s", chosen->name);
 
     // Ohne gesicherten Ausgangswert wird nichts geschrieben. Er kommt vor dem ersten Schreiben in den
     // dauerhaften Speicher, damit auch ein Stromausfall mitten im Start rückgängig gemacht werden kann.

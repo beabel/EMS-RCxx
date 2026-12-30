@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "app/time_server.h"
 #include "ui/logic/view_rules.h"
 #include "version.h"
 
@@ -473,6 +474,16 @@ int WebApi::changePassword(const Request & request, JsonDocument & in, JsonDocum
 
 // --- Status ---
 
+void addSensorUse(RoomReading & out, app::RemoteService * remote) {
+    using State = core::RemoteThermostatController::State;
+    if (remote == nullptr) {
+        return;
+    }
+    const State state = remote->state();
+    out.use           = remote->busy() || state == State::Stopping ? "busy" : state == State::Active ? "heating" : "display";
+    remote->profile(out.profile, sizeof(out.profile));
+}
+
 int WebApi::status(JsonDocument & out) {
     const app::Settings     settings = settings_.load();
     const app::NetworkState net      = network_.state();
@@ -495,9 +506,14 @@ int WebApi::status(JsonDocument & out) {
     network["ip"]          = copy(net.ip);
     network["rssi"]        = net.rssi;
 
+    network["timeServer"]   = copy(net.timeServer);
+    network["timeAnswered"] = net.timeAnswered;
+
     JsonObject sensor = out["sensor"].to<JsonObject>();
     sensor["health"]  = room.health;
     sensor["model"]   = room.model;
+    sensor["use"]     = room.use;
+    sensor["profile"] = copy(room.profile);
     setNumber(sensor, "temperature", room.temperature);
     setNumber(sensor, "humidity", room.humidity);
 
@@ -618,6 +634,7 @@ int WebApi::readSettings(JsonDocument & out) {
     out["gatewayHost"]       = copy(settings.gatewayHost);
     out["gatewayKeySet"]     = settings.gatewayKey[0] != '\0';
     out["timezone"]          = copy(settings.timezone);
+    out["timeServer"]        = copy(settings.timeServer);
     out["circuit"]           = settings.circuit;
     out["sensor"]            = static_cast<uint8_t>(settings.sensor);
     out["sensorDataPin"]     = settings.sensorDataPin;
@@ -693,6 +710,12 @@ int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
     }
     if (text) {
         copyText(next.timezone, text);
+    }
+    if (!readField(in, "timeServer", sizeof(next.timeServer) - 1, text) || (text && text[0] && !app::validTimeServer(text))) {
+        return fail(out, 400, "timeServer");
+    }
+    if (text) {
+        copyText(next.timeServer, text); // leer = automatisch
     }
 
     core::SystemInfo info;

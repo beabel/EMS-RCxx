@@ -167,8 +167,40 @@ struct FakeUpdater : app::Updater {
     }
 };
 
+struct FakeRemote : app::RemoteService {
+    using State  = core::RemoteThermostatController::State;
+    State now    = State::Off;
+    bool  isBusy = false;
+
+    void requestOptions() override {
+    }
+    bool options(core::RemoteOptions &) override {
+        return false;
+    }
+    bool start(const char *, bool) override {
+        return false;
+    }
+    void stop() override {
+    }
+    State state() override {
+        return now;
+    }
+    void profile(char * out, size_t size) override {
+        snprintf(out, size, "%s", now == State::Off ? "" : "RC100H");
+    }
+    core::RemoteResult result() override {
+        return core::RemoteResult::Ok;
+    }
+    bool busy() override {
+        return isBusy;
+    }
+};
+FakeRemote * currentRemote = nullptr;
+
 web::RoomReading noRoom() {
-    return {};
+    web::RoomReading room;
+    web::addSensorUse(room, currentRemote);
+    return room;
 }
 
 /// Ein Display mit gespeicherten Geheimnissen und ein Browser, der sich das Cookie merkt
@@ -356,6 +388,19 @@ void test_new_address_needs_key_again() {
     TEST_ASSERT_EQUAL_STRING("", f.store.value.wifiPassword); // gehörte zum alten Netz
 }
 
+void test_time_server_can_be_set_and_cleared() {
+    Fixture f;
+    f.login();
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"timeServer":"fritz.box"})"));
+    TEST_ASSERT_EQUAL_STRING("fritz.box", f.store.value.timeServer);
+    f.get("/api/settings");
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("timeServer":"fritz.box")"));
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"brightness":50})"));
+    TEST_ASSERT_EQUAL_STRING("fritz.box", f.store.value.timeServer);
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"timeServer":""})"));
+    TEST_ASSERT_EQUAL_STRING("", f.store.value.timeServer);
+}
+
 void test_invalid_settings_change_nothing() {
     Fixture f;
     f.login();
@@ -372,6 +417,8 @@ void test_invalid_settings_change_nothing() {
         R"({"circuit":1,"gatewayKey":"a\r\nX: y"})",
         longKey,
         R"({"circuit":1,"timezone":""})",
+        R"({"circuit":1,"timeServer":"http://zeit"})",
+        R"({"circuit":1,"timeServer":null})",
         R"({"circuit":1,"sensor":7})",
         R"({"circuit":1,"sensorDataPin":21})",
         R"({"circuit":1,"temperatureOffset":5.1})",
@@ -428,6 +475,28 @@ void test_view_and_names_on_large_display() {
     constexpr int cyrillic = 400;
 #endif
     TEST_ASSERT_EQUAL(cyrillic, f.post("/api/settings", R"({"circuitNames":["Кухня","","","","","","",""]})"));
+}
+
+void test_status_tells_whether_the_sensor_controls_the_heating() {
+    Fixture    f;
+    FakeRemote remote;
+    f.login();
+    const auto expect = [&f](const char * text) {
+        TEST_ASSERT_EQUAL(200, f.get("/api/status"));
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, f.last.body.find(text), f.last.body.c_str());
+    };
+    currentRemote = nullptr; // Build oder Betriebsart ohne Fernthermostat
+    expect(R"("use":"display","profile":"")");
+    currentRemote = &remote;
+    expect(R"("use":"display","profile":"")");
+    remote.isBusy = true;
+    expect(R"("use":"busy","profile":"")");
+    remote.isBusy = false;
+    remote.now    = FakeRemote::State::Active;
+    expect(R"("use":"heating","profile":"RC100H")");
+    remote.now = FakeRemote::State::Stopping;
+    expect(R"("use":"busy")");
+    currentRemote = nullptr;
 }
 
 void test_small_display_has_no_view() {
@@ -784,9 +853,11 @@ void run_web_tests() {
     RUN_TEST(test_change_password);
     RUN_TEST(test_empty_secret_keeps_and_null_deletes);
     RUN_TEST(test_new_address_needs_key_again);
+    RUN_TEST(test_time_server_can_be_set_and_cleared);
     RUN_TEST(test_invalid_settings_change_nothing);
     RUN_TEST(test_valid_settings_are_reported_once);
     RUN_TEST(test_view_and_names_on_large_display);
+    RUN_TEST(test_status_tells_whether_the_sensor_controls_the_heating);
     RUN_TEST(test_small_display_has_no_view);
     RUN_TEST(test_status_without_values);
     RUN_TEST(test_firmware_must_match_board);

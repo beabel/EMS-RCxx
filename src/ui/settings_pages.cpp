@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "app/time_server.h"
 #include "hal/board.h"
 #include "ui/logic/view_rules.h"
 #include "ui/logic/texts.h"
@@ -558,9 +559,71 @@ class CircuitPage : public RowsPage {
     uint32_t known_    = 0;
 };
 
+/// Zeitserver des Gateways oder ein eigener. Der Hinweis zeigt, wer die Uhr gerade stellt.
+class TimeServerPage : public RowsPage {
+  public:
+    void build(lv_obj_t * root) override {
+        state_ = services().network.state();
+        own_   = services().settings.load().timeServer[0];
+        RowsPage::build(root);
+    }
+    void tick() override {
+        const app::NetworkState now = services().network.state();
+        const bool              own = services().settings.load().timeServer[0];
+        if (own != own_ || now.connected != state_.connected || now.timeAnswered != state_.timeAnswered || strcmp(now.timeServer, state_.timeServer) != 0) {
+            rebuild();
+        }
+    }
+
+  protected:
+    void title(char * out, size_t size) override {
+        snprintf(out, size, "%s", tr(Text::TimeServer));
+    }
+    void note(char * out, size_t size) override {
+        const int used = snprintf(out, size, "%s", tr(Text::TimeServerNote));
+        if (state_.connected && used > 0 && static_cast<size_t>(used) + 1 < size) {
+            out[used] = '\n';
+            snprintf(out + used + 1, size - used - 1, tr(state_.timeAnswered ? Text::TimeServerOk : Text::TimeServerWait), state_.timeServer);
+        }
+    }
+    size_t count() override {
+        return 2;
+    }
+    void row(size_t index, Row & out) override {
+        snprintf(out.label, sizeof(out.label), "%s", tr(index ? Text::TimeServerOwn : Text::TimeServerAuto));
+        out.selected = own_ == (index == 1);
+        if (index) {
+            snprintf(out.value, sizeof(out.value), "%s", services().settings.load().timeServer);
+        }
+    }
+    void tapped(size_t index) override {
+        if (index == 0) {
+            store("");
+            return;
+        }
+        push(makeKeyboardPage(tr(Text::TimeServerOwn), services().settings.load().timeServer, sizeof(app::Settings::timeServer) - 1, false, [](const char * name) {
+            if (name[0] && !app::validTimeServer(name)) {
+                toast(tr(Text::TimeServerInvalid), color::kWarning);
+            } else {
+                store(name);
+            }
+        }));
+    }
+
+  private:
+    static void store(const char * name) {
+        app::Settings settings = services().settings.load();
+        snprintf(settings.timeServer, sizeof(settings.timeServer), "%s", name);
+        saveSettings(settings);
+    }
+
+    app::NetworkState state_;
+    bool              own_ = false;
+};
+
 class SettingsPage : public RowsPage {
   protected:
-    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Standby, Flip, Setup, Web, WebReset, Pin, System, Reset };
+    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Standby, Flip, Setup, Web, WebReset, Pin, System, Reset, TimeServer };
 
     void title(char * out, size_t size) override {
         snprintf(out, size, "%s", tr(Text::More));
@@ -570,7 +633,7 @@ class SettingsPage : public RowsPage {
     }
     size_t count() override {
         count_ = 0;
-        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Standby, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::System, Entry::Pin, Entry::Reset}) {
+        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Standby, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::TimeServer, Entry::System, Entry::Pin, Entry::Reset}) {
             const bool missing = (entry == Entry::Language && kLanguageCount < 2) || (entry == Entry::Curve && !services().curve) || (entry == Entry::History && !services().history) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
                                  || (kLarge ? entry == Entry::Values : entry == Entry::View || entry == Entry::Names);
             if (!missing) {
@@ -618,11 +681,18 @@ class SettingsPage : public RowsPage {
         case Entry::Flip:
             return fill(icon::kReset, tr(Text::FlipScreen), s.flipped ? "180°" : "0°");
         case Entry::Remote:
-            return fill(icon::kRemote, tr(Text::RoomSensor));
+            if (!sensorUse(text, sizeof(text)) && kLarge) {
+                text[0] = '\0'; // in zwei Spalten ist nur Platz für die Ausnahme
+            } else if (kLarge) {
+                services().remote->profile(text, sizeof(text));
+            }
+            return fill(icon::kRemote, tr(Text::RoomSensor), text);
         case Entry::Web:
             return fill(icon::kPhone, tr(Text::PhoneOpen));
         case Entry::WebReset:
             return fill(icon::kReset, tr(Text::WebReset));
+        case Entry::TimeServer:
+            return fill(icon::kClock, tr(Text::TimeServer), s.timeServer[0] ? s.timeServer : tr(Text::TimeServerAuto));
         case Entry::Setup:
             return fill(icon::kWifi, tr(Text::WifiAndGateway));
         case Entry::Pin:
@@ -677,6 +747,8 @@ class SettingsPage : public RowsPage {
                     }
                 }));
             });
+        case Entry::TimeServer:
+            return withPin([] { push(new TimeServerPage); });
         case Entry::Setup:
             return push(makeSetupPage());
         case Entry::Pin:

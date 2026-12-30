@@ -1,0 +1,35 @@
+# Anlage 0, 320x240: Zeitserver automatisch oder eigener
+wait 3000
+tap Mehr
+wait 300
+at 270 219
+wait 300
+at 270 219
+wait 300
+tap Zeitserver
+wait 300
+expect Automatisch
+expect Die Uhrzeit kommt von time.example.
+shot zeitserver_automatisch
+tap Eigener Server
+wait 300
+keys falsch.example
+shot zeitserver_eingabe
+enter
+wait 300
+expect Noch keine Antwort von falsch.example.
+shot zeitserver_wartet
+tap Eigener Server
+wait 300
+keys /
+enter
+wait 300
+expect Bitte nur einen Namen oder eine IP-Adresse eingeben
+shot zeitserver_ungueltig
+wait 5000
+tap Automatisch
+wait 300
+expect Die Uhrzeit kommt von time.example.
+back
+wait 300
+shot mehr_zeitserver

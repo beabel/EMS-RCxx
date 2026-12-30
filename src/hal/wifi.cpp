@@ -5,13 +5,14 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
+#include <esp_sntp.h>
 
 namespace hal {
 namespace {
 
 using Lock = std::lock_guard<std::mutex>;
 
-constexpr char kTimeServer[] = "pool.ntp.org";
+std::atomic<bool> timeReceived{false}; // meldet der Netzwerkstapel aus seinem eigenen Task
 
 } // namespace
 
@@ -33,10 +34,10 @@ void Wifi::readSettings(uint32_t now) {
     checkAt_                      = now + kCheckMs;
     const app::Settings next      = store_.load();
     const bool          wifi      = strcmp(next.wifiSsid, settings_.wifiSsid) || strcmp(next.wifiPassword, settings_.wifiPassword);
-    const bool          zone      = strcmp(next.timezone, settings_.timezone);
+    const bool          clock     = strcmp(next.timezone, settings_.timezone) || strcmp(next.timeServer, settings_.timeServer);
     const bool          known     = !started_;
     settings_                     = next;
-    if (zone) {
+    if (clock) {
         clockSet_ = false;
     }
     if (wifi || !started_) {
@@ -55,10 +56,33 @@ app::WifiPhase Wifi::tick(uint32_t now) {
 
     if (!clockSet_ && flow_.phase() == app::WifiPhase::Connected) {
         clockSet_ = true;
-        configTzTime(settings_.timezone, kTimeServer);
+        startClock();
+    }
+    if (timeReceived.exchange(false)) {
+        timeAnswered_ = true;
+        timeServer_   = timeServers_.second[0] && !esp_sntp_getreachability(0) ? timeServers_.second : timeServers_.first;
     }
     publish();
     return flow_.phase();
+}
+
+void Wifi::useGatewayTimeServer(const char * name) {
+    if (strcmp(name, gatewayTimeServer_)) {
+        snprintf(gatewayTimeServer_, sizeof(gatewayTimeServer_), "%s", name);
+        if (!settings_.timeServer[0]) {
+            clockSet_ = false;
+        }
+    }
+}
+
+void Wifi::startClock() {
+    esp_sntp_stop(); // vorher liest der Netzwerkstapel noch in timeServers_
+    timeServers_  = app::chooseTimeServers(settings_.timeServer, gatewayTimeServer_);
+    timeServer_   = timeServers_.first;
+    timeAnswered_ = false;
+    timeReceived  = false;
+    esp_sntp_set_time_sync_notification_cb([](timeval *) { timeReceived = true; });
+    configTzTime(settings_.timezone, timeServers_.first, timeServers_.second[0] ? timeServers_.second : nullptr);
 }
 
 void Wifi::publish() {
@@ -71,6 +95,8 @@ void Wifi::publish() {
         snprintf(next.ip, sizeof(next.ip), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
     }
     next.rssi = next.connected ? WiFi.RSSI() : 0;
+    strcpy(next.timeServer, timeServer_);
+    next.timeAnswered = timeAnswered_;
     Lock lock(mutex_);
     state_ = next;
 }

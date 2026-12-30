@@ -487,6 +487,7 @@ void HeatingServiceImpl::connect(uint32_t now) {
     }
     failures_ = 0;
     retryMs_  = kFirstRetryMs;
+    memcpy(timeServer_, found_.timeServer, sizeof(timeServer_));
 
     circuit_ = wantedCircuit_;
     if (circuit_ == 0) { // noch nichts gewählt: der einzige Heizkreis, auf großen Displays der erste

@@ -10,6 +10,7 @@
 
 #include "app/network.h"
 #include "app/settings.h"
+#include "app/time_server.h"
 #include "app/wifi_flow.h"
 
 namespace hal {
@@ -23,6 +24,9 @@ class Wifi final : public app::NetworkService, private app::WifiRadio {
 
     void           begin();
     app::WifiPhase tick(uint32_t now);
+
+    /// Zeitserver, den das Gateway benutzt, leer = unbekannt. Nur im Netzwerk-Task.
+    void useGatewayTimeServer(const char * name);
 
     app::NetworkState state() override;
     bool              startScan() override;
@@ -45,6 +49,7 @@ class Wifi final : public app::NetworkService, private app::WifiRadio {
 
     void readSettings(uint32_t now);
     void collectScan();
+    void startClock();
     void publish();
 
     app::SettingsStore & store_;
@@ -53,6 +58,10 @@ class Wifi final : public app::NetworkService, private app::WifiRadio {
     char                 apSsid_[33] = {};
     bool                 started_    = false;
     bool                 clockSet_   = false;
+    char                 gatewayTimeServer_[64] = {};
+    app::TimeServers     timeServers_; ///< SNTP merkt sich nur die Adressen dieser Texte
+    const char *         timeServer_   = timeServers_.first; ///< der zuletzt geantwortet hat
+    bool                 timeAnswered_ = false;
     bool                 scanning_   = false; ///< Suche läuft im Funkmodul
     uint32_t             checkAt_    = 0;
 

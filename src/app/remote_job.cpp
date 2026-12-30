@@ -52,6 +52,16 @@ bool RemoteJob::busy() {
     return wantStart_ || wantStop_;
 }
 
+void RemoteJob::profile(char * out, size_t size) {
+    const Lock lock(mutex_);
+    snprintf(out, size, "%s", activeProfile_);
+}
+
+void RemoteJob::publish() {
+    state_ = controller_->state();
+    snprintf(activeProfile_, sizeof(activeProfile_), "%s", controller_->session().profile);
+}
+
 void RemoteJob::attach(core::EmsEspRestClient & client, uint32_t now) {
     if (client_ == &client) {
         return;
@@ -82,14 +92,14 @@ void RemoteJob::run(core::EmsEspRestClient & client, uint32_t now) {
     if (wantStop) {
         controller_->stop(now);
         const Lock lock(mutex_);
-        state_    = controller_->state();
+        publish();
         wantStop_ = false;
         return;
     }
     if (wantStart) {
         const core::RemoteResult result = controller_->start(settings_.load().circuit, profile, now, confirmed);
         const Lock               lock(mutex_);
-        state_     = controller_->state();
+        publish();
         result_    = result;
         wantStart_ = false;
         return;
@@ -103,7 +113,7 @@ void RemoteJob::run(core::EmsEspRestClient & client, uint32_t now) {
         wantOptions_ = false;
     }
     const Lock lock(mutex_);
-    state_ = controller_->state();
+    publish();
 }
 
 bool RemoteJob::release(core::EmsEspRestClient & client, uint32_t now) {
@@ -118,7 +128,7 @@ bool RemoteJob::release(core::EmsEspRestClient & client, uint32_t now) {
         client_ = nullptr; // danach kann ein anderer Client kommen
     }
     const Lock lock(mutex_);
-    state_ = controller_->state();
+    publish();
     // Wartende Aufträge galten dem bisherigen Heizkreis.
     wantStart_ = wantStop_ = hasOptions_ = false;
     return done;

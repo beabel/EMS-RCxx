@@ -1,0 +1,21 @@
+# nur 800x480, Anlage 2: Startseite und Sensorseite zeigen, ob das Display an die Heizung meldet
+expect Im Raum
+tap Mehr
+tap Raumsensor
+expect Nur Anzeige
+shot gross_sensor_anzeige
+tap Für die Heizung nutzen
+wait 3000
+tap CR10H
+tap Starten
+wait 4000
+back
+expect als CR10H
+shot gross_sensor_meldet
+tap Mehr
+expect CR10H
+shot gross_mehr_meldet
+tap Start
+wait 1000
+expect als CR10H
+shot gross_start_meldet

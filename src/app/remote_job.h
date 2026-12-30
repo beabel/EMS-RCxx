@@ -7,6 +7,7 @@
  */
 #pragma once
 
+#include <cstdio>
 #include <mutex>
 #include <optional>
 
@@ -32,6 +33,11 @@ class RemoteJob : public GatewayJob, public RemoteService {
         : sensors_(sensors)
         , settings_(settings)
         , store_(store) {
+        const core::RemoteSession saved = store_.load();
+        if (saved.hc != 0) { // gilt schon, bevor das Gateway erreichbar ist
+            state_ = State::Active;
+            snprintf(activeProfile_, sizeof(activeProfile_), "%s", saved.profile);
+        }
     }
 
     // RemoteService: aus jedem Task, nichts davon wartet auf das Netz
@@ -44,6 +50,7 @@ class RemoteJob : public GatewayJob, public RemoteService {
     bool               start(const char * profile, bool confirmed) override;
     void               stop() override; ///< geht vor und verwirft einen wartenden Start
     State              state() override;
+    void               profile(char * out, size_t size) override;
     core::RemoteResult result() override;
 
     bool busy() override; ///< true, solange ein Start oder Stopp aussteht. Danach gelten state() und result().
@@ -54,6 +61,7 @@ class RemoteJob : public GatewayJob, public RemoteService {
     bool release(core::EmsEspRestClient & client, uint32_t now) override;
 
   private:
+    void publish(); ///< nur mit gehaltener Sperre
     void attach(core::EmsEspRestClient & client, uint32_t now);
 
     core::SensorManager &  sensors_;
@@ -74,6 +82,7 @@ class RemoteJob : public GatewayJob, public RemoteService {
     core::RemoteOptions options_;
     core::RemoteResult  result_ = core::RemoteResult::Ok;
     State               state_  = State::Off;
+    char                activeProfile_[sizeof(core::RemoteSession::profile)] = {};
 };
 
 } // namespace app

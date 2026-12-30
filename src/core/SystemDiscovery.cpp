@@ -44,6 +44,8 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
         filter["settings"]["fahrenheit"]   = true;
         filter["ntp"]["NTPStatus"]         = true;
         filter["ntp"]["timestamp"]         = true;
+        filter["ntp"]["enabled"]           = true;
+        filter["ntp"]["server"]            = true;
         JsonObject device                  = filter["devices"].add<JsonObject>();
         device["type"]                     = true;
         device["name"]                     = true;
@@ -64,6 +66,9 @@ ApiStatus discoverSystem(EmsEspRestClient & client, SystemInfo & out) {
     out.fahrenheit = doc["settings"]["fahrenheit"] | false;
     if (!strcmp(doc["ntp"]["NTPStatus"] | "", "connected")) {
         out.clock = doc["ntp"]["timestamp"] | 0U;
+    }
+    if (doc["ntp"]["enabled"] | false) {
+        snprintf(out.timeServer, sizeof(out.timeServer), "%s", doc["ntp"]["server"] | "");
     }
 
     bool thermostat = false;

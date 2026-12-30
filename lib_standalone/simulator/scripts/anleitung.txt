@@ -52,6 +52,9 @@ shot mehr2
 at 270 219
 wait 300
 shot mehr3
+at 270 219
+wait 300
+shot mehr4
 tap System
 wait 300
 shot system

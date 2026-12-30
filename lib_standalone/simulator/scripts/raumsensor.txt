@@ -7,6 +7,7 @@ at 270 222
 tap Raumsensor
 expect 21,4 °C
 expect SHT3x
+expect Nur Anzeige
 shot raumsensor
 tap Für die Heizung nutzen
 wait 3000
@@ -17,9 +18,26 @@ tap Starten
 wait 4000
 expect Beenden
 shot fernbedienung_aktiv
+back
+expect als CR10H
+shot raumsensor_meldet
+back
+expect als CR10H
+at 50 222
+at 50 222
+back
+expect als CR10H
+shot home_meldet
+tap Mehr
+at 270 222
+at 270 222
+tap Raumsensor
+tap Für die Heizung nutzen
+wait 3000
 tap Beenden
 wait 6000
 back
+expect Nur Anzeige
 at 270 222
 tap Abgleich Temperatur
 at 290 100

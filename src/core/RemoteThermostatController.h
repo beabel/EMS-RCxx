@@ -53,6 +53,7 @@ struct RemoteSession {
     bool    humidity            = false;
     bool    fahrenheit          = false;
     char    previousControl[32] = {}; ///< Ausgangswert von "control"
+    char    profile[16]         = {}; ///< Raumgerät, als das sich das Display meldet
 };
 
 /// Dauerhafter Speicher für die Sitzung, auf dem ESP32 im NVS
@@ -101,6 +102,9 @@ class RemoteThermostatController {
 
     State state() const {
         return state_;
+    }
+    const RemoteSession & session() const {
+        return session_;
     }
 
   private:

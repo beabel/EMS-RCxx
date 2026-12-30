@@ -397,8 +397,12 @@ void test_job_runs_a_full_cycle() {
     TEST_ASSERT_EQUAL_STRING("22.4", rig.value("remotetemp"));
     TEST_ASSERT_EQUAL_STRING("thermostat/hc1/remotehum=45", rig.gateway.busWrites.back().c_str()); // nicht zurücklesbar
 
-    // Neustart: eine neue Instanz führt die Sitzung fort
+    // Neustart: eine neue Instanz führt die Sitzung fort und zeigt sie schon ohne Gateway an
     RemoteJob rebooted(rig.service.manager(), rig.settings, rig.storage);
+    char      profile[16];
+    TEST_ASSERT_TRUE(rebooted.state() == RemoteJob::State::Active);
+    rebooted.profile(profile, sizeof(profile));
+    TEST_ASSERT_EQUAL_STRING("RC100H", profile);
     rebooted.run(rig.client, rig.now);
     TEST_ASSERT_TRUE(rebooted.state() == RemoteJob::State::Active);
 
@@ -408,6 +412,8 @@ void test_job_runs_a_full_cycle() {
     TEST_ASSERT_TRUE(rig.job.state() == RemoteJob::State::Off);
     TEST_ASSERT_EQUAL_STRING("-1", rig.value("remotetemp"));
     TEST_ASSERT_EQUAL_STRING("RC310", rig.value("control"));
+    rig.job.profile(profile, sizeof(profile));
+    TEST_ASSERT_EQUAL_STRING("", profile);
 }
 
 void test_stop_cancels_a_waiting_start() {

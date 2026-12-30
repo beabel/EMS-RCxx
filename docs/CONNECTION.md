@@ -9,6 +9,7 @@ Alle Netzwerkzugriffe laufen in einem eigenen Task (`src/hal/network_task`), die
 | `src/hal/settings_store` | Einstellungen im NVS, Namensraum `settings` |
 | `src/app/wifi_flow` | Ablauf: verbinden, neu verbinden, Zugangspunkt öffnen und schließen |
 | `src/hal/wifi` | Funkmodul, Netzwerksuche, Uhrzeit |
+| `src/app/time_server` | Auswahl des Zeitservers |
 | `src/hal/http_transport` | HTTP-Anfragen an das Gateway |
 | `src/app/heating_service_impl` | Anlage erkennen, Werte abfragen, Listen laden, Aufträge ausführen, Jobs aufrufen |
 | `src/app/item_list` | kompakter Speicher für eine geöffnete Liste |
@@ -20,7 +21,9 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 - Ohne Zugangsdaten öffnet das Display den Zugangspunkt `EMS-RCxx-XXXX`. Er ist immer mit WPA2 geschützt, das Passwort (`setupCode`) zeigt nur das Display.
 - Nach neuen Zugangsdaten bleibt er offen, bis 2 Minuten nach der ersten Verbindung.
 - Fehlt das WLAN 3 Minuten lang, geht er wieder auf. Das Display versucht währenddessen weiter, sich zu verbinden, mit 5 bis 60 Sekunden Pause.
-- Die Uhrzeit kommt von `pool.ntp.org`. Ohne Internetzugang übernimmt das Display die Uhrzeit des Gateways, wenn dessen Uhr gestellt ist. Sonst bleibt `localTime()` 0.
+- Die Uhrzeit kommt von einem Zeitserver. Ohne eigene Angabe nimmt das Display den, der im Gateway eingetragen und dort eingeschaltet ist (`ntp` in `/api/system/info`), und fragt `pool.ntp.org`, wenn er nicht antwortet. Ein eigener Zeitserver gilt allein. Einstellbar unter „Mehr“ > „Zeitserver“ und in der Weboberfläche unter „Gerät“ > „Anzeige“.
+- Die Zeitzone wird im Display eingestellt. Das Gateway nennt in dieser Antwort nur ihren Namen, nicht die Regel für die Sommerzeit.
+- Antwortet kein Zeitserver, übernimmt das Display die Uhrzeit des Gateways, wenn dessen Uhr gestellt ist. Sonst bleibt `localTime()` 0.
 
 ## Gateway
 

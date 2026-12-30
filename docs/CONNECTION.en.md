@@ -9,6 +9,7 @@ All network access runs in a task of its own (`src/hal/network_task`). The user 
 | `src/hal/settings_store` | settings in NVS, namespace `settings` |
 | `src/app/wifi_flow` | sequence: connect, reconnect, open and close the access point |
 | `src/hal/wifi` | radio, network scan, time of day |
+| `src/app/time_server` | choice of the time server |
 | `src/hal/http_transport` | HTTP requests to the gateway |
 | `src/app/heating_service_impl` | detect the system, poll values, load lists, carry out write orders, call jobs |
 | `src/app/item_list` | compact storage for an open list |
@@ -20,7 +21,9 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 - Without credentials the display opens the access point `EMS-RCxx-XXXX`. It is always protected with WPA2, and only the display shows its password (`setupCode`).
 - After new credentials are entered it stays open until 2 minutes after the first connection.
 - If WiFi is missing for 3 minutes, it opens again. Meanwhile the display keeps trying to connect, with pauses of 5 to 60 seconds.
-- The time of day comes from `pool.ntp.org`. Without internet access the display takes the time from the gateway if its clock is synchronized. Otherwise `localTime()` stays 0.
+- The time of day comes from a time server. Unless you enter your own, the display uses the one that is entered and enabled in the gateway (`ntp` in `/api/system/info`) and asks `pool.ntp.org` if it does not answer. Your own time server is used alone. Set it under „Mehr“ > „Zeitserver“ (more > time server) and in the web interface under „Gerät“ > „Anzeige“ (device > display).
+- The time zone is set in the display. In this answer the gateway gives only its name, not the rule for summer time.
+- If no time server answers, the display takes the time from the gateway if its clock is synchronized. Otherwise `localTime()` stays 0.
 
 ## Gateway
 

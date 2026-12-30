@@ -29,6 +29,8 @@ void run(void *) {
         const app::WifiPhase phase = context.wifi->tick(millis());
         context.heating->tick(millis(), context.simulated ? app::WifiPhase::Connected : phase);
 
+        context.wifi->useGatewayTimeServer(context.heating->gatewayTimeServer());
+
         const app::Link link = context.heating->link();
         if (link == app::Link::Online && time(nullptr) < kClockValid && context.heating->gatewayClock() > kClockValid) {
             // Ohne Internet erreicht das Display keinen Zeitserver. Meldet er sich später doch, gilt dessen Zeit.

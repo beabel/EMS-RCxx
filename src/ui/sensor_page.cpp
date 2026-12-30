@@ -1,5 +1,6 @@
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "ui/logic/texts.h"
 #include "ui/ui.h"
@@ -18,14 +19,17 @@ class SensorPage : public RowsPage {
   public:
     void build(lv_obj_t * root) override {
         read(state_);
+        sensorUse(use_, sizeof(use_));
         RowsPage::build(root);
     }
 
     void tick() override {
         app::SensorState now;
         read(now);
+        char use[sizeof(use_)];
+        sensorUse(use, sizeof(use));
         const auto changed = [](float a, float b) { return std::isnan(a) != std::isnan(b) || fabsf(a - b) >= 0.05f; };
-        if (now.health != state_.health || now.model != state_.model || changed(now.temperature, state_.temperature) || changed(now.humidity, state_.humidity)) {
+        if (strcmp(use, use_) || now.health != state_.health || now.model != state_.model || changed(now.temperature, state_.temperature) || changed(now.humidity, state_.humidity)) {
             rebuild();
         }
     }
@@ -90,6 +94,7 @@ class SensorPage : public RowsPage {
             break;
         case Entry::Remote:
             snprintf(out.label, sizeof(out.label), "%s", tr(Text::SensorUse));
+            snprintf(out.value, sizeof(out.value), "%s", use_);
             break;
         case Entry::Type: {
             const char * model = core::sensorModelName(state_.model);
@@ -175,11 +180,26 @@ class SensorPage : public RowsPage {
                                             SensorType::Ds18b20, SensorType::Dht11, SensorType::None};
 
     app::SensorState state_;
+    char             use_[32] = {};
     Entry            entries_[6];
     uint8_t          count_ = 0;
 };
 
 } // namespace
+
+bool sensorUse(char * out, size_t size) {
+    using State                  = core::RemoteThermostatController::State;
+    app::RemoteService * remote  = services().remote;
+    const State          state   = remote ? remote->state() : State::Off;
+    if (state == State::Active) {
+        char profile[16];
+        remote->profile(profile, sizeof(profile));
+        snprintf(out, size, tr(Text::SensorAs), profile[0] ? profile : "RC");
+        return true;
+    }
+    snprintf(out, size, "%s", state == State::Stopping || (remote && remote->busy()) ? "..." : tr(Text::SensorOnlyShown));
+    return false;
+}
 
 Page * makeSensorPage() {
     return new SensorPage;

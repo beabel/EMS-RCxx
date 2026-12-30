@@ -24,6 +24,18 @@ Vorgabe ist die automatische Suche. Sie probiert alle Bauarten an beiden Sensorp
 
 Ob der Sensor Feuchte misst, entscheidet mit, welche Raumgeräte als Fernthermostat zur Auswahl stehen.
 
+## Nur Anzeige oder für die Heizung
+
+Ab Werk zeigt das Display die Werte nur an. Umgestellt wird unter Mehr > Raumsensor > "Für die Heizung nutzen". Beides ist jederzeit änderbar. Was gerade gilt, steht hier:
+
+| Ort | Nur Anzeige | Meldet an die Heizung |
+| --- | --- | --- |
+| Seite "Raumsensor" und die Zeile dorthin unter Mehr | "Nur Anzeige" (auf 5"-Displays unter Mehr ohne Zusatz) | "als RC100H" (oder das gewählte Raumgerät) |
+| Startseite, über der Raumtemperatur | "Im Raum": Wert der Heizung. "Nur Anzeige": Wert des eigenen Sensors, weil die Heizung keinen meldet | "als RC100H" in Grün |
+| Weboberfläche | Übersicht und Seite "Sensor" | Übersicht und Seite "Sensor" |
+
+Auf 5"-Displays mit mehr als drei Heizkreisen fehlt die Zeile auf der Startseite aus Platzgründen. Nach einem Neustart zeigt das Display sofort den gespeicherten Stand, auch wenn das Gateway noch nicht erreichbar ist.
+
 ## Messung
 
 - Gemessen wird alle 10 Sekunden in einem eigenen Task (`src/hal/room_sensor.cpp`). Das Display stockt dabei nicht.

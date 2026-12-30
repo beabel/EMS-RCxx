@@ -43,7 +43,7 @@ In der Einrichtung „2. Gateway“ > „Ohne Gateway testen“ wählen, oder in
 
 ## Raumsensor
 
-Ein angeschlossener Sensor wird von selbst erkannt. Pins und Typen stehen in [ROOM_SENSOR.md](ROOM_SENSOR.md). Soll das Display seine Werte als Raumgerät an die Heizung geben, schalte im Gateway den Timeout für Raumgeräte ein. Ab Werk ist er aus. Fällt das Display aus, rechnet die Heizung sonst endlos mit der letzten Temperatur.
+Ein angeschlossener Sensor wird von selbst erkannt. Pins und Typen stehen in [ROOM_SENSOR.md](ROOM_SENSOR.md). Ab Werk zeigt das Display seine Werte nur an. Soll es sie als Raumgerät an die Heizung geben, wähle Mehr > Raumsensor > „Für die Heizung nutzen“ und schalte im Gateway den Timeout für Raumgeräte ein. Ab Werk ist er aus. Fällt das Display aus, rechnet die Heizung sonst endlos mit der letzten Temperatur.
 
 ## Wenn etwas nicht geht
 

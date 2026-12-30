@@ -10,7 +10,7 @@ The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the 
 | --- | --- |
 | Main page | room temperature and selected room temperature, state, fault, access to the other pages |
 | Heizung, Wasser, Urlaub (heating, hot water, vacation) | everything the gateway reports for the heating circuit, domestic hot water (DHW) and vacations |
-| Mehr (more) | heating curve, readings, menu depth, language, brightness, standby, rotate screen, room sensor, phone, WiFi and gateway, system, installer PIN, reset |
+| Mehr (more) | heating curve, readings, menu depth, language, brightness, standby, rotate screen, room sensor, phone, WiFi and gateway, time server, system, installer PIN, reset |
 | System | versions, connection and values of the display, see [Connection, system and update](#connection-system-and-update) |
 | Einrichtung (setup) | appears on first start after the choice of language: on the phone or directly on the display |
 

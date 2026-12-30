@@ -298,6 +298,10 @@ Page * makeSensorPage();
 lv_obj_t * makeStandby();
 void       updateStandby(lv_obj_t * standby, bool clock);
 
+/// Was mit den Werten des Raumsensors geschieht: "Nur Anzeige" oder "als RC100H".
+/// true, wenn das Display sie an die Heizung meldet.
+bool sensorUse(char * out, size_t size);
+
 const char * linkText(app::Link link);
 const char * groupName(Group group);
 

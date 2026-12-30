@@ -280,7 +280,14 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
     bool        own  = false;
     const float room = roomTemperature(hc, values_, &own);
     if (roomCaption_) {
-        setText(roomCaption_, own ? tr(Text::RoomSensor) : tr(Text::InRoom));
+        // Meldet das Display seinen Sensor an die Heizung, kommt auch deren Raumtemperatur von ihm.
+        char       use[32];
+        const bool reports = hc == settings.circuit && sensorUse(use, sizeof(use));
+        const char * caption = reports ? use : own ? tr(Text::SensorOnlyShown) : tr(Text::InRoom);
+        if (strcmp(lv_label_get_text(roomCaption_), caption)) { // die Farbe zu setzen zeichnet immer neu
+            lv_label_set_text(roomCaption_, caption);
+            lv_obj_set_style_text_color(roomCaption_, lv_color_hex(reports ? color::kGood : color::kMuted), 0);
+        }
     }
     formatDegrees(room, text, sizeof(text));
     setText(room_, text);

@@ -43,7 +43,7 @@ In the setup choose "2. Gateway" > "Try without gateway", or "Try without a gate
 
 ## Room sensor
 
-A connected sensor is detected automatically. Pins and types are listed in [ROOM_SENSOR.en.md](ROOM_SENSOR.en.md). If the display is to pass its readings to the heating system as a remote thermostat, enable the remote thermostat timeout in the gateway. It is off by default. Without it, the heating system keeps using the last temperature forever if the display fails.
+A connected sensor is detected automatically. Pins and types are listed in [ROOM_SENSOR.en.md](ROOM_SENSOR.en.md). By default the display only shows its readings. If it is to pass them to the heating system as a remote thermostat, choose More > Room sensor > "Use for the heating" and enable the remote thermostat timeout in the gateway. It is off by default. Without it, the heating system keeps using the last temperature forever if the display fails.
 
 ## If something does not work
 

@@ -72,5 +72,7 @@ at 270 219
 wait 300
 at 270 219
 wait 300
+at 270 219
+wait 300
 expect neu: 9.9.9-dev.2
 shot mehr_neu

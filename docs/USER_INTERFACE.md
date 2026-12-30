@@ -10,7 +10,7 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutze
 | --- | --- |
 | Hauptseite | Raum- und Wunschtemperatur, Zustand, Störung, Sprung zu den übrigen Seiten |
 | Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
-| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Ruhezustand, Bild drehen, Raumsensor, Handy, WLAN und Gateway, System, Fachmann-PIN, Zurücksetzen |
+| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Ruhezustand, Bild drehen, Raumsensor, Handy, WLAN und Gateway, Zeitserver, System, Fachmann-PIN, Zurücksetzen |
 | System | Versionen, Verbindung und Werte des Displays, siehe [Verbindung, System und Update](#verbindung-system-und-update) |
 | Einrichtung | erscheint beim ersten Start nach der Wahl der Sprache: am Handy oder direkt am Display |
 

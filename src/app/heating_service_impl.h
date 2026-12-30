@@ -55,6 +55,11 @@ class HeatingServiceImpl final : public HeatingService {
         return found_.clock;
     }
 
+    /// Zeitserver des Gateways laut letzter gelungener Erkennung, leer = keiner. Nur im Netzwerk-Task lesen.
+    const char * gatewayTimeServer() const {
+        return timeServer_;
+    }
+
     Link       link() override;
     HomeValues home() override;
     bool       system(core::SystemInfo & out) override;
@@ -162,6 +167,7 @@ class HeatingServiceImpl final : public HeatingService {
     uint8_t                rangeNext_      = 0; ///< nächster Heizkreis, dessen Bereich zu lesen ist, 0 = fertig
     uint8_t                assignmentNext_ = 0; ///< nächster zu prüfender Heizkreis, 0 = fertig
     core::SystemInfo       found_{};
+    char                   timeServer_[sizeof(core::SystemInfo::timeServer)] = {};
     TargetRange            ranges_[kCircuits];
     ItemList               building_;
     bool                   buildFull_      = false;

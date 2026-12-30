@@ -156,6 +156,8 @@ class Network : public app::NetworkService {
         strcpy(s.apSsid, "EMS-RCxx");
         strcpy(s.ip, s.connected ? "192.0.2.17" : "192.168.4.1");
         s.rssi = -61;
+        strcpy(s.timeServer, store.value.timeServer[0] ? store.value.timeServer : "192.0.2.1");
+        s.timeAnswered = strcmp(s.timeServer, "falsch") != 0;
         return s;
     }
     bool startScan() override {
@@ -197,6 +199,7 @@ web::RoomReading room() {
     web::RoomReading r;
     if (store.value.sensor != app::SensorType::None) {
         r.temperature = 21.4f + store.value.temperatureOffset, r.humidity = 46 + store.value.humidityOffset, r.health = "ok", r.model = "DHT22";
+        r.use = "heating", strcpy(r.profile, "RC100H");
     }
     return r;
 }

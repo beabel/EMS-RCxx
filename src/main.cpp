@@ -35,6 +35,7 @@ hal::FirmwareUpdater    updater(downloader, firmwareTarget, UPDATE_REPOSITORY);
 bool                     displayReady = false;
 app::UpdateJob           updateJob    = app::UpdateJob::None; // sonst läuft nur das Update
 app::RoomSensorService * roomSensor   = nullptr; // steht, bevor Heizkurve und Webserver starten
+app::RemoteService *     remoteService = nullptr; // nullptr: kein Fernthermostat, etwa in der Simulation
 app::HeatingServiceImpl * heating     = nullptr; // echtes Gateway oder erfundene Anlage, steht nach setup()
 app::History *           history      = nullptr; // nur auf Displays für die ganze Anlage
 
@@ -45,7 +46,9 @@ float roomTemperature() {
 web::RoomReading roomReading() {
     static constexpr const char * kHealth[] = {"off", "notFound", "ok", "failed", "implausible"}; // Reihenfolge von SensorHealth
     const app::SensorState        state     = roomSensor->state(millis());
-    return {state.temperature, state.humidity, kHealth[static_cast<uint8_t>(state.health)], core::sensorModelName(state.model)};
+    web::RoomReading              out{state.temperature, state.humidity, kHealth[static_cast<uint8_t>(state.health)], core::sensorModelName(state.model)};
+    web::addSensorUse(out, remoteService);
+    return out;
 }
 
 uint32_t clockMs() {
@@ -106,6 +109,7 @@ void setup() {
     roomSensor = &hal::roomSensorBegin(settings);
     static app::RemoteJob    remote(roomSensor->manager(), settings, remoteStore);
     const bool               simulated = settings.active();
+    remoteService                      = simulated ? nullptr : &remote;
     heating                            = &startHeating();
     static app::HeatCurveJob heatCurve(*heating, settings, curveStore, roomTemperature);
     if (simulated) {
@@ -118,7 +122,7 @@ void setup() {
         if constexpr (hal::BOARD.role == hal::DeviceRole::System) {
             history = new app::History; // 40 KB, liegen im PSRAM
         }
-        ui::begin({*heating, settings, wifi, simulated ? nullptr : &remote, simulated ? nullptr : &heatCurve, roomSensor, hal::displayBrightness, history, hal::displayFlip, &updater, hal::deviceValues});
+        ui::begin({*heating, settings, wifi, remoteService, simulated ? nullptr : &heatCurve, roomSensor, hal::displayBrightness, history, hal::displayFlip, &updater, hal::deviceValues});
     }
 
     if (!web::begin(settings, *heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {

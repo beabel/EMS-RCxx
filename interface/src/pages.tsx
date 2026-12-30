@@ -40,6 +40,9 @@ export function StatusPage({ status, settings }: PageProps) {
           </div>
           <dl>
             <Row label={t('mode')}>{home.mode || t('unknown')}</Row>
+            {status.sensor.temperature !== undefined && (
+              <Row label={t('sensor')}>{t(`use_${status.sensor.use}`, status.sensor.profile || 'RC')}</Row>
+            )}
             <Row label={t('heating')}>{home.heating ? t('heatingYes') : t('heatingNo')}</Row>
           </dl>
         </Card>
@@ -58,6 +61,9 @@ export function StatusPage({ status, settings }: PageProps) {
           <Row label={t('wifi')}>{network.ssid || '–'}</Row>
           <Row label={t('address')}>{network.ip || '–'}</Row>
           {network.connected && <Row label={t('signal')}>{network.rssi} dBm</Row>}
+          {network.connected && (
+            <Row label={t('timeServer')}>{network.timeAnswered ? network.timeServer : t('timeServerWait', network.timeServer)}</Row>
+          )}
         </dl>
       </Card>
     </>
@@ -94,6 +100,12 @@ export function SensorPage({ status, settings, save }: PageProps) {
               <b>{number(sensor.humidity, '%', 0)}</b>
             </div>
           </div>
+        </Card>
+      )}
+      {sensor.health !== 'off' && (
+        <Card title={t('sensorUse')}>
+          <p className="lead">{t(`use_${sensor.use}`, sensor.profile || 'RC')}</p>
+          <p className="muted">{t('sensorUseHint')}</p>
         </Card>
       )}
       <Card title={t('sensor')}>
@@ -203,6 +215,7 @@ function DisplayForm({ settings, save }: PageProps) {
   const [standby, setStandby] = useState(settings.standbyBrightness);
   const [flipped, setFlipped] = useState(settings.flipped);
   const [zone, setZone] = useState(settings.timezone);
+  const [timeServer, setTimeServer] = useState(settings.timeServer);
   const [pin, setPin] = useState('');
 
   const standbyLevels = [0, 5, 10, 20, 40]; // wie im Menü des Displays
@@ -227,6 +240,7 @@ function DisplayForm({ settings, save }: PageProps) {
           standbyBrightness: standby,
           flipped,
           timezone: zone,
+          timeServer: timeServer.trim(),
           pin
         });
         setPin('');
@@ -268,6 +282,15 @@ function DisplayForm({ settings, save }: PageProps) {
       />
       <Check label={t('flipScreen')} checked={flipped} onChange={() => setFlipped(!flipped)} />
       <Select label={t('timezone')} value={zone} onChange={setZone} options={zones} />
+      <Field
+        label={t('timeServer')}
+        hint={t('timeServerHint')}
+        value={timeServer}
+        onChange={setTimeServer}
+        maxLength={63}
+        inputMode="url"
+        placeholder={t('timeServerAuto')}
+      />
     </Form>
   );
 }
