@@ -31,7 +31,7 @@ Ab Werk zeigt das Display die Werte nur an. Umgestellt wird unter Mehr > Raumsen
 | Ort | Nur Anzeige | Meldet an die Heizung |
 | --- | --- | --- |
 | Seite "Raumsensor" und die Zeile dorthin unter Mehr | "Nur Anzeige" (auf 5"-Displays unter Mehr ohne Zusatz) | "als RC100H" (oder das gewählte Raumgerät) |
-| Startseite, über der Raumtemperatur | "Im Raum": Wert der Heizung. "Nur Anzeige": Wert des eigenen Sensors, weil die Heizung keinen meldet | "als RC100H" in Grün |
+| Startseite, über der Raumtemperatur | "Im Raum": Wert der Heizung. "Nur Anzeige": Wert des eigenen Sensors, weil die Heizung keinen meldet | "als RC100H" in Grün, dazu der Wert direkt vom eigenen Sensor. Über die Heizung käme er bis zu anderthalb Minuten später zurück |
 | Weboberfläche | Übersicht und Seite "Sensor" | Übersicht und Seite "Sensor" |
 
 Auf 5"-Displays mit mehr als drei Heizkreisen fehlt die Zeile auf der Startseite aus Platzgründen. Nach einem Neustart zeigt das Display sofort den gespeicherten Stand, auch wenn das Gateway noch nicht erreichbar ist.

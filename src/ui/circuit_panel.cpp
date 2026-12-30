@@ -72,7 +72,10 @@ Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant)
 
 float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own) {
     float measured = NAN;
-    if (std::isnan(values.room) && services().sensor && hc == services().settings.load().circuit) {
+    // Meldet das Display seinen Sensor an die Heizung, käme derselbe Wert von dort bis zu anderthalb Minuten später zurück.
+    char       use[32];
+    const bool reports = sensorUse(use, sizeof(use));
+    if ((reports || std::isnan(values.room)) && services().sensor && hc == services().settings.load().circuit) {
         measured = services().sensor->state(lv_tick_get()).temperature;
     }
     if (own) {
@@ -341,7 +344,6 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
     bool        own  = false;
     const float room = roomTemperature(hc, values_, &own);
     if (roomCaption_) {
-        // Meldet das Display seinen Sensor an die Heizung, kommt auch deren Raumtemperatur von ihm.
         char       use[32];
         const bool reports = hc == settings.circuit && sensorUse(use, sizeof(use));
         const char * caption = reports ? use : own ? tr(Text::SensorOnlyShown) : tr(Text::InRoom);

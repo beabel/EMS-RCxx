@@ -69,9 +69,10 @@ class RemoteSessionStore {
 /// Startet, betreibt und beendet die Fernthermostat-Simulation von EMS-ESP für einen Heizkreis.
 ///
 /// Start:  control sichern, control setzen, sofort remotetemp (und remotehum) senden
-///         und nach 10 s prüfen, ob der Hauptregler das Raumgerät behalten hat
+///         und die ersten 90 s öfter prüfen, ob der Hauptregler das Raumgerät behält. Erst danach folgt die Feuchte.
 /// Betrieb: jede Minute den neuesten Messwert senden, ohne neue Messung nichts
-///          Steht control nicht mehr auf dem eigenen Raumgerät, wird beendet und die fremde Einstellung bleibt.
+///          Steht control nicht mehr auf dem eigenen Raumgerät, wird es einmal neu gesetzt. Wird es danach wieder
+///          verstellt, endet die Simulation, und die fremde Einstellung bleibt.
 /// Stopp:  remotetemp = -1, danach control zurücksetzen. Bei Fehlern wird wiederholt, bis beides gelungen ist.
 class RemoteThermostatController {
   public:
@@ -82,6 +83,10 @@ class RemoteThermostatController {
     /// EMS-ESP verwirft gleiche Werte innerhalb von 55 s als Wiederholung. Mit 60 s kommt jeder an.
     static constexpr uint32_t kSendIntervalMs  = 60 * 1000;
     static constexpr uint32_t kRetryIntervalMs = 10 * 1000;
+    /// EMS-ESP zeigt den geschriebenen Wert, bis es control vom Hauptregler neu gelesen hat, höchstens etwa eine Minute.
+    static constexpr uint32_t kAcceptMs = 90 * 1000;
+    /// Wird control so bald nach dem Neusetzen wieder verstellt, ist das gewollt, dann endet die Simulation.
+    static constexpr uint32_t kRenewedMs = 10 * 60 * 1000;
 
     RemoteThermostatController(EmsEspRestClient & client, SensorManager & sensors, RemoteSessionStore & store)
         : client_(client)
@@ -118,7 +123,9 @@ class RemoteThermostatController {
   private:
     ApiStatus sendReading(uint32_t now);
     void      tryStop(uint32_t now);
-    bool      controlChanged(); ///< true nur, wenn "control" lesbar ist und ein anderes Raumgerät nennt
+    ApiStatus sendHumidity(uint32_t now);
+    /// true nur, wenn "control" lesbar ist und ein anderes Raumgerät nennt. Der gelesene Wert steht dann in control.
+    bool      controlChanged(char * control, size_t size);
     void      path(char (&out)[48], const char * entity) const;
 
     EmsEspRestClient &   client_;
@@ -129,7 +136,11 @@ class RemoteThermostatController {
     uint32_t             lastTryAt_ = 0;
     uint32_t             waitMs_    = 0; ///< Abstand bis zum nächsten Versuch
     bool                 suspect_   = false; ///< control passte zuletzt nicht, die nächste Prüfung entscheidet
-    bool                 accepted_  = true;  ///< false vom Start bis zur ersten Prüfung von control
+    bool                 renewed_   = false; ///< control wurde vor Kurzem neu gesetzt
+    uint32_t             renewedAt_ = 0;
+    uint32_t             startedAt_ = 0;
+    uint32_t             sentAt_    = 0; ///< letzte gesendete Temperatur
+    bool                 accepted_  = true;  ///< false, bis control nach dem Start kAcceptMs lang gehalten hat
     RemoteResult         ended_     = RemoteResult::Ok;
 };
 

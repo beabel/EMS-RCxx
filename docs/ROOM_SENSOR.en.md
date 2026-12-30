@@ -31,7 +31,7 @@ By default the display only shows the readings. Change this under More > Room se
 | Place | Display only | Reports to the heating system |
 | --- | --- | --- |
 | "Room sensor" page and its line under More | "Display only" (on 5" displays without a note under More) | "as RC100H" (or the selected room unit) |
-| Start page, above the room temperature | "In the room": reading of the heating system. "Display only": reading of the sensor of the display, because the heating system reports none | "as RC100H" in green |
+| Start page, above the room temperature | "In the room": reading of the heating system. "Display only": reading of the sensor of the display, because the heating system reports none | "as RC100H" in green, plus the value directly from its own sensor. Through the heating system it would come back up to a minute and a half later |
 | Web interface | overview and "Sensor" page | overview and "Sensor" page |
 
 On 5" displays with more than three heating circuits the line is missing on the start page for lack of space. After a restart the display immediately shows the stored state, even if the gateway cannot be reached yet.

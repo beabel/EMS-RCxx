@@ -699,25 +699,47 @@ void test_full_cycle_with_humidity() {
     TEST_ASSERT_EQUAL_STRING("RC310", rig.store.saved.previousControl);
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0) == RemoteResult::AlreadyRunning);
 
-    rig.tick(10000); // prüft nur, ob der Regler das Raumgerät behalten hat
-    rig.tick(59999); // noch nicht fällig
-    TEST_ASSERT_EQUAL(3, rig.gateway.busWrites.size());
+    const auto run = [&](uint32_t from, uint32_t to) {
+        for (uint32_t now = from; now <= to; now += 1000) {
+            rig.tick(now);
+        }
+    };
+    run(1000, 59000); // Temperatur noch nicht fällig, Feuchte erst, wenn der Regler das Raumgerät behält
+    TEST_ASSERT_EQUAL(2, rig.gateway.busWrites.size());
+    run(60000, 99000);
+    TEST_ASSERT_EQUAL(4, rig.gateway.busWrites.size());
     rig.sensor.reading = {22.0f, NAN}; // Feuchteteil fällt aus, der alte Wert gilt vorerst weiter
-    rig.tick(60000);
-    rig.remote.stop(61000);
+    run(100000, 125000);
+    rig.remote.stop(126000);
 
     assertWrites(rig,
                  {"thermostat/hc1/control=RC100H",
                   "thermostat/hc1/remotetemp=21.5",
+                  "thermostat/hc1/remotetemp=21.5",
                   "thermostat/hc1/remotehum=48",
                   "thermostat/hc1/remotetemp=22",
                   "thermostat/hc1/remotehum=48",
+                  "thermostat/hc1/remotehum=-1",
                   "thermostat/hc1/remotetemp=-1",
                   "thermostat/hc1/control=RC310"});
     TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
     TEST_ASSERT_EQUAL(0, rig.store.saved.hc);
     rig.tick(200000);
-    TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
+    TEST_ASSERT_EQUAL(9, rig.gateway.busWrites.size());
+}
+
+// EMS-ESP behält die Feuchte sonst, und das simulierte Raumgerät bestätigt am Bus keine Abfrage mehr.
+void test_humidity_is_withdrawn_before_foreign_control_is_left() {
+    Rig rig(21.5f, 48.0f);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC100H", 0) == RemoteResult::Ok);
+    for (uint32_t now = 1000; now <= 125000; now += 1000) {
+        rig.tick(now);
+    }
+    rig.gateway.busWrites.clear();
+    rig.gateway.values["thermostat/hc1/control"] = "RC200";
+    rig.remote.stop(126000);
+    assertWrites(rig, {"thermostat/hc1/control=RC100H", "thermostat/hc1/remotehum=-1", "thermostat/hc1/remotetemp=-1", "thermostat/hc1/control=RC200"});
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
 }
 
 void test_no_humidity_is_sent_to_temperature_only_profile() {
@@ -739,24 +761,28 @@ void test_foreign_control_ends_the_session() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 0) == RemoteResult::Ok);
     std::string & control = rig.gateway.values["thermostat/hc1/control"];
-    control               = "RC310";
-    rig.tick(60000);
-    TEST_ASSERT_TRUE(rig.remote.state() == State::Active); // kann ein alter Lesewert sein
-    control = "RC200";
-    rig.tick(70000);
-    TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::Ok);
+    uint32_t      now     = 0;
+    const auto    run     = [&](uint32_t seconds) {
+        for (const uint32_t end = now + seconds * 1000; now < end;) {
+            now += 1000;
+            rig.tick(now);
+        }
+    };
+    run(120);
+    control = "RC310"; // der Regler hat es vergessen: einmal neu setzen
+    run(80);
+    TEST_ASSERT_TRUE(rig.remote.state() == State::Active);
+    TEST_ASSERT_EQUAL_STRING("RC200", control.c_str());
 
-    control = "2"; // RC100, Gateway auf Zahlen eingestellt
-    for (uint32_t now = 71000; now <= 141000; now += 1000) {
-        rig.tick(now);
-    }
+    control = "2"; // RC100, Gateway auf Zahlen eingestellt. Gleich noch einmal verstellt, also gewollt
+    run(80);
     TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
     TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::Replaced);
     TEST_ASSERT_EQUAL_STRING("2", control.c_str()); // die fremde Einstellung bleibt
     TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
     TEST_ASSERT_EQUAL(0, rig.store.saved.hc);
 
-    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", 142000) == RemoteResult::ConfirmationRequired);
+    TEST_ASSERT_TRUE(rig.remote.start(1, "RC200", now) == RemoteResult::ConfirmationRequired);
     TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::Ok);
 }
 
@@ -913,6 +939,7 @@ void run_core_logic_tests() {
     RUN_TEST(test_remote_in_other_circuit_does_not_block);
     RUN_TEST(test_humidity_profile_needs_humidity_sensor);
     RUN_TEST(test_full_cycle_with_humidity);
+    RUN_TEST(test_humidity_is_withdrawn_before_foreign_control_is_left);
     RUN_TEST(test_no_humidity_is_sent_to_temperature_only_profile);
     RUN_TEST(test_fahrenheit_gateway);
     RUN_TEST(test_foreign_control_ends_the_session);

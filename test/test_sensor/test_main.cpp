@@ -427,6 +427,7 @@ void test_job_runs_a_full_cycle() {
     TEST_ASSERT_TRUE(rig.job.result() == RemoteResult::Ok);
     TEST_ASSERT_TRUE(rig.job.state() == RemoteJob::State::Active);
     TEST_ASSERT_EQUAL_STRING("22.4", rig.value("remotetemp"));
+    rig.step(100); // die Feuchte folgt erst, wenn der Regler das Raumgerät behält
     TEST_ASSERT_EQUAL_STRING("thermostat/hc1/remotehum=45", rig.gateway.busWrites.back().c_str()); // nicht zurücklesbar
 
     // Neustart: eine neue Instanz führt die Sitzung fort und zeigt sie schon ohne Gateway an

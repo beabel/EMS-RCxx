@@ -129,8 +129,8 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     if (state_ != State::Off) {
         return RemoteResult::AlreadyRunning;
     }
-    suspect_ = false;
-    ended_   = RemoteResult::Ok;
+    suspect_ = renewed_ = false;
+    ended_              = RemoteResult::Ok;
     const RemoteOptions available = options(hc, now);
     if (available.result != RemoteResult::Ok && !(confirmed && available.result == RemoteResult::ConfirmationRequired)) {
         return available.result;
@@ -168,7 +168,8 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
         session_ = RemoteSession{};
         return status == ApiStatus::BlockedBySafetyGuard ? RemoteResult::BlockedBySafetyGuard : RemoteResult::GatewayError;
     }
-    accepted_ = false;
+    accepted_  = false;
+    startedAt_ = now;
     // Nach einem Netzwerkfehler kann der Befehl trotzdem angekommen sein, deshalb auch dann zurücknehmen.
     if (status != ApiStatus::Ok || sendReading(now) != ApiStatus::Ok) {
         stop(now);
@@ -208,34 +209,48 @@ void RemoteThermostatController::tick(uint32_t now) {
     }
     lastTryAt_ = now;
     // Der Hauptregler benutzt die Temperatur nur, solange "control" passt. Eine einzelne Abweichung kann ein alter Lesewert sein.
-    if (controlChanged()) {
-        if (suspect_) {
+    char control[32];
+    if (controlChanged(control, sizeof(control))) {
+        waitMs_ = kRetryIntervalMs;
+        if (!suspect_) {
+            suspect_ = true;
+        } else if (accepted_ && !renewed_) { // etwa nach einem Neustart des Reglers: einmal neu setzen, die nächste Prüfung entscheidet
+            char url[48];
+            path(url, "control");
+            renewed_   = client_.writeText(url, session_.profile) == ApiStatus::Ok;
+            renewedAt_ = now;
+        } else {
             ended_ = accepted_ ? RemoteResult::Replaced : RemoteResult::NotAccepted;
             tryStop(now);
         }
-        suspect_ = true;
-        waitMs_  = kRetryIntervalMs;
         return;
     }
+    if (renewed_ && now - renewedAt_ >= kRenewedMs) {
+        renewed_ = false;
+    }
     suspect_ = false;
-    if (!accepted_) { // kurz nach dem Start: nur prüfen, der erste Wert ist schon gesendet
-        accepted_ = true;
-        waitMs_   = kSendIntervalMs - kRetryIntervalMs;
-        return;
+    if (!accepted_) { // nach dem Start öfter prüfen
+        accepted_ = now - startedAt_ >= kAcceptMs;
+        if (now - sentAt_ < kSendIntervalMs) {
+            if (accepted_) {
+                sendHumidity(now);
+            }
+            waitMs_ = kRetryIntervalMs;
+            return;
+        }
     }
     // Seit dem letzten Senden nichts Neues gemessen: nicht so tun, als wäre der alte Wert aktuell
     if (sensors_.temperatureAge(now) >= kSendIntervalMs) {
         waitMs_ = kRetryIntervalMs;
         return;
     }
-    waitMs_ = sendReading(now) == ApiStatus::Ok ? kSendIntervalMs : kRetryIntervalMs;
+    waitMs_ = sendReading(now) == ApiStatus::Ok && accepted_ ? kSendIntervalMs : kRetryIntervalMs;
 }
 
-bool RemoteThermostatController::controlChanged() {
+bool RemoteThermostatController::controlChanged(char * control, size_t size) {
     char url[48];
-    char control[32];
     path(url, "control/value");
-    if (client_.readText(url, control, sizeof(control)) != ApiStatus::Ok || control[0] == '\0') {
+    if (client_.readText(url, control, size) != ApiStatus::Ok || control[0] == '\0') {
         return false;
     }
     if (control[0] < '0' || control[0] > '9') {
@@ -264,13 +279,24 @@ ApiStatus RemoteThermostatController::sendReading(uint32_t now) {
     }
     path(url, "remotetemp");
     const ApiStatus status = client_.writeNumber(url, temperature);
-    if (status != ApiStatus::Ok || !session_.humidity) {
+    if (status != ApiStatus::Ok) {
         return status;
     }
-    // Die Feuchte gehört hinter die Temperatur: EMS-ESP legt das Raumgerät erst mit remotetemp an.
-    // Fällt nur der Feuchteteil aus, meldet -1 "kein Wert".
+    sentAt_ = now;
+    return sendHumidity(now);
+}
+
+// Die Feuchte gehört hinter die Temperatur: EMS-ESP legt das Raumgerät erst mit remotetemp an. Sie geht außerdem erst hinaus,
+// wenn der Hauptregler das Raumgerät behalten hat: Fällt er auf ein Gerät ohne Feuchte zurück, wird EMS-ESP sie beim Beenden
+// nicht mehr los. Das simulierte Gerät bestätigt dann keine Abfrage mehr, und der Regler meldet, dass es fehlt.
+ApiStatus RemoteThermostatController::sendHumidity(uint32_t now) {
+    if (!session_.humidity || !accepted_) {
+        return ApiStatus::Ok;
+    }
+    char        url[48];
+    const float humidity = sensors_.current(now).humidity;
     path(url, "remotehum");
-    return client_.writeNumber(url, std::isnan(reading.humidity) ? -1.0f : std::round(reading.humidity));
+    return client_.writeNumber(url, std::isnan(humidity) ? -1.0f : std::round(humidity)); // -1 = kein Wert
 }
 
 void RemoteThermostatController::tryStop(uint32_t now) {
@@ -278,13 +304,30 @@ void RemoteThermostatController::tryStop(uint32_t now) {
     lastTryAt_ = now;
     waitMs_    = kRetryIntervalMs;
 
-    char url[48];
+    char       url[48];
+    char       foreign[sizeof(session_.previousControl)] = {};
+    const bool changed = accepted_ && controlChanged(foreign, sizeof(foreign));
+    if (changed && session_.humidity) { // nur mit dem eigenen Raumgerät nimmt EMS-ESP die Feuchte zurück, siehe sendHumidity()
+        path(url, "control");
+        if (client_.writeText(url, session_.profile) != ApiStatus::Ok) {
+            return;
+        }
+        snprintf(session_.previousControl, sizeof(session_.previousControl), "%s", foreign); // fremde Einstellung stehen lassen
+        store_.save(session_);
+    }
+    if (session_.humidity && accepted_) {
+        path(url, "remotehum");
+        const ApiStatus status = client_.writeNumber(url, -1);
+        if (status == ApiStatus::TransportError) {
+            return;
+        }
+    }
     path(url, "remotetemp");
     if (client_.writeNumber(url, -1) != ApiStatus::Ok) {
         return;
     }
     path(url, "control");
-    if (!(accepted_ && controlChanged()) && client_.writeText(url, session_.previousControl) != ApiStatus::Ok) { // fremde Einstellung stehen lassen
+    if ((!changed || session_.humidity) && client_.writeText(url, session_.previousControl) != ApiStatus::Ok) {
         return;
     }
     store_.clear();
