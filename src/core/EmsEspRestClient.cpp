@@ -161,7 +161,7 @@ ApiStatus EmsEspRestClient::write(const char * path, const char * body) {
         return ApiStatus::BlockedBySafetyGuard;
     }
     // Im Testbetrieb sind ohnehin nur test_*-Entitäten möglich, die zu keinem Heizkreis gehören.
-    if (singleCircuit_ && policy_ == WritePolicy::Production && !isInSingleCircuitScope(path, assignedCircuit_)) {
+    if (singleCircuit_ && policy_ != WritePolicy::TestEntitiesOnly && !isInSingleCircuitScope(path, assignedCircuit_)) {
         return ApiStatus::OutsideCircuit;
     }
     if (policy_ == WritePolicy::TestEntitiesOnly) {

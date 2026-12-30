@@ -1,6 +1,7 @@
 // Belegt, dass im Testbetrieb kein Schreibzugriff außer auf harmlose test_*-Entitäten das Gerät verlässt.
 #include <unity.h>
 
+#include <cstring>
 #include <string>
 #include <type_traits>
 
@@ -240,6 +241,31 @@ void test_production_policy_still_blocks_system_commands() {
     TEST_ASSERT_FALSE(isRequestAllowed(WritePolicy::Production, HttpMethod::Get, "/api/system/restart"));
 }
 
+// Stufe für erste Schreibversuche: nur die Solltemperatur, auf dem 2,8"-Display nur im eigenen Heizkreis.
+void test_room_target_policy_allows_nothing_else() {
+    for (const char * path : kForbiddenWrites) {
+        const bool target = path && !strcmp(path, "/api/thermostat/hc1/seltemp");
+        TEST_ASSERT_EQUAL_MESSAGE(target, isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Post, path), path ? path : "nullptr");
+    }
+    for (const char * path : {"/api/custom/test_ram", "/api/thermostat/dhw/seltemp", "/api/thermostat/hc9/seltemp", "/api/boiler/hc1/seltemp",
+                              "/api/thermostat/hc1/tempautotemp", "/api/thermostat/hc1/manualtemp", "/api/thermostat/absent"}) {
+        TEST_ASSERT_FALSE_MESSAGE(isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Post, path), path);
+    }
+    TEST_ASSERT_FALSE(isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Get, "/api/system/restart"));
+
+    MockEmsEspRestServer gateway;
+    gateway.values["thermostat/hc1/seltemp"] = "20";
+    gateway.values["thermostat/hc2/seltemp"] = "20";
+    EmsEspRestClient client(gateway, "test-key", WritePolicy::RoomTargetOnly, true);
+    TEST_ASSERT_TRUE(client.writeNumber("/api/thermostat/hc2/seltemp", 21) == ApiStatus::OutsideCircuit);
+    client.assignCircuit(2);
+    TEST_ASSERT_TRUE(client.writeNumber("/api/thermostat/hc1/seltemp", 21) == ApiStatus::OutsideCircuit);
+    TEST_ASSERT_TRUE(client.writeText("/api/thermostat/hc2/mode", "auto") == ApiStatus::BlockedBySafetyGuard);
+    TEST_ASSERT_EQUAL(0, gateway.postCount());
+    TEST_ASSERT_TRUE(client.writeNumber("/api/thermostat/hc2/seltemp", 21) == ApiStatus::Ok);
+    TEST_ASSERT_EQUAL(1, gateway.postCount());
+}
+
 } // namespace
 
 void run_safety_guard_tests() {
@@ -252,5 +278,6 @@ void run_safety_guard_tests() {
     RUN_TEST(test_test_entity_on_heating_bus_is_blocked);
     RUN_TEST(test_unknown_storage_is_not_written);
     RUN_TEST(test_values_cannot_break_out_of_the_json);
+    RUN_TEST(test_room_target_policy_allows_nothing_else);
     RUN_TEST(test_production_policy_still_blocks_system_commands);
 }

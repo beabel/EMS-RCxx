@@ -125,6 +125,9 @@ bool isTestEntity(const string_view (&s)[kMaxSegments], size_t n) {
 }
 
 bool isWriteAllowed(WritePolicy policy, const string_view (&s)[kMaxSegments], size_t n) {
+    if (policy == WritePolicy::RoomTargetOnly) {
+        return n == 3 && s[0] == "thermostat" && s[1].substr(0, 2) == "hc" && isCircuit(s[1]) && s[2] == "seltemp";
+    }
     if (policy != WritePolicy::Production) {
         return isTestEntity(s, n);
     }
