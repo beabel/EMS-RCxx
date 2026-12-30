@@ -9,12 +9,19 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <string>
 
+#include "MockRelease.h"
 #include "app/curve_service.h"
+#include "app/device_values.h"
+#include "app/firmware_check.h"
 #include "app/history.h"
 #include "app/network.h"
 #include "app/remote_job.h"
 #include "app/settings.h"
+#include "app/updater.h"
+#include "hal/board.h"
+#include "version.h"
 
 namespace simulator {
 
@@ -33,17 +40,19 @@ struct MemoryStore : app::SettingsStore {
 struct SimulatedNetwork : app::NetworkService {
     app::SettingsStore & store;
     uint32_t             scanEnds = 0;
+    bool                 lost     = false; ///< WLAN eingerichtet, aber nicht erreichbar
+    int8_t               rssi     = -58;
 
     explicit SimulatedNetwork(app::SettingsStore & settings)
         : store(settings) {
     }
     app::NetworkState state() override {
         app::NetworkState s;
-        s.connected   = store.load().wifiSsid[0] != '\0';
-        s.accessPoint = !s.connected;
+        s.connected   = store.load().wifiSsid[0] != '\0' && !lost;
+        s.accessPoint = !store.load().wifiSsid[0];
         snprintf(s.apSsid, sizeof(s.apSsid), "EMS-RCxx-4F2A");
-        snprintf(s.ip, sizeof(s.ip), "%s", s.connected ? "192.168.1.60" : "192.168.4.1");
-        s.rssi = -58;
+        snprintf(s.ip, sizeof(s.ip), "%s", s.connected ? "192.168.1.60" : s.accessPoint ? "192.168.4.1" : "");
+        s.rssi = s.connected ? rssi : int8_t{0};
         return s;
     }
     bool startScan() override {
@@ -98,6 +107,62 @@ struct MemorySession : app::RemoteSessionStorage {
         return value;
     }
 };
+
+/// Findet nachgestellte Releases. Der Auftrag läuft erst in step(), einen eigenen Task gibt es hier nicht.
+struct SimulatedUpdater : app::Updater {
+    MockDownloader     downloader;
+    MockFirmwareTarget target;
+    bool               tight   = false; ///< zu wenig Speicher für HTTPS wie manchmal auf dem 2,8"-Display
+    bool               pending = false;
+
+    SimulatedUpdater()
+        : app::Updater(downloader, target, UPDATE_REPOSITORY) {
+        target.room = 2 * 1024 * 1024;
+    }
+    void add(bool dev, const std::string & version) {
+        const std::string base  = std::string("https://github.com/") + UPDATE_REPOSITORY + "/releases/";
+        const std::string image = '\xE9' + std::string(200 * 1000, 'x') + app::firmwareMarker();
+        downloader.addRelease(base, dev ? "dev" : "v" + version, version, app::firmwareBoard(), image);
+    }
+    /// @return true, wenn das Display jetzt mit der neuen Firmware neu starten würde
+    bool step() {
+        const bool now = pending;
+        pending        = false;
+        return now && run();
+    }
+
+  protected:
+    bool launch() override {
+        if (tight && !mayRestart()) {
+            return false;
+        }
+        if (tight) {
+            postpone();
+        }
+        pending = !tight;
+        return true;
+    }
+};
+
+inline app::DeviceValues simulatedDevice() {
+    constexpr bool    kLarge = hal::BOARD.role == hal::DeviceRole::System;
+    app::DeviceValues v;
+    v.board         = kLarge ? hal::ESP32_8048S050C.name : hal::ESP32_2432S028.name;
+    v.panel         = kLarge ? "" : "ST7789";
+    v.cores         = 2;
+    v.mhz           = 240;
+    v.uptime        = 3 * 86400 + 4 * 3600 + lv_tick_get() / 1000;
+    v.restart       = app::RestartReason::PowerOn;
+    v.freeHeap      = (kLarge ? 168 : 74) * 1024;
+    v.lowestHeap    = (kLarge ? 151 : 66) * 1024;
+    v.psram         = kLarge ? 8 * 1024 * 1024 : 0;
+    v.freePsram     = kLarge ? 7 * 1024 * 1024 : 0;
+    v.firmwareSize  = (kLarge ? 3000 : 1780) * 1024;
+    v.firmwareSpace = (kLarge ? 6 * 1024 : 1984) * 1024;
+    snprintf(v.chip, sizeof(v.chip), "%s", kLarge ? "ESP32-S3" : "ESP32-D0WD-V3");
+    snprintf(v.mac, sizeof(v.mac), "02:00:00:12:4F:2A");
+    return v;
+}
 
 /// Erfundene Tage: kalte Nächte, Nachtabsenkung und eine Stunde ohne Verbindung
 /// @param endHour Uhrzeit am Ende, die Vorgabe passt zur festen Uhr der Skripte

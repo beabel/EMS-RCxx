@@ -132,7 +132,7 @@ void rebuild();
 
 /// Bereiche in der Leiste großer Displays
 enum class Section : uint8_t { Overview, HotWater, Holiday, Plant, More };
-void openSection(Section section);
+bool openSection(Section section); ///< false, solange die Seite noch speichert
 Section section();
 bool    railVisible();
 void    openCircuit(uint8_t hc);  ///< Einstellungen eines Heizkreises
@@ -161,6 +161,9 @@ void       setText(lv_obj_t * label, const char * text);                        
 lv_obj_t * button(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context, uint32_t color = color::kCard);
 /// Wie button(), löst bei langem Druck wiederholt aus.
 lv_obj_t * repeatButton(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context);
+/// Zustand von WLAN und Gateway in zwei Symbolen. Nur einmal je Seite, app.cpp hält sie aktuell.
+lv_obj_t * connectionBadge(lv_obj_t * parent, void (*onClick)(lv_event_t *));
+void       tickConnectionBadge();
 /// Leiste zum Wechseln der Bereiche, nur wenn railVisible()
 void rail(lv_obj_t * root);
 /// Bezeichnung mit Heizkreis, wo mehrere zu sehen sind: "Erdgeschoss: Betriebsart"
@@ -209,11 +212,23 @@ class RowsPage : public Page {
         return content;
     }
 
+    /// So breit darf ein Wert werden, bevor er gekürzt wird
+    virtual int32_t valueWidth();
+
+    /// Schreibt neue Werte in die sichtbaren Zeilen, ohne die Seite neu aufzubauen. Zahl und Reihenfolge der Zeilen müssen gleich sein.
+    void refresh();
+
     size_t page_ = 0;
 
   private:
+    static lv_obj_t * valueOf(lv_obj_t * row, const Row & data);
+    void              showValue(lv_obj_t * value, const char * text);
+
     void addRow(lv_obj_t * parent, size_t index, int32_t width);
     void addPager(lv_obj_t * root, size_t pages);
+
+    lv_obj_t * rows_  = nullptr; ///< gültig, solange die Seite oben liegt
+    size_t     first_ = 0;       ///< Eintrag in der ersten Zeile
 };
 
 /// Auswahl aus festen Texten
@@ -268,6 +283,9 @@ Page * makeFaultPage(const char * fault); ///< Störungscode mit Erklärung
 Page * makeLanguagePage();
 Page * makeSettingsPage();
 Page * makeSetupPage();
+Page * makeSystemPage();
+Page * makeUpdatePage(bool afterRestart); ///< nur mit Services::updater
+void   systemSummary(char * out, size_t size); ///< neue Version, sonst die installierte
 Page * makeCircuitPage();
 Page * makeCurvePage();
 uint32_t modeColor(const char * mode); ///< Farbe einer Stufe im Zeitprogramm

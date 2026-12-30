@@ -118,7 +118,7 @@ void setup() {
         if constexpr (hal::BOARD.role == hal::DeviceRole::System) {
             history = new app::History; // 40 KB, liegen im PSRAM
         }
-        ui::begin({*heating, settings, wifi, simulated ? nullptr : &remote, simulated ? nullptr : &heatCurve, roomSensor, hal::displayBrightness, history, hal::displayFlip});
+        ui::begin({*heating, settings, wifi, simulated ? nullptr : &remote, simulated ? nullptr : &heatCurve, roomSensor, hal::displayBrightness, history, hal::displayFlip, &updater, hal::deviceValues});
     }
 
     if (!web::begin(settings, *heating, wifi, heatCurve, updater, firmwareTarget, roomReading)) {

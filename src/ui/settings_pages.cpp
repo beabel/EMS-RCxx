@@ -542,7 +542,7 @@ class CircuitPage : public RowsPage {
 
 class SettingsPage : public RowsPage {
   protected:
-    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Flip, Setup, Web, WebReset, Pin, Reset };
+    enum class Entry : uint8_t { Language, Level, Curve, History, Values, View, Names, Remote, Brightness, ScreenOff, Flip, Setup, Web, WebReset, Pin, System, Reset };
 
     void title(char * out, size_t size) override {
         snprintf(out, size, "%s", tr(Text::More));
@@ -552,7 +552,7 @@ class SettingsPage : public RowsPage {
     }
     size_t count() override {
         count_ = 0;
-        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::Pin, Entry::Reset}) {
+        for (Entry entry : {Entry::Curve, Entry::History, Entry::Values, Entry::View, Entry::Names, Entry::Level, Entry::Language, Entry::Brightness, Entry::ScreenOff, Entry::Flip, Entry::Remote, Entry::Web, Entry::WebReset, Entry::Setup, Entry::System, Entry::Pin, Entry::Reset}) {
             const bool missing = (entry == Entry::Language && kLanguageCount < 2) || (entry == Entry::Curve && !services().curve) || (entry == Entry::History && !services().history) || (entry == Entry::Remote && !services().remote && !services().sensor) || (entry == Entry::WebReset && !services().settings.load().webPassword[0])
                                  || (kLarge ? entry == Entry::Values : entry == Entry::View || entry == Entry::Names);
             if (!missing) {
@@ -568,7 +568,7 @@ class SettingsPage : public RowsPage {
             snprintf(out.label, sizeof(out.label), "%s", name);
             snprintf(out.value, sizeof(out.value), "%s", value);
         };
-        char text[8];
+        char text[40];
         switch (entries_[index]) {
         case Entry::Curve:
             return fill(icon::kCurve, tr(Text::CurveTitle));
@@ -606,6 +606,9 @@ class SettingsPage : public RowsPage {
             return fill(icon::kWifi, tr(Text::WifiAndGateway));
         case Entry::Pin:
             return fill(icon::kLock, tr(Text::ExpertPin), s.pin[0] ? tr(Text::PinSet) : tr(Text::PinNone));
+        case Entry::System:
+            systemSummary(text, sizeof(text));
+            return fill(icon::kSettings, tr(Text::SystemInfo), text);
         case Entry::Reset:
             return fill(icon::kReset, tr(Text::Reset));
         }
@@ -673,13 +676,15 @@ class SettingsPage : public RowsPage {
                 page->add(tr(Text::PinRemove), false);
                 push(page);
             });
+        case Entry::System:
+            return push(makeSystemPage());
         case Entry::Reset:
             return factoryReset();
         }
     }
 
   private:
-    Entry   entries_[16];
+    Entry   entries_[17];
     uint8_t count_ = 0;
 };
 

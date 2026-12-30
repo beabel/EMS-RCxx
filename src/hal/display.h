@@ -18,6 +18,9 @@ bool displayBegin(bool flipped);
 /// und startet neu. Das hilft, wenn das Bild leer, gespiegelt oder in falschen Farben erscheint.
 void displayButton();
 
+/// Name des erkannten Display-Chips, leer auf Boards, die es nur mit einem gibt
+const char * displayPanel();
+
 /// Dreht Bild und Touch um 180°, für Displays, die kopfüber eingebaut sind. Nur aus loop() aufrufen.
 void displayFlip(bool flipped);
 

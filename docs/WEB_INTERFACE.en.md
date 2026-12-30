@@ -48,14 +48,14 @@ On the 5" displays the "Connection" tab has a "View" card instead of the choice 
 
 ## Firmware update
 
-There are two ways under "Device":
+There are two ways under "Device". The first one is also available on the display under „Mehr“ > „System“ > „Firmware-Update“ (more, system, firmware update):
 
 - **From GitHub:** The display reads `firmware.json` from the releases of this repository and offers only the file for its own board. It searches only when someone opens the page and installs only on a click. The repository must be public, there is no access token.
 - **Your own file:** Upload a `.bin`, optionally together with its `.md5`. Your own builds are at `.pio/build/<environment>/firmware.bin`.
 
 The display switches over only if size, board identifier, firmware checksum and MD5 checksum are correct. Otherwise the old version stays active. The new one has to prove itself first: 1 minute of connection to the gateway, 5 minutes of uptime or a restart through the web interface. Before that, every restart brings back the old one, including a crash or a pulled plug. If the screen does not work, the new version does not confirm itself. The settings are kept.
 
-Searching and downloading need about 60 KB of free memory for HTTPS. If the 2.8" display does not have that much, it restarts into an update mode in which only WiFi, a notice on the screen and the job are running. It then restarts once more and shows the result in the web interface. This happens only after a click, opening the page alone never causes a restart. If something fails, the display starts normally after 15 minutes at the latest.
+Searching and downloading need about 60 KB of free memory for HTTPS. If the 2.8" display does not have that much, it restarts into an update mode in which only WiFi, a notice on the screen and the job are running. It then restarts once more and shows the result on the display and in the web interface. This happens only after a click, opening the page alone never causes a restart. If something fails, the display starts normally after 15 minutes at the latest.
 
 The MD5 checksum detects damaged files, but not forged ones. When updating from GitHub the display therefore checks the HTTPS certificate and downloads only from `github.com` and `*.githubusercontent.com`. The firmware is not signed: whoever may create releases in the repository decides what is offered.
 

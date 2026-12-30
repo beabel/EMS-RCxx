@@ -10,7 +10,8 @@ The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the 
 | --- | --- |
 | Main page | room temperature and selected room temperature, state, fault, access to the other pages |
 | Heizung, Wasser, Urlaub (heating, hot water, vacation) | everything the gateway reports for the heating circuit, domestic hot water (DHW) and vacations |
-| Mehr (more) | heating curve, readings, menu depth, language, brightness, rotate screen, room sensor, phone, WiFi and gateway, installer PIN, reset |
+| Mehr (more) | heating curve, readings, menu depth, language, brightness, rotate screen, room sensor, phone, WiFi and gateway, system, installer PIN, reset |
+| System | versions, connection and values of the display, see [Connection, system and update](#connection-system-and-update) |
 | Einrichtung (setup) | appears on first start after the choice of language: on the phone or directly on the display |
 
 ## Pages on 800×480
@@ -32,6 +33,22 @@ The bar on the left always shows the sections Start (home), Wasser (hot water), 
 - Names of heating circuits have at most 16 characters and apply to this display only.
 - The heating circuit chosen during setup is the room in which the display is mounted. It is used by the room sensor and the learning heating curve.
 - Which values appear in the overview depends on the names reported by EMS-ESP. They have been compared with the source code of EMS-ESP 3.9.1, but not checked on a system with solar. Everything else is in the complete list.
+
+## Connection, system and update
+
+On 320×240 the state of WiFi and gateway is shown at the top right of the main page, on 800×480 at the bottom of the bar on every page. Tapping it opens the page „System“.
+
+| Colour | WiFi symbol | „EMS“ (gateway) |
+| --- | --- | --- |
+| Green | connected | answers |
+| Yellow | with a triangle: weak signal (-78 dBm or less), with dots: connecting | connecting |
+| Red with a cross | cannot be reached | cannot be reached, wrong key or EMS-ESP too old |
+| Grey | not set up, not needed in the simulation | not set up, or unknown without WiFi |
+
+- „System“ shows the firmware and EMS-ESP versions, WiFi, signal, addresses, uptime, reason of the last restart, free memory (next to it the lowest value since the start), space for the firmware, processor, board and display chip. The values are refreshed every two seconds.
+- „System“ > „Firmware-Update“ searches GitHub when it is opened and installs after a confirmation. A new version is then also shown under „Mehr“ (more) and „System“. If a PIN has been set, it protects the installation. The same rules apply as in the [web interface](WEB_INTERFACE.en.md#firmware-update).
+- If there is not enough memory for the search, the page says so. Only a tap on „Neu suchen“ (search again) restarts the display for it. The page then opens by itself with the result.
+- `hal::deviceValues()` provides the values, `src/ui/logic/connection.cpp` determines the state.
 
 ## Rules
 

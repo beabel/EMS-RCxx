@@ -1,0 +1,40 @@
+# Anlage 0, 800x480: Zustand der Verbindung in der Leiste, Systemseite und Update
+wait 3000
+shot gross_verbindung
+wifi off
+wait 1500
+shot gross_ohne_wlan
+wifi on
+offline
+wait 25000
+shot gross_ohne_gateway
+online
+wait 60000
+release dev 9.9.9-dev.2
+tap EMS
+wait 300
+expect PSRAM
+expect 192.168.1.60
+shot gross_system1
+at 750 28
+wait 300
+expect ESP32-S3
+shot gross_system2
+at 580 28
+wait 300
+tap Firmware-Update
+wait 1500
+expect Version 9.9.9-dev.2 ist verfügbar.
+shot gross_update
+tap Aktualisieren
+wait 300
+expect Einstellungen bleiben erhalten
+shot gross_update_frage
+tap Installieren
+wait 1500
+installed
+tap Wasser
+wait 3000
+wifi weak
+wait 600
+shot gross_wasser

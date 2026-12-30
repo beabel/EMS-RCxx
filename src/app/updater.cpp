@@ -4,6 +4,7 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace app {
@@ -51,6 +52,56 @@ bool isUpdateUrl(const char * url) {
         return false;
     }
     return (length == 10 && strncmp(host, "github.com", 10) == 0) || endsWith(host, length, ".githubusercontent.com");
+}
+
+bool isNewer(const char * a, const char * b) {
+    // Drei Zahlen, dann 1 für eine fertige oder 0 für eine Vorabversion, dann deren Zahlen
+    const auto parse = [](const char * text, unsigned long (&out)[6]) {
+        const char * pre = strchr(text, '-');
+        size_t       n   = 0;
+        for (const char * at = text; *at && n < 6;) {
+            if (at == pre) {
+                n = 4;
+            }
+            if (isdigit(static_cast<unsigned char>(*at))) {
+                char *              end;
+                const unsigned long value = strtoul(at, &end, 10);
+                if (n != 3) { // mehr als drei Zahlen vor dem Bindestrich gibt es nicht
+                    out[n++] = value;
+                }
+                at = end;
+            } else {
+                at++;
+            }
+        }
+        out[3] = pre ? 0 : 1;
+    };
+    unsigned long x[6] = {};
+    unsigned long y[6] = {};
+    parse(a, x);
+    parse(b, y);
+    for (size_t i = 0; i < 6; i++) {
+        if (x[i] != y[i]) {
+            return x[i] > y[i];
+        }
+    }
+    return false;
+}
+
+Channel channelOf(const char * installed) {
+    return strchr(installed, '-') ? Channel::Dev : Channel::Stable;
+}
+
+bool findNewer(const UpdateState & state, const char * installed, Channel & out) {
+    const char * best = installed;
+    for (const Channel channel : {Channel::Stable, Channel::Dev}) {
+        const char * version = state.releases[static_cast<size_t>(channel)].version;
+        if (version[0] && isNewer(version, best) && (channel == Channel::Stable || channelOf(installed) == Channel::Dev)) {
+            best = version;
+            out  = channel;
+        }
+    }
+    return best != installed;
 }
 
 UpdateState Updater::state() {

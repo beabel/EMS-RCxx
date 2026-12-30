@@ -1,0 +1,14 @@
+# Anlage 0, 320x240: Für die Suche fehlt der Speicher, das Display startet erst nach einem Tipp neu
+pin 1234
+tight
+release dev 9.9.9-dev.2
+tap EMS
+wait 300
+tap Firmware-Update
+wait 1500
+expect Zum Suchen fehlt gerade der Speicher
+shot update_speicher
+tap Neu suchen
+wait 500
+expect Das Display startet gleich neu
+shot update_vorbereitung

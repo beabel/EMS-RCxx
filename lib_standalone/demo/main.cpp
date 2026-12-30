@@ -14,7 +14,6 @@
 #include <string>
 #include <vector>
 
-#include "MockRelease.h"
 #include "MockSensorBus.h"
 #include "app/demo_gateway.h"
 #include "app/heating_service_impl.h"
@@ -106,19 +105,6 @@ class BrowserPlatform : public web::Platform {
     }
 };
 
-/// Prüft nachgestellte Releases. Der Auftrag läuft erst im nächsten Durchlauf, einen eigenen Task gibt es hier nicht.
-class DemoUpdater : public app::Updater {
-  public:
-    using app::Updater::Updater;
-    bool pending = false;
-
-  protected:
-    bool launch() override {
-        pending = true;
-        return true;
-    }
-};
-
 web::RoomReading roomReading();
 
 struct Demo {
@@ -132,9 +118,7 @@ struct Demo {
     app::RemoteJob           remote{sensor.manager(), store, session};
     app::HeatingServiceImpl  heating{gateway, store, core::WritePolicy::Production, !kWholePlant};
     app::History             history;
-    MockDownloader           downloader;
-    MockFirmwareTarget       target;
-    DemoUpdater              updater{downloader, target, UPDATE_REPOSITORY};
+    simulator::SimulatedUpdater updater;
     BrowserPlatform          platform;
     web::WebApi              api{store, heating, network, curve, updater, roomReading, platform, kShownBoard};
     uint32_t                 gatewayAt = 0;
@@ -214,11 +198,8 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int fresh, const char * language
         simulator::recordHistory(d.history, kHistorySteps, static_cast<float>(seconds) / 3600);
     }
 
-    const std::string base  = std::string("https://github.com/") + UPDATE_REPOSITORY + "/releases/";
-    const std::string image = '\xE9' + std::string(200 * 1000, 'x') + app::firmwareMarker();
-    d.downloader.addRelease(base, "v9.9.9", "9.9.9", app::firmwareBoard(), image);
-    d.downloader.addRelease(base, "dev", "9.9.9-dev.1", app::firmwareBoard(), image);
-    d.target.room = 2 * 1024 * 1024;
+    d.updater.add(false, "9.9.9");
+    d.updater.add(true, "9.9.9-dev.1");
 
     lv_display_t * display = lv_display_create(hal::BOARD.width, hal::BOARD.height);
     lv_display_set_buffers(display, frame.data(), nullptr, static_cast<uint32_t>(frame.size() * 2), LV_DISPLAY_RENDER_MODE_DIRECT);
@@ -232,7 +213,7 @@ EMSCRIPTEN_KEEPALIVE void demo_start(int plant, int fresh, const char * language
     });
     // Ein simuliertes Raumgerät passt wie auf dem Gerät nicht zur Simulation der Firmware.
     ui::begin({d.heating, d.store, d.network, d.gateway.simulation ? nullptr : &d.remote, &d.curve, &d.sensor, [](uint8_t percent) { pageBrightness(percent); }, kWholePlant ? &d.history : nullptr,
-               [](bool flipped) { pageFlip(flipped); }});
+               [](bool flipped) { pageFlip(flipped); }, &d.updater, simulator::simulatedDevice});
     pageFlip(d.store.value.flipped);
 }
 
@@ -246,11 +227,8 @@ EMSCRIPTEN_KEEPALIVE int demo_step() {
         d.sensor.poll(now);
         d.heating.tick(now, d.store.value.wifiSsid[0] ? app::WifiPhase::Connected : app::WifiPhase::NotConfigured);
     }
-    if (d.updater.pending) {
-        d.updater.pending = false;
-        if (d.updater.run()) {
-            d.platform.restart();
-        }
+    if (d.updater.step()) {
+        d.platform.restart();
     }
     d.api.update();
     if (d.gateway.simulation != (d.store.value.demo != 0) && !d.platform.restartAt) {
@@ -318,7 +296,7 @@ EMSCRIPTEN_KEEPALIVE const char * demo_upload(const char * cookie, const char * 
     if (demo->api.authorizeUpload({true, "/api/firmware", "demo", "http://demo", cookie, ""}) != 200) {
         return "login";
     }
-    app::FirmwareReceiver receiver(demo->target, app::firmwareMarker());
+    app::FirmwareReceiver receiver(demo->updater.target, app::firmwareMarker());
     app::FirmwareError    error = receiver.begin(static_cast<size_t>(size), md5);
     if (error == app::FirmwareError::None) {
         error = receiver.write(data, static_cast<size_t>(size));

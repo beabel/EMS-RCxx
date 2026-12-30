@@ -17,7 +17,7 @@ Without building it yourself: download the `-full.bin` file for your board from 
 pio run -e esp32-2432S028 -t upload
 ```
 
-This also transfers the flash layout. Settings are kept. Later versions arrive without a cable through the [web interface](WEB_INTERFACE.en.md#firmware-update).
+This also transfers the flash layout. Settings are kept. Later versions arrive without a cable: on the display under „Mehr“ > „System“ > „Firmware-Update“ (more, system, firmware update) or through the [web interface](WEB_INTERFACE.en.md#firmware-update).
 
 ## First start
 

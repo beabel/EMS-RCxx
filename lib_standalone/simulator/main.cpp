@@ -9,7 +9,7 @@
  * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
  * "written Text", "fault Text", "offline", "online", "curve Nummer", "sensor ab|an", "pin Ziffern", "webpassword Text", "level Nummer", "screenoff Minuten",
- * "unmarked" (blendet den Hinweis "Simulation" aus), "turned 0|1" und "simulation 0|1" (erwartete Einstellung), "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
+ * "unmarked" (blendet den Hinweis "Simulation" aus), "turned 0|1" und "simulation 0|1" (erwartete Einstellung), "wifi off|on|weak", "release stable|dev Version" (auf GitHub zu finden), "tight" (Speicher zu knapp für die Suche nach Updates), "name Nummer Text", "hide Heizkreise Teile" (Bits wie in app::Settings), "slow ms" (Abstand zwischen zwei Abfragen), "refuse Status" (HTTP-Status für alle Änderungen, 0 = annehmen).
  * Endet mit Fehler, wenn ein Text fehlt. Bilder entstehen als PPM.
  */
 #include <lvgl.h>
@@ -75,6 +75,8 @@ struct Simulation {
     app::RemoteJob          remote{sensor.manager(), store, session};
     app::HeatingServiceImpl heating;
     app::History            history;
+    SimulatedUpdater        updater;
+    bool                    installed = false; ///< ein Update wartet auf den Neustart
     uint32_t                networkAt = 0;
     uint32_t                networkMs = 100;
 
@@ -104,7 +106,11 @@ struct Simulation {
         if (clockMs >= networkAt) {
             networkAt = clockMs + networkMs;
             sensor.poll(clockMs);
-            heating.tick(clockMs, store.value.wifiSsid[0] ? app::WifiPhase::Connected : app::WifiPhase::NotConfigured);
+            const app::WifiPhase wifi = !store.value.wifiSsid[0] ? app::WifiPhase::NotConfigured : network.lost ? app::WifiPhase::Failed : app::WifiPhase::Connected;
+            heating.tick(clockMs, store.value.demo ? app::WifiPhase::Connected : wifi);
+        }
+        if (updater.step()) {
+            installed = true;
         }
         history.tick(clockMs, heating);
         ui::update();
@@ -264,7 +270,10 @@ void checkTexts(lv_obj_t * parent, const std::string & page) {
         const int32_t width = lv_area_get_width(&area);
         const bool    dots  = lv_label_get_long_mode(child) == LV_LABEL_LONG_MODE_DOTS;
         lv_text_get_size(&size, text, font, 0, 0, dots ? width : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (dots && (size.y > lv_area_get_height(&area) + 1 || size.x > width)) {
+        // LVGL schreibt die Punkte in den Text selbst. Eigene Texte wie "Einen Moment ..." haben davor ein Leerzeichen.
+        const std::string shown = text;
+        const bool        cut   = shown.size() > 4 && shown.compare(shown.size() - 3, 3, "...") == 0 && shown[shown.size() - 4] != ' ';
+        if (dots && (cut || size.y > lv_area_get_height(&area) + 1 || size.x > width)) {
             report("gekürzt");
         }
         if (area.x1 < outer.x1 || area.x2 > outer.x2 || area.y1 < outer.y1 - 1 || area.y2 > outer.y2 + 1) {
@@ -475,6 +484,17 @@ struct Runner {
             } else if (command == "unmarked") { // Bilder für die Anleitung ohne den Hinweis "Simulation"
                 sim.store.value.demo = 0;
                 ui::rebuild();
+            } else if (command == "wifi") {
+                sim.network.lost = rest == "off";
+                sim.network.rssi = rest == "weak" ? -84 : -58;
+            } else if (command == "release") {
+                sim.updater.add(rest.substr(0, 3) == "dev", rest.substr(rest.find(' ') + 1));
+            } else if (command == "tight") {
+                sim.updater.tight = true;
+            } else if (command == "installed") {
+                if (!sim.installed) {
+                    fail(line, "kein Update installiert");
+                }
             } else if (command == "screenoff") {
                 sim.store.value.screenOffMinutes = static_cast<uint8_t>(std::stoi(rest));
             } else {
@@ -538,7 +558,7 @@ int main(int argc, char ** argv) {
     lv_init();
     static Simulation  sim(plant, configured, locked);
     const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }, hal::BOARD.role == hal::DeviceRole::System ? &sim.history : nullptr,
-                                [](bool turned) { flipped = turned; }};
+                                [](bool turned) { flipped = turned; }, &sim.updater, simulatedDevice};
     snprintf(sim.store.value.language, sizeof(sim.store.value.language), "%s", lang);
     if (script) {
         return runScript(sim, services, script, out);

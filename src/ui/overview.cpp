@@ -236,7 +236,8 @@ void OverviewPage::buildTiles(lv_obj_t * root) {
             [](lv_event_t * event) {
                 switch (reinterpret_cast<uintptr_t>(lv_obj_get_user_data(lv_event_get_current_target_obj(event)))) {
                 case PartHotWater:
-                    return openSection(Section::HotWater);
+                    openSection(Section::HotWater);
+                    return;
                 case PartGenerator:
                     return push(makeEntityListPage(app::List::Generator, tr(Text::Generator)));
                 default:

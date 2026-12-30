@@ -123,6 +123,14 @@ void displayButton() {
 #endif
 }
 
+const char * displayPanel() {
+#if defined(BOARD_ESP32_2432S028)
+    return app::isIli9341(model) ? "ILI9341" : "ST7789";
+#else
+    return "";
+#endif
+}
+
 bool displayBegin(bool flipped) {
 #if defined(BOARD_ESP32_2432S028)
     chooseModel();

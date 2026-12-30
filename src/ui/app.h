@@ -7,12 +7,14 @@
 #include <cstdint>
 
 #include "app/curve_service.h"
+#include "app/device_values.h"
 #include "app/heating_service.h"
 #include "app/history.h"
 #include "app/network.h"
 #include "app/remote_service.h"
 #include "app/room_sensor_service.h"
 #include "app/settings.h"
+#include "app/updater.h"
 
 namespace ui {
 
@@ -26,6 +28,8 @@ struct Services {
     void (*brightness)(uint8_t percent) = nullptr; ///< 0 = aus
     const app::History *     history = nullptr; ///< nullptr: keine Verlaufskurven
     void (*flip)(bool flipped) = nullptr; ///< dreht Bild und Touch um 180°
+    app::Updater * updater = nullptr; ///< nullptr: keine Updates am Display
+    app::DeviceValues (*device)() = nullptr; ///< Werte für die Systemseite
 };
 
 /// Die Dienste müssen so lange leben wie die Oberfläche.

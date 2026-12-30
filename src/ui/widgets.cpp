@@ -10,6 +10,7 @@ namespace ui {
 namespace {
 
 constexpr int32_t kRailWidth  = 96;
+constexpr int32_t kRailState  = 36; // Höhe für den Zustand der Verbindung
 constexpr int32_t kPagerWidth = 240;
 
 constexpr Metrics kMetrics = kLarge ? Metrics{&ui_font_20, &ui_font_28, 56, 56, 56, 10} : Metrics{&ui_font_14, &ui_font_20, 32, 36, 34, 4};
@@ -108,7 +109,7 @@ void rail(lv_obj_t * root) {
             continue;
         }
         lv_obj_t * key = card(strip);
-        lv_obj_set_size(key, LV_PCT(100), (hal::BOARD.height - 6 * 6) / 5);
+        lv_obj_set_size(key, LV_PCT(100), (hal::BOARD.height - kRailState - 6 * 6) / 5);
         lv_obj_set_style_pad_all(key, 0, 0);
         if (item.section != section()) {
             lv_obj_set_style_bg_opa(key, LV_OPA_TRANSP, LV_STATE_DEFAULT);
@@ -127,6 +128,13 @@ void rail(lv_obj_t * root) {
             LV_EVENT_CLICKED,
             nullptr);
     }
+    lv_obj_t * state = connectionBadge(root, [](lv_event_t *) {
+        if (openSection(Section::More)) {
+            push(makeSystemPage());
+        }
+    });
+    lv_obj_set_size(state, kRailWidth, kRailState);
+    lv_obj_align(state, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 }
 
 lv_obj_t * box(lv_obj_t * parent) {
@@ -247,6 +255,7 @@ void RowsPage::build(lv_obj_t * root) {
     }
     const size_t total = count();
     lv_obj_t *   rows  = column(content);
+    rows_              = nullptr;
     if (total == 0) {
         emptyText(text, sizeof(text));
         paragraph(rows, text);
@@ -268,6 +277,8 @@ void RowsPage::build(lv_obj_t * root) {
         lv_obj_set_flex_flow(rows, LV_FLEX_FLOW_ROW_WRAP);
         width = (lv_obj_get_style_width(rows, LV_PART_MAIN) - (beside - 1) * kMetrics.pad) / beside;
     }
+    rows_  = rows;
+    first_ = page_ * perPage;
     for (size_t i = page_ * perPage; i < total && i < (page_ + 1) * perPage; i++) {
         addRow(rows, i, width);
     }
@@ -350,14 +361,7 @@ void RowsPage::addRow(lv_obj_t * parent, size_t index, int32_t width) {
     lv_obj_set_flex_grow(name, 1);
     lv_obj_set_height(name, line);
     if (data.value[0]) {
-        lv_obj_t *    value = label(obj, data.value, data.tappable ? color::kHeat : color::kMuted);
-        lv_point_t    size;
-        const int32_t limit = (kLarge ? 200 : hal::BOARD.width * 45 / 100);
-        lv_text_get_size(&size, data.value, kMetrics.text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        if (size.x > limit) {
-            lv_label_set_long_mode(value, LV_LABEL_LONG_MODE_DOTS);
-            lv_obj_set_size(value, limit, line);
-        }
+        showValue(label(obj, "", data.tappable ? color::kHeat : color::kMuted), data.value);
     }
     if (data.selected) {
         label(obj, icon::kOk, color::kHeat);
@@ -370,6 +374,41 @@ void RowsPage::addRow(lv_obj_t * parent, size_t index, int32_t width) {
         lv_obj_update_layout(obj);
         if (size.x > lv_obj_get_width(name)) {
             lv_obj_set_height(name, 2 * line);
+        }
+    }
+}
+
+int32_t RowsPage::valueWidth() {
+    return kLarge ? 200 : hal::BOARD.width * 45 / 100;
+}
+
+void RowsPage::showValue(lv_obj_t * value, const char * text) {
+    lv_point_t size;
+    lv_text_get_size(&size, text, kMetrics.text, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const bool tooLong = size.x > valueWidth();
+    lv_label_set_long_mode(value, tooLong ? LV_LABEL_LONG_MODE_DOTS : LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_set_size(value, tooLong ? valueWidth() : LV_SIZE_CONTENT, tooLong ? lv_font_get_line_height(kMetrics.text) : LV_SIZE_CONTENT);
+    lv_label_set_text(value, text);
+}
+
+/// Aufbau einer Zeile wie in addRow(): Symbol, Bezeichnung, Wert, Pfeil
+lv_obj_t * RowsPage::valueOf(lv_obj_t * row, const Row & data) {
+    return lv_obj_get_child(row, data.icon ? 2 : 1);
+}
+
+void RowsPage::refresh() {
+    const size_t shown = rows_ ? lv_obj_get_child_count(rows_) : 0;
+    for (size_t i = 0; i < shown && first_ + i < count(); i++) {
+        Row        data;
+        lv_obj_t * line = lv_obj_get_child(rows_, static_cast<int32_t>(i));
+        row(first_ + i, data);
+        const size_t labels = (data.icon ? 1 : 0) + 1 + (data.value[0] ? 1 : 0) + (data.tappable || data.selected ? 1 : 0);
+        if (lv_obj_get_child_count(line) != labels) { // ein Wert kam hinzu oder fiel weg
+            rebuild();
+            return;
+        }
+        if (data.value[0] && strcmp(lv_label_get_text(valueOf(line, data)), data.value) != 0) {
+            showValue(valueOf(line, data), data.value);
         }
     }
 }

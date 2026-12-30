@@ -17,7 +17,7 @@ Ohne eigenes Bauen: Aus dem [neuesten Release](https://github.com/beabel/EMS-RCx
 pio run -e esp32-2432S028 -t upload
 ```
 
-Das überträgt auch die Aufteilung des Flash. Einstellungen bleiben erhalten. Spätere Versionen kommen ohne Kabel über die [Weboberfläche](WEB_INTERFACE.md#firmware-update).
+Das überträgt auch die Aufteilung des Flash. Einstellungen bleiben erhalten. Spätere Versionen kommen ohne Kabel: am Display unter „Mehr“ > „System“ > „Firmware-Update“ oder über die [Weboberfläche](WEB_INTERFACE.md#firmware-update).
 
 ## Erster Start
 

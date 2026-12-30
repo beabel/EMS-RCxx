@@ -182,6 +182,10 @@ void begin(const Services & value) {
         if (kLanguageCount > 1 && !copy.settings.load().language[0]) {
             stack.emplace_back(makeLanguagePage());
         }
+    } else if (copy.updater && (copy.updater->state().checked || copy.updater->state().error != app::UpdateError::None)) {
+        // Für Suche oder Installation hat das Display neu gestartet, jetzt fehlt noch das Ergebnis.
+        stack.emplace_back(makeSystemPage());
+        stack.emplace_back(makeUpdatePage(true));
     }
     showTop();
 }
@@ -212,6 +216,7 @@ void update() {
         lv_obj_delete(toastBox);
         toastBox = nullptr;
     }
+    tickConnectionBadge();
     const app::Settings settings = services().settings.load();
     checkScreenOff(settings);
     if (flipped != (settings.flipped != 0) && services().flip) { // auch nach einer Änderung im Browser
@@ -290,10 +295,10 @@ void rebuild() {
     }
 }
 
-void openSection(Section section) {
+bool openSection(Section section) {
     if (!top()->leavable()) {
         toast(tr(Text::StillSaving), color::kWarning);
-        return;
+        return false;
     }
     incoming.clear();
     goHome();
@@ -314,6 +319,7 @@ void openSection(Section section) {
         push(makeSettingsPage());
         break;
     }
+    return true;
 }
 
 Section section() {

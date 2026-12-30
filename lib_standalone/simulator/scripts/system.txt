@@ -1,0 +1,75 @@
+# Anlage 0, 320x240: Zustand der Verbindung, Systemseite und Update
+wifi weak
+wait 600
+shot verbindung_schwach
+wifi off
+wait 1500
+shot verbindung_ohne_wlan
+wifi on
+offline
+wait 25000
+expect Gateway nicht erreichbar
+shot verbindung_ohne_gateway
+online
+wait 60000
+expect Außen
+shot verbindung_gut
+release stable 0.1.0
+release dev 9.9.9-dev.2
+tap EMS
+wait 300
+expect EMS-RCxx
+expect 0.2.0-dev.1
+expect 3.10.0
+shot system1
+at 270 219
+wait 300
+expect Zuhause
+expect 192.168.1.60
+shot system2
+at 270 219
+wait 300
+expect 74 KB, min. 66 KB
+shot system3
+at 270 219
+wait 300
+expect ST7789
+shot system4
+at 50 219
+wait 300
+at 50 219
+wait 300
+at 50 219
+wait 300
+tap Firmware-Update
+wait 1500
+expect Version 9.9.9-dev.2 ist verfügbar.
+shot update_neu
+tap Stabil
+wait 300
+expect Version 0.1.0 ist älter als die installierte.
+shot update_aelter
+tap Entwicklung
+wait 300
+tap Aktualisieren
+wait 300
+expect Einstellungen bleiben erhalten
+shot update_frage
+tap Installieren
+wait 1500
+installed
+expect Das Display startet neu
+shot update_neustart
+back
+wait 300
+expect neu: 9.9.9-dev.2
+shot system_neu
+back
+tap Mehr
+wait 300
+at 270 219
+wait 300
+at 270 219
+wait 300
+expect neu: 9.9.9-dev.2
+shot mehr_neu

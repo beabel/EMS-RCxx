@@ -58,6 +58,15 @@ struct UpdateState {
     Release       releases[kChannels];
 };
 
+/// Ist Version a neuer als b? Eine Vorabversion wie 0.2.0-dev.1 ist älter als 0.2.0. Wie isNewer() in interface/src/version.ts
+bool isNewer(const char * a, const char * b);
+
+/// Kanal, der zur installierten Version gehört
+Channel channelOf(const char * installed);
+
+/// Gibt es etwas Neueres? Wer eine Vorabversion nutzt, bekommt auch eine neuere stabile angeboten, umgekehrt nicht.
+bool findNewer(const UpdateState & state, const char * installed, Channel & out);
+
 class Updater {
   public:
     /// @param repository "Besitzer/Name" auf GitHub

@@ -10,7 +10,8 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutze
 | --- | --- |
 | Hauptseite | Raum- und Wunschtemperatur, Zustand, Störung, Sprung zu den übrigen Seiten |
 | Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
-| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Bild drehen, Raumsensor, Handy, WLAN und Gateway, Fachmann-PIN, Zurücksetzen |
+| Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Bild drehen, Raumsensor, Handy, WLAN und Gateway, System, Fachmann-PIN, Zurücksetzen |
+| System | Versionen, Verbindung und Werte des Displays, siehe [Verbindung, System und Update](#verbindung-system-und-update) |
 | Einrichtung | erscheint beim ersten Start nach der Wahl der Sprache: am Handy oder direkt am Display |
 
 ## Seiten auf 800×480
@@ -32,6 +33,22 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 - Namen der Heizkreise haben höchstens 16 Zeichen und gelten nur auf diesem Display.
 - Der Heizkreis aus der Einrichtung ist hier der Raum, in dem das Display hängt. Er zählt für den Raumsensor und die lernende Heizkurve.
 - Welche Werte in der Übersicht stehen, hängt an den Namen, die EMS-ESP meldet. Sie sind mit dem Quellcode von EMS-ESP 3.9.1 abgeglichen, aber an keiner Anlage mit Solar geprüft. Alles Übrige steht in der vollständigen Liste.
+
+## Verbindung, System und Update
+
+Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptseite, auf 800×480 auf jeder Seite unten in der Leiste. Antippen öffnet die Seite „System“.
+
+| Farbe | WLAN-Symbol | „EMS“ (Gateway) |
+| --- | --- | --- |
+| Grün | verbunden | antwortet |
+| Gelb | mit Dreieck: Empfang schwach (ab -78 dBm), mit Punkten: verbindet | verbindet |
+| Rot mit Kreuz | nicht erreichbar | nicht erreichbar, Schlüssel falsch oder EMS-ESP zu alt |
+| Grau | nicht eingerichtet, in der Simulation nicht nötig | nicht eingerichtet oder ohne WLAN nicht feststellbar |
+
+- „System“ zeigt Firmware- und EMS-ESP-Version, WLAN, Empfang, Adressen, Laufzeit, Grund des letzten Neustarts, freien Speicher (daneben der kleinste Wert seit dem Start), Platz für die Firmware, Prozessor, Board und Display-Chip. Die Werte erneuern sich alle zwei Sekunden.
+- „System“ > „Firmware-Update“ sucht beim Öffnen auf GitHub und installiert nach einer Rückfrage. Eine neue Version steht danach auch unter „Mehr“ und „System“. Ist eine PIN vergeben, schützt sie das Installieren. Es gelten dieselben Regeln wie in der [Weboberfläche](WEB_INTERFACE.md#firmware-update).
+- Fehlt der Speicher für die Suche, sagt die Seite das. Erst ein Tipp auf „Neu suchen“ startet das Display dafür neu, danach öffnet sich die Seite von selbst mit dem Ergebnis.
+- Die Werte liefert `hal::deviceValues()`, den Zustand bestimmt `src/ui/logic/connection.cpp`.
 
 ## Regeln
 

@@ -52,3 +52,11 @@ shot mehr2
 at 270 219
 wait 300
 shot mehr3
+tap System
+wait 300
+shot system
+release stable 0.1.0
+release dev 0.3.0-dev.1
+tap Firmware-Update
+wait 1500
+shot update

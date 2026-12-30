@@ -51,7 +51,6 @@ class HomePage : public Page {
 
     lv_obj_t * clock_;
     lv_obj_t * name_;
-    lv_obj_t * link_;
     lv_obj_t * status_;
     lv_obj_t * statusIcon_;
     lv_obj_t * statusText_;
@@ -69,12 +68,7 @@ void HomePage::build(lv_obj_t * root) {
     lv_obj_align(clock_, LV_ALIGN_TOP_LEFT, m.pad, m.pad);
     name_ = label(root, "", color::kMuted);
     lv_obj_align(name_, LV_ALIGN_TOP_MID, 0, m.pad);
-    link_ = label(root, "", color::kMuted);
-    lv_obj_align(link_, LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
-    if (services().settings.load().demo) {
-        lv_obj_align(label(root, tr(Text::Simulation), color::kWarning), LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
-        lv_obj_set_hidden(link_, true);
-    }
+    lv_obj_align(connectionBadge(root, [](lv_event_t *) { push(makeSystemPage()); }), LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
 
     const int32_t top    = line + 2 * m.pad;
     const int32_t status = line + 2 * m.pad;
@@ -164,7 +158,6 @@ void HomePage::tick() {
         snprintf(text, sizeof(text), tr(Text::Circuit), settings.circuit);
     }
     setText(name_, settings.circuit ? text : "");
-    setText(link_, link == app::Link::Online ? icon::kWifi : icon::kOffline);
 
     Status status = statusOf(link, values_);
     core::SystemInfo system;

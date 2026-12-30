@@ -8,6 +8,7 @@
 #include "EntityCatalog.h"
 #include "app/history.h"
 #include "ui/logic/chart_scale.h"
+#include "ui/logic/connection.h"
 #include "ui/logic/entity_rules.h"
 #include "ui/logic/fault.h"
 #include "ui/logic/pin_guard.h"
@@ -588,6 +589,35 @@ void test_history_keeps_gaps_and_the_last_week() {
     TEST_ASSERT_TRUE(std::isnan(history.at(app::History::kSeries, 0)));
 }
 
+void test_connection_blames_only_what_is_broken() {
+    app::Settings settings;
+    app::NetworkState network;
+    const auto check = [&](ui::Health wifi, ui::Health gateway, app::Link link) {
+        const ui::Connection found = ui::connectionOf(network, link, settings);
+        TEST_ASSERT_EQUAL(wifi, found.wifi);
+        TEST_ASSERT_EQUAL(gateway, found.gateway);
+    };
+    check(ui::Health::Off, ui::Health::Off, app::Link::NotConfigured);
+    snprintf(settings.wifiSsid, sizeof(settings.wifiSsid), "Zuhause");
+    check(ui::Health::Busy, ui::Health::Off, app::Link::WifiConnecting);
+    check(ui::Health::Bad, ui::Health::Off, app::Link::WifiFailed); // über das Gateway ist dann nichts bekannt
+
+    network.connected = true;
+    network.rssi      = -60;
+    check(ui::Health::Good, ui::Health::Busy, app::Link::WifiConnecting);
+    check(ui::Health::Good, ui::Health::Off, app::Link::NotConfigured);
+    check(ui::Health::Good, ui::Health::Bad, app::Link::GatewayUnreachable);
+    check(ui::Health::Good, ui::Health::Bad, app::Link::Unauthorized);
+    check(ui::Health::Good, ui::Health::Bad, app::Link::UnsupportedFirmware);
+    check(ui::Health::Good, ui::Health::Good, app::Link::Online);
+    network.rssi = -84;
+    check(ui::Health::Weak, ui::Health::Good, app::Link::Online);
+
+    settings.demo = 1; // die Simulation braucht weder WLAN noch Gateway
+    network       = {};
+    check(ui::Health::Off, ui::Health::Off, app::Link::Online);
+}
+
 } // namespace
 
 int main() {
@@ -629,6 +659,7 @@ int main() {
     RUN_TEST(test_view_circuits_may_have_gaps);
     RUN_TEST(test_own_circuit_names);
     RUN_TEST(test_fault_codes_are_explained);
+    RUN_TEST(test_connection_blames_only_what_is_broken);
     RUN_TEST(test_chart_scale_covers_all_values);
     RUN_TEST(test_history_keeps_gaps_and_the_last_week);
     return UNITY_END();

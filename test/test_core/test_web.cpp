@@ -738,9 +738,41 @@ void test_curve_job_reads_only_and_paces_itself() {
     TEST_ASSERT_EQUAL(0, server.postCount());
 }
 
+void test_versions_are_compared() {
+    TEST_ASSERT_TRUE(app::isNewer("0.2.0", "0.1.9"));
+    TEST_ASSERT_TRUE(app::isNewer("0.10.0", "0.9.0"));
+    TEST_ASSERT_TRUE(app::isNewer("1.0", "0.9.9"));
+    TEST_ASSERT_TRUE(app::isNewer("0.2.0", "0.2.0-dev.7"));
+    TEST_ASSERT_TRUE(app::isNewer("0.2.0-dev.10", "0.2.0-dev.9"));
+    TEST_ASSERT_TRUE(app::isNewer("0.2.0-dev.1", "0.1.0"));
+    TEST_ASSERT_FALSE(app::isNewer("0.2.0-dev.1", "0.2.0"));
+    TEST_ASSERT_FALSE(app::isNewer("0.2.0", "0.2.0"));
+    TEST_ASSERT_FALSE(app::isNewer("", "0.1.0"));
+}
+
+void test_newer_release_is_found_in_the_right_channel() {
+    app::UpdateState state;
+    app::Channel     channel = app::Channel::Stable;
+    TEST_ASSERT_FALSE(app::findNewer(state, "0.2.0", channel));
+    app::Release & stable = state.releases[0];
+    app::Release & dev    = state.releases[1];
+    strcpy(dev.version, "0.3.0-dev.1");
+    TEST_ASSERT_FALSE(app::findNewer(state, "0.2.0", channel)); // Stabil bleibt bei stabilen Versionen
+    TEST_ASSERT_TRUE(app::findNewer(state, "0.2.0-dev.4", channel));
+    TEST_ASSERT_EQUAL(app::Channel::Dev, channel);
+    strcpy(stable.version, "0.3.0");
+    TEST_ASSERT_TRUE(app::findNewer(state, "0.2.0-dev.4", channel));
+    TEST_ASSERT_EQUAL(app::Channel::Stable, channel);
+    TEST_ASSERT_TRUE(app::findNewer(state, "0.2.0", channel));
+    TEST_ASSERT_EQUAL(app::Channel::Stable, channel);
+    TEST_ASSERT_FALSE(app::findNewer(state, "0.3.0", channel));
+}
+
 } // namespace
 
 void run_web_tests() {
+    RUN_TEST(test_versions_are_compared);
+    RUN_TEST(test_newer_release_is_found_in_the_right_channel);
     RUN_TEST(test_everything_needs_login);
     RUN_TEST(test_missing_code_never_opens);
     RUN_TEST(test_foreign_origin_is_refused);
