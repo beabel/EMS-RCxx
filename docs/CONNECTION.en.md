@@ -21,6 +21,8 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 - Without credentials the display opens the access point `EMS-RCxx-XXXX`. It is always protected with WPA2, and only the display shows its password (`setupCode`).
 - After new credentials are entered it stays open until 2 minutes after the first connection.
 - If WiFi is missing for 3 minutes, it opens again. Meanwhile the display keeps trying to connect, with pauses of 5 to 60 seconds.
+- If the WiFi network has several transmitters with the same name (mesh, repeaters), the display connects to the strongest one. It searches all channels for this, which takes a few seconds.
+- If reception stays weak for 3 minutes (-75 dBm or less), it looks for a transmitter that is at least 10 dB stronger and switches to it. After that it searches again after 15 minutes at the earliest. It does not switch during a write request, an update or setup. The connection is gone for a few seconds while switching, and new requests wait that long. There is no switching in networks with a hidden name.
 - The time of day comes from a time server. Unless you enter your own, the display uses the one that is entered and enabled in the gateway (`ntp` in `/api/system/info`) and asks `pool.ntp.org` if it does not answer. Your own time server is used alone. Set it under „Mehr“ > „Zeitserver“ (more > time server) and in the web interface under „Gerät“ > „Anzeige“ (device > display).
 - The time zone is set in the display. In this answer the gateway gives only its name, not the rule for summer time.
 - If no time server answers, the display takes the time from the gateway if its clock is synchronized. Otherwise `localTime()` stays 0.

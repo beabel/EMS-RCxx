@@ -23,7 +23,17 @@ class Wifi final : public app::NetworkService, private app::WifiRadio {
     }
 
     void           begin();
-    app::WifiPhase tick(uint32_t now);
+    /// idle: Es wartet kein Schreibauftrag, die Verbindung darf für einen Senderwechsel kurz weg sein.
+    app::WifiPhase tick(uint32_t now, bool idle = false);
+
+    /// Der Wechsel zu einem stärkeren Sender läuft, Anfragen müssen warten. Nur im Netzwerk-Task.
+    bool switching() const {
+        return flow_.switching();
+    }
+    /// Erlaubt oder sperrt den Senderwechsel, etwa während eines Updates. Aus jedem Task, am Anfang gesperrt.
+    void allowRoaming(bool allowed) {
+        roaming_ = allowed;
+    }
 
     /// Zeitserver, den das Gateway benutzt, leer = unbekannt. Nur im Netzwerk-Task.
     void useGatewayTimeServer(const char * name);
@@ -46,6 +56,8 @@ class Wifi final : public app::NetworkService, private app::WifiRadio {
     bool accessPointInUse() override;
     bool scan() override;
     bool radioScanning() override;
+    int  signal() override;
+    int  strongest() override;
 
     void readSettings(uint32_t now);
     void collectScan();
@@ -63,8 +75,10 @@ class Wifi final : public app::NetworkService, private app::WifiRadio {
     const char *         timeServer_   = timeServers_.first; ///< der zuletzt geantwortet hat
     bool                 timeAnswered_ = false;
     bool                 scanning_   = false; ///< Suche läuft im Funkmodul
+    int                  strongest_  = kNoSignal;
     uint32_t             checkAt_    = 0;
 
+    std::atomic<bool> roaming_{false};
     std::atomic<bool> scanRequested_{false}; ///< von startScan() bis zum Ergebnis
 
     std::mutex        mutex_;

@@ -21,6 +21,8 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 - Ohne Zugangsdaten öffnet das Display den Zugangspunkt `EMS-RCxx-XXXX`. Er ist immer mit WPA2 geschützt, das Passwort (`setupCode`) zeigt nur das Display.
 - Nach neuen Zugangsdaten bleibt er offen, bis 2 Minuten nach der ersten Verbindung.
 - Fehlt das WLAN 3 Minuten lang, geht er wieder auf. Das Display versucht währenddessen weiter, sich zu verbinden, mit 5 bis 60 Sekunden Pause.
+- Hat das WLAN mehrere Sender mit demselben Namen (Mesh, Repeater), nimmt das Display beim Verbinden den stärksten. Dafür sucht es alle Kanäle ab, das dauert wenige Sekunden.
+- Bleibt der Empfang 3 Minuten lang schwach (-75 dBm oder weniger), sucht es nach einem Sender, der mindestens 10 dB stärker ist, und wechselt dorthin. Danach sucht es frühestens nach 15 Minuten wieder. Während eines Schreibauftrags, eines Updates oder der Einrichtung wechselt es nicht. Beim Wechsel ist die Verbindung wenige Sekunden weg, neue Aufträge warten so lange. In Netzen mit verstecktem Namen gibt es keinen Wechsel.
 - Die Uhrzeit kommt von einem Zeitserver. Ohne eigene Angabe nimmt das Display den, der im Gateway eingetragen und dort eingeschaltet ist (`ntp` in `/api/system/info`), und fragt `pool.ntp.org`, wenn er nicht antwortet. Ein eigener Zeitserver gilt allein. Einstellbar unter „Mehr“ > „Zeitserver“ und in der Weboberfläche unter „Gerät“ > „Anzeige“.
 - Die Zeitzone wird im Display eingestellt. Das Gateway nennt in dieser Antwort nur ihren Namen, nicht die Regel für die Sommerzeit.
 - Antwortet kein Zeitserver, übernimmt das Display die Uhrzeit des Gateways, wenn dessen Uhr gestellt ist. Sonst bleibt `localTime()` 0.

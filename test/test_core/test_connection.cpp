@@ -23,6 +23,8 @@ struct MockRadio : WifiRadio {
     bool        busy     = false;
     int         attempts = 0;
     int         scans    = 0;
+    int         level    = -50;
+    int         best     = kNoSignal;
     std::string ssid;
 
     bool connected() override {
@@ -51,11 +53,17 @@ struct MockRadio : WifiRadio {
     bool radioScanning() override {
         return busy;
     }
+    int signal() override {
+        return level;
+    }
+    int strongest() override {
+        return best;
+    }
 };
 
-void runWifi(WifiFlow & flow, uint32_t from, uint32_t to) {
+void runWifi(WifiFlow & flow, uint32_t from, uint32_t to, bool mayRoam = false) {
     for (uint32_t t = from; t <= to; t += 500) {
-        flow.tick(t);
+        flow.tick(t, mayRoam);
     }
 }
 
@@ -131,6 +139,100 @@ void test_wifi_scan_waits_for_running_attempt() {
     const int attempts     = radio.attempts;
     runWifi(flow, 21000, 60000);
     TEST_ASSERT_EQUAL(attempts, radio.attempts); // und umgekehrt
+}
+
+/// Verbunden mit schwachem Empfang
+struct WeakWifi {
+    MockRadio radio;
+    WifiFlow  flow{radio};
+
+    WeakWifi() {
+        flow.configure("Heim", "geheim123", true, 0);
+        radio.up    = true;
+        radio.level = -80;
+        radio.best  = -60;
+        flow.tick(0, true);
+    }
+};
+
+constexpr uint32_t kRoamAt = WifiFlow::kWeakMs; // Beginn der ersten Suche
+
+void test_wifi_roams_to_much_stronger_sender() {
+    WeakWifi w;
+    runWifi(w.flow, 500, kRoamAt - 500, true);
+    TEST_ASSERT_EQUAL(0, w.radio.scans);
+    w.flow.tick(kRoamAt, true);
+    TEST_ASSERT_EQUAL(1, w.radio.scans);
+    w.radio.busy = true;
+    runWifi(w.flow, kRoamAt + 500, kRoamAt + 3000, true);
+    TEST_ASSERT_EQUAL(1, w.radio.attempts); // erst das Ergebnis abwarten
+    w.radio.busy = false;
+    w.flow.tick(kRoamAt + 3500, true);
+    TEST_ASSERT_EQUAL(2, w.radio.attempts);
+    TEST_ASSERT_TRUE(w.flow.switching());
+    TEST_ASSERT_TRUE(w.flow.phase() == WifiPhase::Connected);
+
+    w.radio.up = true;
+    w.flow.tick(kRoamAt + 6000, true);
+    TEST_ASSERT_FALSE(w.flow.switching());
+    TEST_ASSERT_TRUE(w.flow.phase() == WifiPhase::Connected);
+    // Ist der Empfang auch dort schwach, springt er nicht gleich zurück.
+    runWifi(w.flow, kRoamAt + 6500, kRoamAt + WifiFlow::kRoamPauseMs - 500, true);
+    TEST_ASSERT_EQUAL(2, w.radio.attempts);
+    TEST_ASSERT_EQUAL(1, w.radio.scans);
+}
+
+void test_wifi_stays_without_clear_advantage() {
+    for (const int best : {-71, static_cast<int>(WifiRadio::kNoSignal)}) {
+        WeakWifi w;
+        w.radio.best = best;
+        runWifi(w.flow, 500, 60 * 60000, true);
+        TEST_ASSERT_EQUAL(1, w.radio.attempts);
+        TEST_ASSERT_LESS_OR_EQUAL(4, w.radio.scans);
+        TEST_ASSERT_GREATER_THAN(1, w.radio.scans);
+    }
+    WeakWifi dips; // kurze Einbrüche zählen nicht
+    for (uint32_t t = 500; t < 60 * 60000; t += 500) {
+        dips.radio.level = t % 120000 < 60000 ? -80 : -60;
+        dips.flow.tick(t, true);
+    }
+    TEST_ASSERT_EQUAL(0, dips.radio.scans);
+}
+
+void test_wifi_does_not_roam_while_busy_or_in_setup() {
+    WeakWifi busy;
+    runWifi(busy.flow, 500, 60 * 60000, false);
+    TEST_ASSERT_EQUAL(0, busy.radio.scans);
+
+    WeakWifi late; // während der Suche kommt ein langer Auftrag: das Ergebnis ist danach veraltet
+    runWifi(late.flow, 500, kRoamAt, true);
+    TEST_ASSERT_EQUAL(1, late.radio.scans);
+    runWifi(late.flow, kRoamAt + 500, kRoamAt + 60000, false);
+    runWifi(late.flow, kRoamAt + 60500, kRoamAt + 120000, true);
+    TEST_ASSERT_EQUAL(1, late.radio.attempts);
+
+    MockRadio radio;
+    WifiFlow  flow(radio);
+    flow.configure("Heim", "geheim123", false, 0);
+    radio.up    = true;
+    radio.level = -80;
+    runWifi(flow, 500, WifiFlow::kCloseAfterMs - 500, true);
+    TEST_ASSERT_TRUE(radio.apOpen);
+    TEST_ASSERT_EQUAL(0, radio.scans);
+}
+
+void test_wifi_failed_switch_becomes_normal_reconnect() {
+    WeakWifi w;
+    runWifi(w.flow, 500, kRoamAt + 500, true);
+    TEST_ASSERT_TRUE(w.flow.switching());
+    runWifi(w.flow, kRoamAt + 1000, kRoamAt + 500 + WifiFlow::kSwitchMs, true);
+    TEST_ASSERT_FALSE(w.flow.switching());
+    TEST_ASSERT_TRUE(w.flow.phase() == WifiPhase::Connecting);
+    runWifi(w.flow, kRoamAt + 11000, kRoamAt + 60000, true);
+    TEST_ASSERT_GREATER_THAN(2, w.radio.attempts);
+    w.radio.up = true;
+    runWifi(w.flow, kRoamAt + 60500, kRoamAt + 61000, true);
+    TEST_ASSERT_TRUE(w.flow.phase() == WifiPhase::Connected);
 }
 
 // --- Gateway ---
@@ -721,6 +823,10 @@ void run_connection_tests() {
     RUN_TEST(test_wifi_typo_does_not_lock_out);
     RUN_TEST(test_wifi_loss_reconnects_and_opens_access_point_late);
     RUN_TEST(test_wifi_scan_waits_for_running_attempt);
+    RUN_TEST(test_wifi_roams_to_much_stronger_sender);
+    RUN_TEST(test_wifi_stays_without_clear_advantage);
+    RUN_TEST(test_wifi_does_not_roam_while_busy_or_in_setup);
+    RUN_TEST(test_wifi_failed_switch_becomes_normal_reconnect);
     RUN_TEST(test_gateway_home_values);
     RUN_TEST(test_gateway_without_boiler_or_thermostat);
     RUN_TEST(test_gateway_errors_and_recovery);

@@ -26,6 +26,10 @@ void WifiFlow::configure(const char * ssid, const char * password, bool known, u
     pause_      = kFirstPauseMs;
     changedAt_  = now;
     attempting_ = false;
+    switching_  = false;
+    weak_       = false;
+    roamScan_   = false;
+    roamPause_  = 0;
     radio_.disconnect();
     if (ssid_[0] == '\0') {
         phase_ = WifiPhase::NotConfigured;
@@ -39,7 +43,39 @@ void WifiFlow::configure(const char * ssid, const char * password, bool known, u
     attempt(now);
 }
 
-void WifiFlow::tick(uint32_t now) {
+/// Nur bei stehender Verbindung aufrufen.
+void WifiFlow::roam(uint32_t now, bool mayRoam) {
+    const int signal = radio_.signal();
+    if (signal >= kFairSignal || (signal > kWeakSignal && !weak_)) {
+        weak_     = false;
+        roamScan_ = false;
+        return;
+    }
+    if (!weak_) {
+        weak_      = true;
+        weakSince_ = now;
+    }
+    if (radio_.radioScanning() || accessPoint_ || !mayRoam) {
+        return; // im Einrichtungsmodus bleibt die Verbindung, damit die Seite die Adresse zeigen kann
+    }
+    if (roamScan_) {
+        roamScan_ = false;
+        if (now - roamedAt_ < kAttemptMs && radio_.strongest() >= signal + kRoamGain) {
+            switching_ = true;
+            weak_      = false;
+            radio_.disconnect();
+            attempt(now);
+        }
+        return;
+    }
+    if (now - weakSince_ >= kWeakMs && now - roamedAt_ >= roamPause_) {
+        roamedAt_  = now;
+        roamPause_ = kRoamPauseMs;
+        roamScan_  = radio_.scan();
+    }
+}
+
+void WifiFlow::tick(uint32_t now, bool mayRoam) {
     // Suche und Verbindungsaufbau stören sich gegenseitig, deshalb immer nur eins davon.
     if (scanWanted_ && !attempting_ && !radio_.radioScanning()) {
         scanWanted_ = false;
@@ -56,12 +92,27 @@ void WifiFlow::tick(uint32_t now) {
             attempting_ = false;
             pause_      = kFirstPauseMs;
         }
+        if (switching_) {
+            switching_  = false;
+            attempting_ = false;
+        }
         if (accessPoint_ && now - changedAt_ >= kCloseAfterMs) {
             setAccessPoint(false);
         }
+        roam(now, mayRoam);
         return;
     }
 
+    roamScan_ = false;
+    weak_     = false;
+    if (switching_) {
+        if (now - since_ >= kSwitchMs) { // der Versuch läuft weiter, jetzt aber sichtbar
+            switching_ = false;
+            phase_     = WifiPhase::Connecting;
+            changedAt_ = since_;
+        }
+        return;
+    }
     if (phase_ == WifiPhase::Connected) {
         phase_     = WifiPhase::Connecting;
         changedAt_ = now;

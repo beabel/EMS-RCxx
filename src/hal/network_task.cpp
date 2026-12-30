@@ -26,7 +26,11 @@ void run(void *) {
     app::Link shown = app::Link::NotConfigured;
     while (true) {
         networkAlive();
-        const app::WifiPhase phase = context.wifi->tick(millis());
+        const app::WifiPhase phase = context.wifi->tick(millis(), context.heating->writeState() != app::WriteState::Pending);
+        if (context.wifi->switching()) { // wenige Sekunden warten, statt Anfragen scheitern zu lassen
+            vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
         context.heating->tick(millis(), context.simulated ? app::WifiPhase::Connected : phase);
 
         context.wifi->useGatewayTimeServer(context.heating->gatewayTimeServer());

@@ -153,6 +153,7 @@ void loop() {
     hal::diagnosticsUpdate(heating->link() == app::Link::Online, displayReady);
     hal::displayButton();
     checkSimulation();
+    wifi.allowRoaming(!updater.busy());
     if (!displayReady) {
         delay(5);
         return;

@@ -90,6 +90,9 @@ class Updater {
     /// Nur eine Firmware auf einmal: Das Hochladen von Hand reserviert den Bereich ebenfalls.
     bool reserve();
     void release();
+    bool busy() const {
+        return busy_;
+    }
 
     /// Arbeitet einen Auftrag ab und wartet dabei auf das Netz. Nur im eigenen Task.
     /// @return true, wenn die neue Firmware bereitliegt und neu gestartet werden soll

@@ -21,6 +21,9 @@ void Wifi::begin() {
     WiFi.setHostname("ems-rcxx");
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(false); // das übernimmt WifiFlow
+    // Voreingestellt ist der erste gefundene Sender. Bei Mesh und Repeatern soll es der stärkste sein.
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
 
     uint8_t mac[6] = {};
     WiFi.macAddress(mac);
@@ -46,13 +49,13 @@ void Wifi::readSettings(uint32_t now) {
     }
 }
 
-app::WifiPhase Wifi::tick(uint32_t now) {
+app::WifiPhase Wifi::tick(uint32_t now, bool idle) {
     readSettings(now);
+    collectScan(); // vor flow_, der das Ergebnis braucht
     if (scanRequested_ && !scanning_ && !flow_.scanPending()) {
         flow_.requestScan();
     }
-    flow_.tick(now);
-    collectScan();
+    flow_.tick(now, idle && roaming_);
 
     if (!clockSet_ && flow_.phase() == app::WifiPhase::Connected) {
         clockSet_ = true;
@@ -94,7 +97,7 @@ void Wifi::publish() {
         const IPAddress ip = next.connected ? WiFi.localIP() : WiFi.softAPIP();
         snprintf(next.ip, sizeof(next.ip), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
     }
-    next.rssi = next.connected ? WiFi.RSSI() : 0;
+    next.rssi = next.connected && !flow_.switching() ? WiFi.RSSI() : 0;
     strcpy(next.timeServer, timeServer_);
     next.timeAnswered = timeAnswered_;
     Lock lock(mutex_);
@@ -107,6 +110,7 @@ void Wifi::collectScan() {
     }
     scanning_         = false;
     const int16_t all = WiFi.scanComplete(); // nach Signalstärke sortiert, negativ bei Fehler
+    strongest_        = kNoSignal;
     {
         Lock lock(mutex_);
         foundCount_ = 0;
@@ -114,6 +118,9 @@ void Wifi::collectScan() {
             app::FoundNetwork network{};
             snprintf(network.ssid, sizeof(network.ssid), "%s", WiFi.SSID(i).c_str());
             network.rssi    = static_cast<int8_t>(WiFi.RSSI(i));
+            if (!strcmp(network.ssid, settings_.wifiSsid) && network.rssi > strongest_) {
+                strongest_ = network.rssi;
+            }
             network.secured = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
 
             bool skip = network.ssid[0] == '\0'; // verstecktes Netz
@@ -184,6 +191,14 @@ bool Wifi::scan() {
 
 bool Wifi::radioScanning() {
     return WiFi.scanComplete() == WIFI_SCAN_RUNNING;
+}
+
+int Wifi::signal() {
+    return WiFi.RSSI();
+}
+
+int Wifi::strongest() {
+    return strongest_;
 }
 
 } // namespace hal
