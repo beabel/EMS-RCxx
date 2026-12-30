@@ -70,6 +70,12 @@ The script `gateway_auslesen.py` in the same folder uses them to read the real g
 
 Every document exists in German (`NAME.md`) and in English (`NAME.en.md`). Changes always go into both versions, in the same commit. Links point to the version in the same language.
 
+## Support the project
+
+If you like EMS-RCxx, I appreciate a donation:
+
+[![Buy Me a Coffee](.github/images/buy-me-a-coffee.svg)](https://buymeacoffee.com/kunigunde) [![PayPal](.github/images/paypal.svg)](https://paypal.me/pleissa) [![thanks.dev](.github/images/thanks-dev.svg)](https://thanks.dev/u/gh/beabel)
+
 ## Licenses
 
 Like EMS-ESP32, EMS-RCxx is licensed under the [GNU General Public License, version 3](LICENSE) (GPL-3.0). Anyone who passes on the firmware, modified or not, must provide or offer the source code under the same license.

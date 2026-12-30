@@ -390,6 +390,7 @@
     "tabSensor": "传感器",
     "tabCurve": "供暖曲线",
     "tabDevice": "设备",
+    "donate": "支持本项目",
     "offlineBanner": "无法连接显示屏。正在重试 …",
     "codeBanner": "设置代码仍然有效。请在“设备”中设置自己的密码。",
     "movedBanner": "显示屏现在已连接到你的 Wi-Fi。请重新连接家庭网络并打开：",

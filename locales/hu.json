@@ -390,6 +390,7 @@
     "tabSensor": "Érzékelő",
     "tabCurve": "Fűtési görbe",
     "tabDevice": "Készülék",
+    "donate": "A projekt támogatása",
     "offlineBanner": "A kijelző nem érhető el. Új próbálkozás folyik …",
     "codeBanner": "Még a beállítókód érvényes. Adj meg saját jelszót a ‘Készülék’ alatt.",
     "movedBanner": "A kijelző most már a Wi-Fi-hálózatodon van. Csatlakozz újra az otthoni hálózathoz, és nyisd meg:",

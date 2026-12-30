@@ -390,6 +390,7 @@
     "tabSensor": "Sonde",
     "tabCurve": "Courbe de chauffe",
     "tabDevice": "Appareil",
+    "donate": "Soutenir le projet",
     "offlineBanner": "L'écran est injoignable. Nouvel essai en cours …",
     "codeBanner": "Le code de configuration est encore valable. Définis ton propre mot de passe sous ‘Appareil’.",
     "movedBanner": "L'écran est maintenant dans ton Wi-Fi. Reconnecte-toi à ton réseau et ouvre :",

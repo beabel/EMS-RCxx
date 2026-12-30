@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError, type Session, type Settings, type SettingsChange, type Status } from './api';
-import { Card, Field, Form, Notice } from './components';
+import { Card, Donate, Field, Form, Notice } from './components';
 import { ConnectionPage, Setup } from './Connection';
 import { t, type TextKey } from './i18n';
 import { CurvePage, DevicePage, SensorPage, StatusPage } from './pages';
@@ -156,6 +156,7 @@ export function App() {
         {tab === 'sensor' && <SensorPage {...page} />}
         {tab === 'curve' && <CurvePage {...page} />}
         {tab === 'device' && <DevicePage {...page} onPasswordChanged={() => void load()} />}
+        <Donate />
       </main>
     </>
   );

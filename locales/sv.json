@@ -390,6 +390,7 @@
     "tabSensor": "Givare",
     "tabCurve": "Värmekurva",
     "tabDevice": "Enhet",
+    "donate": "Stöd projektet",
     "offlineBanner": "Displayen kan inte nås. Nytt försök pågår …",
     "codeBanner": "Inställningskoden gäller fortfarande. Ange ett eget lösenord under ‘Enhet’.",
     "movedBanner": "Displayen är nu i ditt wifi. Anslut till hemnätet igen och öppna:",

@@ -70,6 +70,12 @@ Das Skript `gateway_auslesen.py` im selben Ordner liest damit das echte Gateway 
 
 Jedes Dokument gibt es auf Deutsch (`NAME.md`) und auf Englisch (`NAME.en.md`). Änderungen kommen immer in beide Fassungen, im selben Commit. Links zeigen auf die Fassung in derselben Sprache.
 
+## Projekt unterstützen
+
+Wenn dir EMS-RCxx gefällt, freue ich mich über eine Spende:
+
+[![Buy Me a Coffee](.github/images/buy-me-a-coffee.svg)](https://buymeacoffee.com/kunigunde) [![PayPal](.github/images/paypal.svg)](https://paypal.me/pleissa) [![thanks.dev](.github/images/thanks-dev.svg)](https://thanks.dev/u/gh/beabel)
+
 ## Lizenzen
 
 EMS-RCxx steht wie EMS-ESP32 unter der [GNU General Public License, Version 3](LICENSE) (GPL-3.0). Wer die Firmware weitergibt, auch verändert, muss den Quellcode unter derselben Lizenz mitliefern oder anbieten.

@@ -21,6 +21,31 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'warn' | '
   );
 }
 
+const donations = [
+  ['Buy Me a Coffee', 'https://buymeacoffee.com/kunigunde'],
+  ['PayPal', 'https://paypal.me/pleissa'],
+  ['thanks.dev', 'https://thanks.dev/u/gh/beabel']
+];
+
+/** Spendenlinks am Seitenende. Nur Links, damit die Seite nichts von fremden Servern lädt. */
+export function Donate() {
+  return (
+    <footer>
+      <p>{t('donate')}</p>
+      <div className="actions">
+        {donations.map(([name, url]) => (
+          <a key={name} className="button" href={url} target="_blank" rel="noreferrer">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M12 21 3.6 12.6a5.4 5.4 0 0 1 7.6-7.6l.8.8.8-.8a5.4 5.4 0 0 1 7.6 7.6Z" />
+            </svg>
+            {name}
+          </a>
+        ))}
+      </div>
+    </footer>
+  );
+}
+
 /** Zeile aus Bezeichnung und Wert */
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (

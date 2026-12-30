@@ -16,6 +16,8 @@ The page served by the display is for setup, status and maintenance. Heating val
 | `src/app/heat_curve_job.*` | supplies the learning heating curve with values, only reads |
 | `lib_standalone/web/` | server for the PC with the real endpoints and an invented heating system |
 
+After setup, every page ends with donation links. They are plain links, the page loads nothing from other servers. The same targets are listed in `.github/FUNDING.yml` and in the README.
+
 The bundle contains Preact instead of React, the source code remains React.
 
 ## Trying it on the PC

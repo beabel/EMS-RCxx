@@ -16,6 +16,8 @@ Die Seite im Display dient der Einrichtung, dem Status und der Wartung. Heizungs
 | `src/app/heat_curve_job.*` | versorgt die lernende Heizkurve mit Werten, liest nur |
 | `lib_standalone/web/` | Server für den PC mit den echten Endpunkten und einer ausgedachten Anlage |
 
+Unter jeder Seite stehen nach der Einrichtung Links zum Spenden. Es sind reine Links, die Seite lädt nichts von fremden Servern. Dieselben Ziele stehen in `.github/FUNDING.yml` und in der README.
+
 Im Bündel steckt Preact statt React, der Quellcode bleibt React.
 
 ## Am PC ausprobieren
