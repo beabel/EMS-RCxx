@@ -83,6 +83,9 @@ void checkSimulation() {
 
 } // namespace
 
+// Üblich sind 8 KB. Auf dem 2,8"-Display blieben beim Bedienen davon nur rund 1 KB frei (Diagnosezeile, "Anzeige").
+SET_LOOP_TASK_STACK_SIZE(10 * 1024);
+
 void setup() {
     Serial.begin(115200);
     hal::diagnosticsBegin();

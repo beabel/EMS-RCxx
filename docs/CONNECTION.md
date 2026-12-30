@@ -51,6 +51,7 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 | | |
 | --- | --- |
 | Stapel des Netzwerk-Tasks | 8 KB |
+| Stapel der Anzeige (`loop()`) | 10 KB |
 | Offene Liste auf dem 2,8"-Display | höchstens 24 KB, beim Auffrischen kurz doppelt |
 | LVGL auf dem 2,8"-Display | fester Block von 32 KB, gemessene Spitze 16 KB |
 | HTTP-Puffer | 1 KB Empfang, 640 Byte Senden, 512 Byte Lesepuffer |
