@@ -103,13 +103,19 @@ RemoteOptions RemoteThermostatController::options(uint8_t hc, uint32_t now) {
 
     const JsonArrayConst list     = choices.as<JsonArrayConst>();
     const bool           humidity = sensors_.hasHumidity(now);
+    uint32_t bit = 1; // je Eintrag in kFamilies ein Bit in refused_
     for (const Family & family : kFamilies) {
         if (!contains(list, family.marker)) {
+            bit <<= RemoteOptions::kMax;
             continue;
         }
-        for (const RemoteProfile & profile : family.profiles) {
-            if (profile.name != nullptr && (humidity || !profile.humidity) && contains(list, profile.name)) {
-                out.profiles[out.count++] = &profile;
+        for (const bool refused : {false, true}) { // was der Hauptregler schon abgelehnt hat, ans Ende
+            for (uint8_t i = 0; i < RemoteOptions::kMax; i++) {
+                const RemoteProfile & profile = family.profiles[i];
+                if (((refused_ & bit << i) != 0) == refused && profile.name != nullptr && (humidity || !profile.humidity)
+                    && contains(list, profile.name)) {
+                    out.profiles[out.count++] = &profile;
+                }
             }
         }
         break;
@@ -221,6 +227,9 @@ void RemoteThermostatController::tick(uint32_t now) {
             renewedAt_ = now;
         } else {
             ended_ = accepted_ ? RemoteResult::Replaced : RemoteResult::NotAccepted;
+            if (!accepted_) {
+                refuse(session_.profile);
+            }
             tryStop(now);
         }
         return;
@@ -265,6 +274,18 @@ bool RemoteThermostatController::controlChanged(char * control, size_t size) {
     }
     const char * name = choices[atoi(control)] | "";
     return *name && strcmp(name, session_.profile) != 0;
+}
+
+void RemoteThermostatController::refuse(const char * name) {
+    uint32_t bit = 1;
+    for (const Family & family : kFamilies) {
+        for (const RemoteProfile & profile : family.profiles) {
+            if (profile.name != nullptr && !strcmp(profile.name, name)) {
+                refused_ |= bit;
+            }
+            bit <<= 1;
+        }
+    }
 }
 
 ApiStatus RemoteThermostatController::sendReading(uint32_t now) {

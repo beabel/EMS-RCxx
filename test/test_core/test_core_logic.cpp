@@ -798,6 +798,10 @@ void test_refused_profile_is_reported() {
     TEST_ASSERT_TRUE(rig.remote.state() == State::Off);
     TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::NotAccepted);
     TEST_ASSERT_EQUAL_STRING("RC200", control.c_str()); // wie vor dem Start
+    const RemoteOptions options = rig.remote.options(1, 30000);
+    TEST_ASSERT_EQUAL(3, options.count);
+    TEST_ASSERT_EQUAL_STRING("RC100", options.profiles[0]->name);
+    TEST_ASSERT_EQUAL_STRING("RC100H", options.profiles[2]->name); // abgelehnt, also zuletzt
     TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
 }
 

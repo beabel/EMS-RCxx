@@ -76,6 +76,9 @@ class RemotePage : public RowsPage {
                 push(makeConfirmPage(tr(Text::RemoteNotStarted), resultText(result), tr(Text::Understood), pop, color::kCard));
             }
         }
+        if (remote.state() != state_ && remote.state() == State::Off) {
+            remote.requestOptions(); // nach dem Ende kann die Auswahl anders sortiert sein
+        }
         if (remote.busy() != busy_ || remote.state() != state_ || remote.options(options) != ready_) {
             rebuild();
         }
