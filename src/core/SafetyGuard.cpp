@@ -25,6 +25,8 @@ constexpr string_view kHeatingDevices[] = {"boiler", "thermostat", "mixer", "sol
 constexpr string_view kLists[]          = {"info", "values", "entities"};
 constexpr string_view kReserved[]       = {"info", "values", "entities", "commands", "metrics"};
 
+constexpr string_view kRemoteEntities[] = {"control", "remotetemp", "remotehum"}; // schreibt der RemoteThermostatController
+
 // Mit angehängtem Attribut sucht EMS-ESP nur nach einem Wert und führt keinen Befehl aus.
 constexpr string_view kAttributes[] = {"value", "enum", "storage", "type", "fullname", "uom", "min", "max", "readable", "writeable"};
 
@@ -125,8 +127,9 @@ bool isTestEntity(const string_view (&s)[kMaxSegments], size_t n) {
 }
 
 bool isWriteAllowed(WritePolicy policy, const string_view (&s)[kMaxSegments], size_t n) {
-    if (policy == WritePolicy::RoomTargetOnly) {
-        return n == 3 && s[0] == "thermostat" && s[1].substr(0, 2) == "hc" && isCircuit(s[1]) && s[2] == "seltemp";
+    if (policy == WritePolicy::RoomTargetOnly || policy == WritePolicy::RoomTargetAndRemote) {
+        const bool circuit = n == 3 && s[0] == "thermostat" && s[1].substr(0, 2) == "hc" && isCircuit(s[1]);
+        return circuit && (s[2] == "seltemp" || (policy == WritePolicy::RoomTargetAndRemote && isOneOf(s[2], kRemoteEntities)));
     }
     if (policy != WritePolicy::Production) {
         return isTestEntity(s, n);

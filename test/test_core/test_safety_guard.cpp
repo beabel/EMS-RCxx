@@ -253,6 +253,14 @@ void test_room_target_policy_allows_nothing_else() {
     }
     TEST_ASSERT_FALSE(isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Get, "/api/system/restart"));
 
+    const auto remote = [](const char * path) { return isRequestAllowed(WritePolicy::RoomTargetAndRemote, HttpMethod::Post, path); };
+    for (const char * path : {"/api/thermostat/hc3/seltemp", "/api/thermostat/hc3/control", "/api/thermostat/hc3/remotetemp", "/api/thermostat/hc3/remotehum"}) {
+        TEST_ASSERT_TRUE_MESSAGE(remote(path), path);
+    }
+    for (const char * path : {"/api/thermostat/hc3/mode", "/api/thermostat/control", "/api/mixer/hc3/control", "/api/thermostat/dhw/control", "/api/system/restart"}) {
+        TEST_ASSERT_FALSE_MESSAGE(remote(path), path);
+    }
+
     MockEmsEspRestServer gateway;
     gateway.values["thermostat/hc1/seltemp"] = "20";
     gateway.values["thermostat/hc2/seltemp"] = "20";
