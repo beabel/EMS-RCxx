@@ -19,7 +19,9 @@
 #include <thread>
 
 #include "MockRelease.h"
+#include "app/demo_gateway.h"
 #include "app/firmware_receiver.h"
+#include "app/program_service.h"
 #include "version.h"
 #include "web/web_api.h"
 #include "web_page.h"
@@ -51,6 +53,13 @@ uint32_t changedAt = 0; // letzte Änderung, danach dauert das Verbinden einen M
 /// Ausgedachte Anlage: Das WLAN "Falsch" und das Gateway "falsch" scheitern, alles andere gelingt.
 class Heating : public app::HeatingService {
   public:
+    /// Jede Anfrage bringt den Auftrag im Hintergrund einen Schritt weiter.
+    app::ProgramService * programs() override {
+        bool saved = false;
+        client_.assignCircuit(store.value.circuit);
+        job_.step(client_, millis(), saved);
+        return &job_;
+    }
     app::Link link() override {
         const app::Settings & s = store.value;
         if (!s.wifiSsid[0]) {
@@ -157,6 +166,10 @@ class Heating : public app::HeatingService {
         strcpy(device.name, name);
         device.deviceId = id;
     }
+
+    app::DemoGateway       gateway_{store, hal::BOARD.role == hal::DeviceRole::System, millis};
+    core::EmsEspRestClient client_{gateway_, "", core::WritePolicy::Production, hal::BOARD.role != hal::DeviceRole::System};
+    app::ProgramJob        job_;
 };
 Heating heating;
 

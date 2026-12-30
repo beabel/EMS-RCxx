@@ -22,32 +22,18 @@ expect Bad
 shot gross_heizkreis
 tap Zeitprogramm
 wait 400
-tap Programmschaltzeit
+at 570 228
 wait 1500
-expect Bad: Programmschaltzeit
+expect Bad: Zeitprogramm
 shot gross_woche
-tap Sa
-wait 300
-expect Samstag
-tap 07:00
-wait 300
-expect 07:00 Uhr
-shot gross_schaltzeit
-at 755 80
-wait 300
-tap Übernehmen
-wait 300
-tap Mo
-expect Bitte zuerst speichern
-slow 600
+tap 05:30–08:00
+expect 05:30
+at 755 250
+at 755 303
+shot gross_heizzeit
+# Tage antippen wählt sie an und ab, die Zeile links die ganze Gruppe
 tap Speichern
-# mitten im Speichern lässt sich die Seite nicht verlassen
-tap Start
-expect es wird noch gespeichert
-wait 3500
-expect Gespeichert
-slow 100
-written thermostat/hc3/switchtime=sa 0 07:15 comfort | thermostat/hc3/switchtime=sa 1 22:30 eco | thermostat/hc3/switchtime=sa 2 not_set | thermostat/hc3/switchtime=sa 3 not_set | thermostat/hc3/switchtime=sa 4 not_set | thermostat/hc3/switchtime=sa 5 not_set
+wait 9000
 tap Start
 wait 500
 expect Erdgeschoss

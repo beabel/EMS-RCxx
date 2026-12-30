@@ -2,7 +2,7 @@ Deutsch | [English](WEB_INTERFACE.en.md)
 
 # Weboberfläche
 
-Die Seite im Display dient der Einrichtung, dem Status und der Wartung. Heizungswerte lassen sich nur am Display ändern.
+Die Seite im Display dient der Einrichtung, dem Status und der Wartung. An der Heizung ändert sie nur die Zeitprogramme, alles andere geht am Display.
 
 | Teil | Aufgabe |
 | --- | --- |
@@ -42,6 +42,13 @@ Die Übersicht zeigt dort alle Heizkreise, Warmwasser, Wärmeerzeuger und Solar,
 - `hiddenCircuits` und `hiddenParts` sind Bitmasken des Abgewählten, `circuitNames` enthält immer alle acht Namen mit je höchstens 16 Byte.
 - Auf dem 2,8"-Display gibt es diese Felder nicht, Schreiben lehnt es ab.
 - Die PIN schützt nur die Bedienung am Display. Hier gilt das Passwort der Weboberfläche.
+
+## Zeitprogramme
+
+- Zur Auswahl stehen die Zeitprogramme aller Heizkreise, von Warmwasser und Zirkulation, ohne das unter „Anzeige“ Abgewählte. Das 2,8"-Display zeigt nur seinen Heizkreis.
+- Griffe an den Tagesleisten und die Auswahlfelder daneben ändern dasselbe. Umgerechnet, geprüft und geschrieben wird im Display, mit demselben Schreibschutz wie dort.
+- Im Speicher liegt immer nur ein Programm. Ist am Display inzwischen ein anderes offen, lädt die Seite ihres vor dem Speichern neu. Wurde es zwischendurch geändert, lehnt sie das Speichern ab.
+- Es genügt das Passwort der Weboberfläche, die PIN gilt nur am Display.
 
 ## Zugang
 
@@ -88,6 +95,9 @@ Eine Entwicklungsversion trägt die Nummer der stabilen Version, auf der sie auf
 | `/api/status` | GET | Verbindung, Anlage, Messwerte, Heizkurve |
 | `/api/settings` | GET, POST | Einstellungen, beim Schreiben genügen die geänderten Felder |
 | `/api/networks` | GET, POST | Ergebnis der WLAN-Suche, Suche starten |
+| `/api/programs` | GET | Liste der Zeitprogramme, das zuletzt geöffnete mit Heizzeiten, Fortschritt beim Laden und Speichern |
+| `/api/programs/open` | POST | `id` |
+| `/api/programs/save` | POST | `id`, `revision`, `days` (Bit 0 = Montag), `day` mit `rest` und `periods` |
 | `/api/update` | GET | installierte Version, gefundene Versionen, Fortschritt |
 | `/api/update/check` | POST | auf GitHub nach Versionen suchen, `automatic: true` verhindert dafür einen Neustart |
 | `/api/update/install` | POST | `channel`: `stable` oder `dev` |

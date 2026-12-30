@@ -17,7 +17,7 @@ struct WeekProgram {
     static constexpr uint8_t  kSlots = 6;
     static constexpr uint16_t kEmpty = 0xFFFF;
 
-    enum Level : uint8_t { Off, Eco, EcoPlus, Comfort, On, Other };
+    enum Level : uint8_t { Off, Eco, EcoPlus, Comfort, On, T1, T2, T3, T4, Other }; ///< T1 bis T4: Moduline und RC20RF, aufsteigend warm
 
     struct Slot {
         uint16_t minutes = kEmpty; ///< seit Mitternacht
@@ -41,5 +41,6 @@ void programMode(const WeekProgram & program, const WeekProgram::Slot & slot, ch
 
 /// Antwort von .../switchprogram übernehmen. false, solange das Gateway noch nicht alle Tage kennt.
 bool parseWeekProgram(JsonVariantConst json, WeekProgram & out);
+void filterWeekProgram(JsonDocument & filter); ///< Felder, die parseWeekProgram() braucht
 
 } // namespace app

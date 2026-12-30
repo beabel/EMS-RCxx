@@ -57,9 +57,9 @@ constexpr NamedRule kRules[] = {
 
     {"program", Group::Schedule, Advanced},
     {"progmode", Group::Schedule, Advanced},
-    {"switchtime", Group::Schedule, Advanced},
-    {"switchtime1", Group::Schedule, Advanced},
-    {"switchtime2", Group::Schedule, Advanced},
+    {"switchtime", Group::Schedule, Standard},
+    {"switchtime1", Group::Schedule, Standard},
+    {"switchtime2", Group::Schedule, Standard},
     {"switchonoptimization", Group::Schedule, Advanced},
     {"switchprogmode", Group::Schedule, Expert},
 
@@ -101,7 +101,7 @@ constexpr NamedRule kRules[] = {
     {"circ", Group::Circulation, Advanced},
     {"circmode", Group::Circulation, Advanced},
     {"circprog", Group::Circulation, Advanced},
-    {"circswitchtime", Group::Circulation, Advanced},
+    {"circswitchtime", Group::Circulation, Standard},
     {"circpump", Group::Circulation, Expert},
 
     {"disinfecting", Group::Disinfection, Advanced},

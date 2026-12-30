@@ -108,3 +108,26 @@ a.button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2
 .choice button:focus-visible { outline-offset: -4px; }
 .notice .actions { margin-top: 0.75rem; }
 .field input.drop { padding: 1.25rem 0.75rem; border-style: dashed; }
+
+.narrowField { max-width: 22rem; }
+.week { display: grid; gap: 0.5rem; }
+.week > div { display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.5rem; align-items: center; }
+.week button { padding: 0; min-height: 2.5rem; border-color: transparent; text-align: left; justify-self: stretch; color: inherit; }
+.week button:disabled { opacity: 1; }
+.bar { position: relative; height: 1.75rem; border-radius: 6px; outline: 2px solid transparent; }
+.chosen .bar { outline-color: var(--accent); }
+.bar i { position: absolute; inset-block: 0; }
+.bar i:first-child { border-radius: 6px 0 0 6px; }
+.bar i:last-of-type { border-start-end-radius: 6px; border-end-end-radius: 6px; }
+.bar .warm { background: light-dark(#ef8d3c, #ff8f3f); }
+.bar .cool { background: light-dark(#a9d3ec, #2f7fae); }
+.bar .off { background: light-dark(#cfd8dc, #4a565e); }
+/* breite, durchsichtige Fläche um einen schmalen Strich, damit ein Finger sie trifft */
+.bar b { position: absolute; inset-block: -0.35rem; width: 1.4rem; margin-left: -0.7rem; cursor: ew-resize; touch-action: none; }
+.bar b::after { content: ''; position: absolute; inset-block: 0; left: calc(50% - 3px); width: 6px; border-radius: 3px; background: var(--text); border: 1px solid var(--card); }
+.hours small { display: flex; justify-content: space-between; }
+.hours small span { width: 0; display: flex; justify-content: center; }
+.period { display: grid; grid-template-columns: repeat(2, minmax(5rem, 1fr)) minmax(6rem, 1.4fr) auto; gap: 0.5rem; align-items: center; }
+.period.rest { grid-template-columns: 1fr minmax(8rem, 1fr); }
+.period button { border-color: transparent; color: var(--bad); padding: 0.5rem; display: grid; }
+.choice button { padding-inline: 0; }

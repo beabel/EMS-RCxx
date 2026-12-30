@@ -7,7 +7,7 @@
 namespace app {
 namespace {
 
-constexpr const char * kLevels[] = {"off", "eco", "eco+", "comfort", "on"};
+constexpr const char * kLevels[] = {"off", "eco", "eco+", "comfort", "on", "T1", "T2", "T3", "T4"};
 constexpr const char * kDayKeys[] = {"mo", "tu", "we", "th", "fr", "sa", "su"};
 
 } // namespace
@@ -52,6 +52,16 @@ void programMode(const WeekProgram & program, const WeekProgram::Slot & slot, ch
         snprintf(out, size, "%u.%u", slot.value / 2, slot.value % 2 * 5);
     } else {
         snprintf(out, size, "%s", slot.value < sizeof(kLevels) / sizeof(kLevels[0]) ? kLevels[slot.value] : "");
+    }
+}
+
+void filterWeekProgram(JsonDocument & filter) {
+    for (const char * name : {"rc300", "absolute", "times_only", "complete"}) {
+        filter[name] = true;
+    }
+    filter["days"][0]["day"] = true;
+    for (const char * name : {"no", "minutes", "mode"}) {
+        filter["days"][0]["points"][0][name] = true;
     }
 }
 

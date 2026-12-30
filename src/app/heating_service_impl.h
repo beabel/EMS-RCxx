@@ -10,6 +10,7 @@
 
 #include "app/heating_service.h"
 #include "app/item_list.h"
+#include "app/program_service.h"
 #include "app/settings.h"
 #include "app/wifi_flow.h"
 
@@ -69,6 +70,9 @@ class HeatingServiceImpl final : public HeatingService {
 
     bool      program(Program which, WeekProgram & out) override;
     bool      circuitProgram(uint8_t hc, WeekProgram & out) override;
+    ProgramService * programs() override {
+        return &programJob_;
+    }
     void      viewCircuit(uint8_t hc) override;
     void      openList(List list) override;
     ListState listState() override;
@@ -130,6 +134,7 @@ class HeatingServiceImpl final : public HeatingService {
     static size_t slot(uint8_t hc) {
         return kCircuits == 1 ? 0 : hc - 1u;
     }
+    void programsWritten(uint32_t now);
     void execute(uint32_t now);
     bool order(const char * device, const char * name, const char * text, float value);
     void stepList(uint32_t now);
@@ -175,6 +180,8 @@ class HeatingServiceImpl final : public HeatingService {
     uint32_t               buildRequest_   = 0;
     List                   buildList_      = List::None;
     char                   buildCircuit_[4] = {};
+
+    ProgramJob programJob_;
 
     std::atomic<bool> reload_{true};
 

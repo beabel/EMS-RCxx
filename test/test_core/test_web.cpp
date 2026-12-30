@@ -5,9 +5,11 @@
 #include <vector>
 
 #include "app/heat_curve_job.h"
+#include "app/demo_gateway.h"
 #include "app/firmware_receiver.h"
 #include "app/updater.h"
 #include "ui/logic/view_rules.h"
+#include "web/program_api.h"
 #include "web/web_api.h"
 
 #include "MockEmsEspRestServer.h"
@@ -37,9 +39,13 @@ struct FakeHeating : app::HeatingService {
     bool             known   = true;
     int              changes = 0;
     uint32_t         time    = 0;
+    app::ProgramJob  job;
 
     FakeHeating() {
         info.heatingCircuits = 0b101; // hc1 und hc3
+    }
+    app::ProgramService * programs() override {
+        return &job;
     }
     app::Link link() override {
         return linkState;
@@ -887,9 +893,81 @@ void test_newer_release_is_found_in_the_right_channel() {
     TEST_ASSERT_FALSE(app::findNewer(state, "0.3.0", channel));
 }
 
+uint32_t programTime = 0;
+
+void test_programs_are_shown_and_changed() {
+    Fixture                f;
+    app::DemoGateway       gateway(f.store, true, [] { return programTime; });
+    core::EmsEspRestClient client(gateway, "", core::WritePolicy::Production);
+    JsonDocument           json;
+    const auto             run = [&] {
+        for (int i = 0; i < 20; i++, programTime += 1000) {
+            bool saved = false;
+            f.heating.job.step(client, programTime, saved);
+        }
+    };
+    const auto read = [&] {
+        TEST_ASSERT_EQUAL(200, f.get("/api/programs"));
+        TEST_ASSERT_FALSE(deserializeJson(json, f.last.body));
+    };
+    const auto expectError = [&](int status, const char * code, const std::string & body, const char * path = "/api/programs/save") {
+        TEST_ASSERT_EQUAL_MESSAGE(status, f.post(path, body.c_str()), body.c_str());
+        TEST_ASSERT_TRUE_MESSAGE(f.last.body.find(code) != std::string::npos, f.last.body.c_str());
+    };
+    TEST_ASSERT_EQUAL(401, f.get("/api/programs"));
+    TEST_ASSERT_EQUAL(401, f.post("/api/programs/open", R"({"id":0})"));
+    f.login();
+    read();
+    run();
+    read();
+    TEST_ASSERT_EQUAL(5, json["programs"].size()); // drei Heizkreise, Warmwasser, Zirkulation
+    TEST_ASSERT_EQUAL(17, json["programs"][4].as<int>());
+    TEST_ASSERT_TRUE(json["program"].isNull());
+    f.store.value.hiddenCircuits = 0b010;
+    f.store.value.hiddenParts    = ui::PartCirculation;
+    read();
+    TEST_ASSERT_EQUAL(3, json["programs"].size());
+
+    expectError(400, "unknown", R"({"id":1})", "/api/programs/open"); // kein zweites Programm
+    expectError(400, "unknown", R"({"id":99})", "/api/programs/open");
+    expectError(409, "programChanged", R"({"id":0,"revision":0,"days":1,"day":{"rest":"eco","periods":[]}})");
+    TEST_ASSERT_EQUAL(200, f.post("/api/programs/open", R"({"id":0})"));
+    read();
+    TEST_ASSERT_EQUAL_STRING("loading", json["load"]);
+    run();
+    read();
+    TEST_ASSERT_EQUAL_STRING("ready", json["load"]);
+    JsonObject program = json["program"];
+    TEST_ASSERT_TRUE(program["editable"].as<bool>());
+    TEST_ASSERT_EQUAL(3, program["perDay"].as<int>());
+    TEST_ASSERT_EQUAL_STRING("off", program["levels"][0]);
+    TEST_ASSERT_EQUAL(330, program["days"][0]["periods"][0][0].as<int>());
+    TEST_ASSERT_EQUAL_STRING("comfort", program["days"][0]["periods"][0][2]);
+
+    const std::string start = "{\"id\":0,\"revision\":" + std::to_string(json["revision"].as<int>()) + ",\"days\":3,\"day\":";
+    expectError(400, "unknown", start + "{}}");
+    expectError(400, "unknown", start + R"({"rest":"warm","periods":[]}})");
+    expectError(400, "unknown", start + R"({"rest":"eco","periods":[[480,360,"comfort"]]}})");
+    expectError(400, "unknown", start + R"({"rest":"eco","periods":[[360,99999,"comfort"]]}})");
+    expectError(400, "programTooMany", start + R"({"rest":"eco","periods":[[60,120,"comfort"],[180,240,"comfort"],[300,360,"comfort"],[420,480,"comfort"]]}})");
+    expectError(409, "programChanged", R"({"id":16,"revision":1,"days":1,"day":{"rest":"eco","periods":[]}})");
+    TEST_ASSERT_EQUAL(200, f.post("/api/programs/save", (start + R"({"rest":"off","periods":[[360,1320,"comfort"]]}})").c_str()));
+    read();
+    TEST_ASSERT_EQUAL_STRING("running", json["save"]);
+    expectError(409, "programBusy", R"({"id":16})", "/api/programs/open");
+    run();
+    read();
+    TEST_ASSERT_EQUAL_STRING("done", json["save"]);
+    TEST_ASSERT_EQUAL_STRING("off", json["program"]["days"][1]["rest"]);
+    TEST_ASSERT_EQUAL(360, json["program"]["days"][1]["periods"][0][0].as<int>());
+    TEST_ASSERT_EQUAL(330, json["program"]["days"][2]["periods"][0][0].as<int>());
+    expectError(409, "programChanged", start + R"({"rest":"eco","periods":[]}})"); // veralteter Stand
+}
+
 } // namespace
 
 void run_web_tests() {
+    RUN_TEST(test_programs_are_shown_and_changed);
     RUN_TEST(test_versions_are_compared);
     RUN_TEST(test_newer_release_is_found_in_the_right_channel);
     RUN_TEST(test_everything_needs_login);

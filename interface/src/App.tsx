@@ -5,13 +5,15 @@ import { Card, Donate, Field, Form, Notice } from './components';
 import { ConnectionPage, Setup } from './Connection';
 import { t, type TextKey } from './i18n';
 import { CurvePage, DevicePage, SensorPage, StatusPage } from './pages';
+import { ProgramsPage } from './Programs';
 
 const POLL_MS = 3000;
 
-const tabs = ['status', 'connection', 'sensor', 'curve', 'device'] as const;
+const tabs = ['status', 'programs', 'connection', 'sensor', 'curve', 'device'] as const;
 type Tab = (typeof tabs)[number];
 const tabText: Record<Tab, TextKey> = {
   status: 'tabStatus',
+  programs: 'tabPrograms',
   connection: 'tabConnection',
   sensor: 'tabSensor',
   curve: 'tabCurve',
@@ -152,6 +154,7 @@ export function App() {
         {status.writeLock && <Notice>{t('lockBanner')}</Notice>}
         {!session.ownPassword && tab !== 'device' && <Notice kind="warn">{t('codeBanner')}</Notice>}
         {tab === 'status' && <StatusPage {...page} />}
+        {tab === 'programs' && <ProgramsPage {...page} />}
         {tab === 'connection' && <ConnectionPage {...page} />}
         {tab === 'sensor' && <SensorPage {...page} />}
         {tab === 'curve' && <CurvePage {...page} />}

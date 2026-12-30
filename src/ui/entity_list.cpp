@@ -147,7 +147,12 @@ class EntityListPage : public RowsPage {
         if (!services().heating.item(entries_[index], item)) {
             return;
         }
-        if (list_ == app::List::Circuit || list_ == app::List::HotWater) {
+        app::ProgramId program;
+        if (app::programOf(item.name, program) && program.kind != app::ProgramId::Kind::Second) {
+            // Das Gateway nennt es "Programmschaltzeit". In der Liste ohne Gliederung hieße das der Zirkulation sonst genauso.
+            const bool circulation = program.kind == app::ProgramId::Kind::Circulation && group_ == kAll && groupCount_ > 1 && !kLarge;
+            snprintf(out.label, sizeof(out.label), "%s", tr(circulation ? Text::GroupCirculation : Text::GroupSchedule));
+        } else if (list_ == app::List::Circuit || list_ == app::List::HotWater) {
             formatLabel(item, out.label, sizeof(out.label));
         } else {
             formatTitle(item, out.label, sizeof(out.label));
@@ -158,7 +163,10 @@ class EntityListPage : public RowsPage {
 
     void tapped(size_t index) override {
         if (showGroups_) {
-            push(new EntityListPage(list_, title_, static_cast<int>(groupAt(index))));
+            const Group group = groupAt(index);
+            if (group != Group::Schedule || !openOnly(group)) {
+                push(new EntityListPage(list_, title_, static_cast<int>(group)));
+            }
             return;
         }
         app::Item item;
@@ -170,10 +178,27 @@ class EntityListPage : public RowsPage {
     }
 
   private:
+    /// Ein einziges Zeitprogramm öffnet sich ohne Zwischenseite.
+    bool openOnly(Group group) {
+        app::Item item;
+        size_t    at = 0, found = 0;
+        for (size_t i = 0; i < services().heating.listSize(); i++) {
+            if (services().heating.item(i, item) && isVisible(item, level_) && classify(item).group == group) {
+                at = i;
+                found++;
+            }
+        }
+        Page * editor = found == 1 && services().heating.item(at, item) ? makeEditor(item, at, list_) : nullptr;
+        if (editor) {
+            push(editor);
+        }
+        return editor;
+    }
+
     using Index = std::conditional_t<kLarge, uint16_t, uint8_t>;
     static constexpr int      kAll        = -1;
     static constexpr uint16_t kMaxEntries = kLarge ? 400 : 80;
-    static constexpr uint8_t kFlatLimit  = 6; ///< so viele Einträge stehen noch ohne Gliederung
+    static constexpr uint8_t kFlatLimit  = 8; ///< so viele Einträge stehen noch ohne Gliederung
 
     /// Große Displays zeigen die Themen links und gleich daneben die Einträge des gewählten.
     lv_obj_t * column(lv_obj_t * content) override {

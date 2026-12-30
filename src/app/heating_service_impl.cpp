@@ -362,6 +362,7 @@ bool HeatingServiceImpl::applySettings(uint32_t now, WifiPhase wifi) {
         wantedCircuit_ = next_.circuit;
         buildStep_     = 0;
         building_.clear();
+        programJob_.reset();
         for (TargetRange & range : ranges_) {
             range = TargetRange{};
         }
@@ -435,6 +436,13 @@ void HeatingServiceImpl::tick(uint32_t now, WifiPhase wifi) {
     }
     if (due(now, homeAt_)) {
         pollHome(now);
+        return;
+    }
+    bool saved = false;
+    if (settled && programJob_.step(client_, now, saved)) {
+        if (saved) {
+            programsWritten(now);
+        }
         return;
     }
     if (rangeNext_ != 0) {
@@ -768,13 +776,7 @@ void HeatingServiceImpl::readWeek(const char * circuit, const char * command, We
     snprintf(path, sizeof(path), "/api/thermostat/%s/%s", circuit, command);
     JsonDocument filter;
     JsonDocument doc;
-    for (const char * name : {"rc300", "absolute", "times_only", "complete"}) {
-        filter[name] = true;
-    }
-    filter["days"][0]["day"] = true;
-    for (const char * name : {"no", "minutes", "mode"}) {
-        filter["days"][0]["points"][0][name] = true;
-    }
+    filterWeekProgram(filter);
     const ApiStatus status = client_.readJson(path, filter, doc);
     at                     = now + (isMissing(status) ? kDiscoverMs : kMaxRetryMs);
     if (!isMissing(status) && !check(status, now)) {
@@ -788,6 +790,16 @@ void HeatingServiceImpl::readWeek(const char * circuit, const char * command, We
     Lock lock(mutex_);
     out   = read;
     known = valid;
+}
+
+/// Der Tagesverlauf auf der Startseite soll die Änderung bald zeigen.
+void HeatingServiceImpl::programsWritten(uint32_t now) {
+    for (uint32_t & at : programAt_) {
+        at = now + kAfterWriteMs;
+    }
+    for (uint32_t & at : weekAt_) {
+        at = now + kAfterWriteMs;
+    }
 }
 
 void HeatingServiceImpl::execute(uint32_t now) {
@@ -812,12 +824,7 @@ void HeatingServiceImpl::execute(uint32_t now) {
         homeAt_ = now + kAfterWriteMs;
         listAt_ = now + kAfterWriteMs;
         if (strstr(order.name, "switchtime") || strstr(order.name, "prog")) {
-            for (uint32_t & at : programAt_) {
-                at = now + kAfterWriteMs;
-            }
-            for (uint32_t & at : weekAt_) {
-                at = now + kAfterWriteMs;
-            }
+            programsWritten(now);
         }
     }
     if (status == ApiStatus::TransportError) {

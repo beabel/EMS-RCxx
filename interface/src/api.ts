@@ -133,6 +133,41 @@ export interface UpdateState {
   dev?: Release;
 }
 
+/** Heizzeit: Anfang und Ende in Minuten, ab 1440 am nächsten Tag, und Stufe ("comfort") oder Temperatur ("21.5") */
+export type Period = [number, number, string];
+
+export interface ProgramDay {
+  /** Stufe außerhalb der Heizzeiten */
+  rest: string;
+  periods: Period[];
+}
+
+export interface Program {
+  editable: boolean;
+  /** Raster in Minuten */
+  step: number;
+  absolute: boolean;
+  perDay: number;
+  /** kalt zuerst, leer bei Temperaturen und wenn der Regler die Stufen vorgibt */
+  levels: string[];
+  /** ab Montag, fehlt, wenn das Programm zu oft wechselt, um es darzustellen */
+  days?: ProgramDay[];
+}
+
+export interface Programs {
+  /** Gerade Nummern: Heizkreise ab 0, ungerade: deren zweites Programm, 16 Warmwasser, 17 Zirkulation */
+  programs: number[];
+  /** Das zuletzt geöffnete, auch am Display. Es ist immer nur eines im Speicher. */
+  id: number;
+  load: 'none' | 'loading' | 'ready' | 'failed';
+  save: 'none' | 'running' | 'done' | 'failed';
+  done: number;
+  total: number;
+  error: string;
+  revision: number;
+  program?: Program;
+}
+
 /** Fehlerkennung des Displays, "offline" = nicht erreichbar */
 export class ApiError extends Error {
   constructor(readonly code: string) {
@@ -167,6 +202,10 @@ export const api = {
   save: (change: SettingsChange) => call('/api/settings', change),
   networks: () => call<Networks>('/api/networks'),
   scan: () => call('/api/networks', {}),
+  programs: () => call<Programs>('/api/programs'),
+  openProgram: (id: number) => call('/api/programs/open', { id }),
+  /** days: Bit 0 = Montag */
+  saveProgram: (change: { id: number; revision: number; days: number; day: ProgramDay }) => call('/api/programs/save', change),
   update: () => call<UpdateState>('/api/update'),
   checkUpdate: (automatic = false) => call('/api/update/check', { automatic }),
   installUpdate: (channel: 'stable' | 'dev') => call('/api/update/install', { channel }),

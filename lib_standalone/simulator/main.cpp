@@ -127,6 +127,9 @@ bool                  touching = false;
 lv_obj_t * findText(lv_obj_t * parent, const std::string & text, bool exact) {
     for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(parent)) - 1; i >= 0; i--) {
         lv_obj_t * child = lv_obj_get_child(parent, i);
+        if (lv_obj_is_hidden(child)) {
+            continue;
+        }
         if (lv_obj_check_type(child, &lv_label_class)) {
             const std::string shown = lv_label_get_text(child);
             if (exact ? shown == text : shown.find(text) != std::string::npos) {

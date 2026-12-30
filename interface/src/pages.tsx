@@ -97,7 +97,7 @@ function PlantOverview({ overview, status, settings, degree }: { overview: Overv
   );
 }
 
-const circuitTitle = (settings: Settings, hc: number) => settings.circuitNames?.[hc - 1] || t('circuitName', hc);
+export const circuitTitle = (settings: Settings, hc: number) => settings.circuitNames?.[hc - 1] || t('circuitName', hc);
 
 export function StatusPage({ status, settings }: PageProps) {
   const { home, overview, system, network } = status;

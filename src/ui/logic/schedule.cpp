@@ -11,224 +11,6 @@
 #include <cstring>
 
 namespace ui {
-namespace {
-
-// Das Gateway schreibt Wochentage in Schaltzeiten immer englisch.
-constexpr const char * kDays[] = {"mo", "tu", "we", "th", "fr", "sa", "su"};
-
-bool parseDay(const char *& text, uint8_t & day) {
-    for (uint8_t i = 0; i < 7; i++) {
-        if (!strncmp(text, kDays[i], 2) && text[2] == ' ') {
-            day = i;
-            text += 3;
-            return true;
-        }
-    }
-    return false;
-}
-
-bool isDigit(char c) {
-    return c >= '0' && c <= '9';
-}
-
-bool parseTime(const char *& text, uint16_t & minutes) {
-    if (!isDigit(text[0]) || !isDigit(text[1]) || text[2] != ':' || !isDigit(text[3]) || !isDigit(text[4])) {
-        return false;
-    }
-    minutes = static_cast<uint16_t>(((text[0] - '0') * 10 + text[1] - '0') * 60 + (text[3] - '0') * 10 + text[4] - '0');
-    text += 5;
-    return minutes <= 24 * 60;
-}
-
-// Bei sechs Punkten kürzt das Gateway: "05:00c 07:15e", mit Temperaturen "05:00=21.5"
-const char * expandMode(char letter) {
-    switch (letter) {
-    case 'o':
-        return "off";
-    case 'e':
-        return "eco";
-    case 'c':
-        return "comfort";
-    case '+':
-        return "eco+";
-    case 'n':
-        return "on";
-    default:
-        return nullptr;
-    }
-}
-
-bool parsePoint(const char *& text, SwitchPoint & point) {
-    if (!parseTime(text, point.minutes)) {
-        return false;
-    }
-    const bool compact = *text != ' ';
-    if (*text == ' ' || *text == '=') {
-        text++;
-    }
-    const size_t length = strcspn(text, ", ");
-    if (length == 0 || length >= sizeof(point.mode)) {
-        return false;
-    }
-    const char * full = compact && length == 1 ? expandMode(*text) : nullptr;
-    snprintf(point.mode, sizeof(point.mode), "%.*s", full ? static_cast<int>(sizeof(point.mode)) : static_cast<int>(length), full ? full : text);
-    text += length;
-    return true;
-}
-
-} // namespace
-
-bool parseSchedule(const char * text, Schedule & out) {
-    out = Schedule{};
-    if (isDigit(text[0]) && isDigit(text[1]) && text[2] == ' ') { // "05 mo 06:30 on"
-        out.number = static_cast<uint8_t>((text[0] - '0') * 10 + text[1] - '0');
-        text += 3;
-        if (out.number > 41) {
-            return false;
-        }
-        if (strcmp(text, "not_set") != 0) {
-            if (!parseDay(text, out.day) || !parsePoint(text, out.points[0]) || *text != '\0') {
-                return false;
-            }
-            out.count = 1;
-        }
-        out.format = Schedule::Format::Point;
-        return true;
-    }
-    if (!parseDay(text, out.day)) {
-        return false;
-    }
-    if (strcmp(text, "not_set") != 0) {
-        while (*text) {
-            if (out.count == Schedule::kMaxPoints || !parsePoint(text, out.points[out.count])) {
-                return false;
-            }
-            out.count++;
-            text += strspn(text, ", ");
-        }
-    }
-    out.format = Schedule::Format::Day;
-    return true;
-}
-
-bool formatPoint(const Schedule & schedule, uint8_t slot, char * out, size_t size) {
-    const SwitchPoint & point = schedule.points[slot < Schedule::kMaxPoints ? slot : 0];
-    const int           hour  = point.minutes / 60;
-    const int           min   = point.minutes % 60;
-    int                 length;
-    if (schedule.format == Schedule::Format::Point) {
-        length = schedule.count ? snprintf(out, size, "%02u %s %02d:%02d %s", schedule.number, kDays[schedule.day], hour, min, point.mode)
-                                : snprintf(out, size, "%02u not_set", schedule.number);
-    } else {
-        length = slot < schedule.count && point.minutes != Schedule::kEmpty ? snprintf(out, size, "%s %u %02d:%02d %s", kDays[schedule.day], slot, hour, min, point.mode)
-                                       : snprintf(out, size, "%s %u not_set", kDays[schedule.day], slot);
-    }
-    return length > 0 && static_cast<size_t>(length) < size;
-}
-
-void formatSelect(const Schedule & schedule, char * out, size_t size) {
-    if (schedule.format == Schedule::Format::Point) {
-        snprintf(out, size, "%02u", schedule.number);
-    } else {
-        snprintf(out, size, "%s", kDays[schedule.day]);
-    }
-}
-
-Schedule fromWeek(const app::WeekProgram & week, uint8_t day) {
-    Schedule out;
-    out.format     = Schedule::Format::Day;
-    out.day        = day;
-    out.fixedSlots = week.timesOnly;
-    for (uint8_t i = 0; i < Schedule::kMaxPoints; i++) {
-        const app::WeekProgram::Slot & slot = week.days[day][i];
-        if (slot.minutes == Schedule::kEmpty && !week.timesOnly) {
-            continue;
-        }
-        SwitchPoint & point = out.points[out.count++];
-        point.minutes       = slot.minutes;
-        if (week.timesOnly) { // auch leere Plätze haben ihre feste Stufe
-            snprintf(point.mode, sizeof(point.mode), "%s", i % 2 ? "eco" : "comfort");
-        } else {
-            programMode(week, slot, point.mode, sizeof(point.mode));
-        }
-    }
-    sortPoints(out);
-    return out;
-}
-
-void toWeek(const Schedule & schedule, app::WeekProgram & week) {
-    for (uint8_t i = 0; i < Schedule::kMaxPoints; i++) {
-        app::WeekProgram::Slot & slot = week.days[schedule.day][i];
-        slot                          = {};
-        if (i >= schedule.count || schedule.points[i].minutes == Schedule::kEmpty) {
-            continue;
-        }
-        slot.minutes = schedule.points[i].minutes;
-        if (week.absolute) {
-            slot.value = static_cast<uint8_t>(strtof(schedule.points[i].mode, nullptr) * 2 + 0.5f);
-            continue;
-        }
-        for (uint8_t level = app::WeekProgram::Off; level < app::WeekProgram::Other; level++) {
-            char name[sizeof(SwitchPoint::mode)];
-            programMode(week, {0, level}, name, sizeof(name));
-            slot.value = !strcmp(name, schedule.points[i].mode) ? level : slot.value;
-        }
-    }
-}
-
-uint8_t writeOrder(const Schedule & from, const Schedule & to, uint8_t (&order)[Schedule::kMaxPoints]) {
-    constexpr uint8_t n     = Schedule::kMaxPoints;
-    uint8_t           count = 0;
-    if (!to.fixedSlots) {
-        for (; count < n; count++) {
-            order[count] = count;
-        }
-        return count;
-    }
-    const auto before = [&from](uint8_t i) { return from.points[i].minutes; };
-    const auto after  = [&to](uint8_t i) { return to.points[i].minutes; };
-    for (uint8_t i = 0; i < n; i++) { // leeren geht immer
-        if (after(i) == Schedule::kEmpty && before(i) != Schedule::kEmpty) {
-            order[count++] = i;
-        }
-    }
-    for (uint8_t i = n; i-- > 0;) { // spätere Zeiten von hinten, dann ist der Nachbar schon aus dem Weg
-        if (after(i) != Schedule::kEmpty && before(i) != Schedule::kEmpty && after(i) > before(i)) {
-            order[count++] = i;
-        }
-    }
-    for (uint8_t i = 0; i < n; i++) {
-        if (after(i) != Schedule::kEmpty && before(i) != Schedule::kEmpty && after(i) < before(i)) {
-            order[count++] = i;
-        }
-    }
-    for (uint8_t i = 0; i < n; i++) {
-        if (after(i) != Schedule::kEmpty && before(i) == Schedule::kEmpty) {
-            order[count++] = i;
-        }
-    }
-    return count;
-}
-
-bool fixedRange(const Schedule & schedule, uint8_t slot, uint16_t & low, uint16_t & high) {
-    const uint16_t step = schedule.minuteStep();
-    low                 = 0;
-    high                = static_cast<uint16_t>(24 * 60 - step);
-    for (uint8_t i = 0; i < schedule.count; i++) {
-        const uint16_t minutes = schedule.points[i].minutes;
-        if (minutes == Schedule::kEmpty || i == slot) {
-            continue;
-        }
-        if (i < slot) {
-            low = static_cast<uint16_t>(minutes + step);
-        } else {
-            high = minutes < step ? 0 : static_cast<uint16_t>(minutes - step);
-            return low <= high && minutes >= step;
-        }
-    }
-    return low <= high;
-}
-
 const char * modeName(const char * mode) {
     constexpr struct {
         const char * mode;
@@ -303,22 +85,50 @@ void programLine(const app::HomeValues & values, const app::WeekProgram * week, 
     }
 }
 
-void sortPoints(Schedule & schedule) {
-    if (schedule.fixedSlots) {
-        return;
+void formatDays(uint8_t days, char * out, size_t size) {
+    size_t length = 0;
+    out[0]        = '\0';
+    for (uint8_t day = 0; day < 7 && length < size;) {
+        uint8_t end = day;
+        while (end < 7 && (days >> end & 1)) {
+            end++;
+        }
+        if (end == day) {
+            day++;
+            continue;
+        }
+        const bool    range = end - day > 2; // zwei Tage lieber einzeln nennen
+        const char *  gap   = length ? ", " : "";
+        const uint8_t last  = static_cast<uint8_t>(end - 1);
+        length += static_cast<size_t>(range ? snprintf(out + length, size - length, "%s%s–%s", gap, tr(Text::ShortMonday, day), tr(Text::ShortMonday, last))
+                                            : snprintf(out + length, size - length, "%s%s", gap, tr(Text::ShortMonday, day)));
+        day = range ? end : static_cast<uint8_t>(day + 1);
     }
-    std::sort(schedule.points, schedule.points + schedule.count, [](const SwitchPoint & a, const SwitchPoint & b) { return a.minutes < b.minutes; });
 }
 
-bool hasDuplicateTimes(const Schedule & schedule) {
-    for (uint8_t i = 0; i < schedule.count; i++) {
-        for (uint8_t j = i + 1; j < schedule.count; j++) {
-            if (schedule.points[i].minutes != Schedule::kEmpty && schedule.points[i].minutes == schedule.points[j].minutes) {
-                return true;
-            }
-        }
+void formatClock(uint16_t minutes, char * out, size_t size) {
+    const unsigned shown = minutes > 1440 ? minutes - 1440u : minutes;
+    snprintf(out, size, "%02u:%02u", shown / 60, shown % 60);
+}
+
+void formatPeriod(uint16_t start, uint16_t end, char * out, size_t size) {
+    char from[8];
+    char until[8];
+    formatClock(start, from, sizeof(from));
+    formatClock(end, until, sizeof(until));
+    snprintf(out, size, "%s–%s", from, until);
+}
+
+void formatLevel(bool absolute, uint8_t level, char * out, size_t size) {
+    if (absolute) {
+        char text[12];
+        formatNumber(level / 2.0f, 0.5f, "", text, sizeof(text));
+        snprintf(out, size, "%s°", text);
+        return;
     }
-    return false;
+    char mode[12];
+    app::levelName(false, level, mode, sizeof(mode));
+    snprintf(out, size, "%s", modeName(mode));
 }
 
 uint8_t daysInMonth(uint8_t month, uint16_t year) {

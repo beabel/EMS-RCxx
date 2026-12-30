@@ -2,7 +2,7 @@
 
 # Web interface
 
-The page served by the display is for setup, status and maintenance. Heating values can only be changed on the display.
+The page served by the display is for setup, status and maintenance. On the heating system it changes only the time programs, everything else is done on the display.
 
 | Part | Purpose |
 | --- | --- |
@@ -42,6 +42,13 @@ The overview there shows all heating circuits, hot water, heat generator and sol
 - `hiddenCircuits` and `hiddenParts` are bit masks of what has been deselected, `circuitNames` always contains all eight names with at most 16 bytes each.
 - The 2.8" display does not have these fields and refuses to write them.
 - The PIN only protects operation on the display. Here the password of the web interface applies.
+
+## Time programs
+
+- You can choose the time programs of all heating circuits, of hot water and of circulation, except those deselected under "Display". The 2.8" display shows only its own heating circuit.
+- The handles on the day bars and the selection fields next to them change the same thing. Conversion, checks and writing happen in the display, with the same write protection as there.
+- Only one program is kept in memory at a time. If another one has been opened on the display meanwhile, the page reloads its own before saving. If it was changed in between, the page refuses to save.
+- The password of the web interface is enough, the PIN only applies on the display.
 
 ## Access
 
@@ -88,6 +95,9 @@ A development version carries the number of the stable version it builds on: `0.
 | `/api/status` | GET | connection, system, readings, heating curve |
 | `/api/settings` | GET, POST | settings, when writing the changed fields are enough |
 | `/api/networks` | GET, POST | result of the WiFi scan, start a scan |
+| `/api/programs` | GET | list of the time programs, the last opened one with its heating periods, progress of loading and saving |
+| `/api/programs/open` | POST | `id` |
+| `/api/programs/save` | POST | `id`, `revision`, `days` (bit 0 = Monday), `day` with `rest` and `periods` |
 | `/api/update` | GET | installed version, versions found, progress |
 | `/api/update/check` | POST | look for versions on GitHub, `automatic: true` prevents a restart for it |
 | `/api/update/install` | POST | `channel`: `stable` or `dev` |

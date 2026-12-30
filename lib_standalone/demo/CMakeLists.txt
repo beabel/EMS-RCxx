@@ -19,7 +19,7 @@ add_library(lvgl STATIC ${LVGL_SOURCES})
 target_compile_options(lvgl PRIVATE -w)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS ${ROOT}/src/ui/*.c ${ROOT}/src/ui/*.cpp ${ROOT}/src/core/*.cpp ${ROOT}/src/app/*.cpp)
-add_executable(display main.cpp ${ROOT}/lib_standalone/simulator/plants.cpp ${ROOT}/src/web/web_api.cpp ${SOURCES})
+add_executable(display main.cpp ${ROOT}/lib_standalone/simulator/plants.cpp ${ROOT}/src/web/web_api.cpp ${ROOT}/src/web/program_api.cpp ${SOURCES})
 target_compile_options(display PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
 set_source_files_properties(main.cpp PROPERTIES COMPILE_DEFINITIONS "DEMO_COMMIT=\"${COMMIT}\"")
 target_link_libraries(display lvgl)

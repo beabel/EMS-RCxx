@@ -22,7 +22,7 @@ Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und
 | --- | --- |
 | Start | alle Heizkreise mit Raum- und Wunschtemperatur, Betriebsart und Tagesprogramm: bis zu vier je Seite. Darunter Warmwasser, Wärmeerzeuger und Solar |
 | Heizkreis, Wasser, Urlaub | Themen links, Einträge rechts |
-| Zeitprogramm | die ganze Woche neben dem gewählten Tag, wenn das Gateway sie liefert |
+| Zeitprogramm | die ganze Woche als Leisten, daneben die Heizzeiten der gewählten Tage |
 | Anlage | Messwerte von Kessel oder Wärmepumpe, Solar und Regelung. Antippen öffnet alle Werte |
 | Verlauf | Kurven über 24 Stunden oder 7 Tage: Anlage (Außen, Vorlauf, Warmwasser, Kollektor) oder ein Heizkreis (Raum, Wunsch) |
 | Mehr | wie auf 320×240, dazu „Anzeige“ und „Namen der Heizkreise“ |
@@ -64,7 +64,9 @@ Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptsei
 
 - Die Hauptseite zeigt den heutigen Tag als Leiste mit der aktuellen Uhrzeit. Dafür liest das Display `thermostat/hc<x>/switchprogram` (EMS-ESP ab 3.10, Regler der Reihen RC300 und RC100/CW100). Fehlt das, zeigt es nur die Betriebsart.
 - Eine geänderte Wunschtemperatur gilt im Automatikbetrieb bis zum nächsten Schaltpunkt, wenn der Regler `tempautotemp` kennt. In den anderen Betriebsarten gilt sie dauerhaft.
-- Ein Tag des Zeitprogramms lässt sich in einem Zug auf mehrere andere kopieren, wenn das Gateway die ganze Woche liefert. Sonst geht es Tag für Tag. Jeder Schaltpunkt ist ein eigener Auftrag, mehrere Tage dauern deshalb. Lehnt das Gateway weitere Aufträge ab (Schreibbegrenzung), wartet das Display und macht dann weiter.
+- Zeitprogramme bestehen am Display und im Browser aus Heizzeiten „von bis“ und einer Stufe für die übrige Zeit. Gleiche Tage stehen in einer Zeile (Mo–Fr). Die Tage oben lassen sich an- und abwählen, die Änderung gilt für alle gewählten. In Schaltpunkte rechnet erst `src/app/heat_plan.cpp` um, eine Heizzeit darf bis in den nächsten Morgen reichen.
+- Laden und Speichern laufen im Hintergrund (`src/app/program_job.cpp`), die Seite darf man dabei verlassen. Gesendet werden nur geänderte Schaltpunkte, jeder als eigener Auftrag. Mehrere Tage dauern deshalb. Lehnt das Gateway weitere Aufträge ab (Schreibbegrenzung), wartet das Display und macht dann weiter.
+- Liefert das Gateway die Woche nicht am Stück, liest das Display jeden Schaltpunkt einzeln, beim RC35 sind das 42 Anfragen. Wechselt ein Programm zu oft, um als Heizzeiten zu erscheinen, bleibt es unverändert und lässt sich nur am Regler ändern.
 - Störungen meldet EMS-ESP nur als Code, zum Beispiel `A01(816)`. Antippen erklärt häufige Codes und was zu tun ist. Grundlage sind die Servicehandbücher zu Logamatic EMS und EMS plus. Die Zuordnung steht in `src/ui/logic/fault.cpp`. Unbekannte Codes verweisen auf die Anleitung des Geräts.
 - Die Verlaufskurven zeichnet das Display selbst auf, je 10 Minuten ein Mittelwert. Sie liegen im RAM (40 KB) und beginnen nach einem Neustart von vorn.
 - Nach der Wartezeit („Ruhezustand“, ab Werk 5 Minuten) geht der Bildschirm aus oder zeigt gedimmt die Uhr („Im Ruhezustand“, 5 bis 40 % Helligkeit, ab Werk aus). Die Uhr zeigt dazu Raum- und Außentemperatur und, falls vorhanden, die Störung oder die fehlende Verbindung. Ohne Verbindung bleibt nur die Temperatur eines eigenen Raumsensors stehen. Heller als im Betrieb wird das Ruhebild nie. Die erste Berührung weckt nur. Auf den 5"-Displays zählt der Raum, in dem das Display hängt.

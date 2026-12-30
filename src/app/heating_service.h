@@ -19,6 +19,8 @@
 
 namespace app {
 
+class ProgramService;
+
 enum class Link : uint8_t {
     NotConfigured, ///< WLAN oder Gateway fehlt in den Einstellungen
     WifiConnecting,
@@ -119,6 +121,11 @@ class HeatingService {
     /// Wochenprogramm eines beliebigen Heizkreises
     virtual bool circuitProgram(uint8_t, WeekProgram & out) {
         return program(Program::Circuit, out);
+    }
+
+    /// Zeitprogramme zum Bearbeiten, aus jedem Task erlaubt. nullptr: gibt es nicht
+    virtual ProgramService * programs() {
+        return nullptr;
     }
 
     /// Heizkreis, den List::Circuit zeigt. 0 = der zugewiesene. Vor openList() aufrufen.

@@ -80,8 +80,19 @@ lv_obj_t * CircuitPanel::key(lv_obj_t * parent, const char * text, int direction
         this);
 }
 
-void CircuitPanel::onTap(lv_obj_t * target) {
-    lv_obj_add_event_cb(target, [](lv_event_t * e) { static_cast<CircuitPanel *>(lv_event_get_user_data(e))->tapped_(); }, LV_EVENT_CLICKED, this);
+void CircuitPanel::onTap(lv_obj_t * target, bool program) {
+    lv_obj_add_event_cb(
+        target,
+        program ? [](lv_event_t * e) {
+            auto * self = static_cast<CircuitPanel *>(lv_event_get_user_data(e));
+            if (self->hasWeek_ && services().heating.programs()) {
+                push(makeProgramPage({self->hc_, app::ProgramId::Kind::Main}, app::List::None));
+            } else {
+                self->tapped_();
+            }
+        } : [](lv_event_t * e) { static_cast<CircuitPanel *>(lv_event_get_user_data(e))->tapped_(); },
+        LV_EVENT_CLICKED,
+        this);
 }
 
 void CircuitPanel::buildWide(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t middle) {
@@ -132,7 +143,7 @@ void CircuitPanel::buildWide(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     lv_obj_set_pos(program, x + m.pad, y + middle + m.pad);
     lv_obj_set_size(program, width - 2 * m.pad, programHeight());
     lv_obj_set_style_pad_ver(program, m.pad / 2, 0);
-    onTap(program);
+    onTap(program, true);
     mode_ = label(program, "", color::kHeat);
     lv_obj_align(mode_, LV_ALIGN_TOP_LEFT, 0, 0);
     until_ = label(program, "");
@@ -151,7 +162,7 @@ void CircuitPanel::buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     lv_obj_t *      frame = card(parent);
     lv_obj_set_pos(frame, x, y);
     lv_obj_set_size(frame, width, height);
-    onTap(frame);
+    onTap(frame, false);
 
     name_ = label(frame, "");
     lv_label_set_long_mode(name_, LV_LABEL_LONG_MODE_DOTS);
@@ -168,6 +179,9 @@ void CircuitPanel::buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     program_  = box(frame);
     lv_obj_set_size(program_, inner, 3 * unit_);
     lv_obj_align(program_, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_clickable(program_, true);
+    lv_obj_set_ext_click_area(program_, m.pad); // die Leiste allein ist für einen Finger zu schmal
+    onTap(program_, true);
     until_ = label(frame, "");
     lv_label_set_long_mode(until_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_size(until_, inner, tall ? 2 * line : line);

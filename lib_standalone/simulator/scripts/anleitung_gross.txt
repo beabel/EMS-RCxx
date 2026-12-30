@@ -22,6 +22,3 @@ wait 1000
 at 570 240
 wait 2500
 shot gross_woche
-at 148 442
-wait 400
-shot gross_kopieren

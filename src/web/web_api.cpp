@@ -7,6 +7,7 @@
 #include "app/time_server.h"
 #include "ui/logic/view_rules.h"
 #include "version.h"
+#include "web/program_api.h"
 
 namespace web {
 
@@ -350,6 +351,15 @@ void WebApi::handle(const Request & request, Response & response) {
         response.status = readNetworks(out);
     } else if (is(true, "/api/networks")) {
         response.status = network_.startScan() || network_.scanning() ? 200 : fail(out, 503, "scan");
+    } else if (is(false, "/api/programs")) {
+        readPrograms(heating_.programs(), settings_.load(), out);
+        response.status = 200;
+    } else if (is(true, "/api/programs/open") || is(true, "/api/programs/save")) {
+        const char * error = nullptr;
+        response.status    = (is(true, "/api/programs/open") ? openProgram : saveProgram)(heating_.programs(), in, error);
+        if (error) {
+            out["error"] = error;
+        }
     } else if (is(false, "/api/update")) {
         response.status = readUpdate(out);
     } else if (is(true, "/api/update/check")) {

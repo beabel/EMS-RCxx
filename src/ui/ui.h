@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 
+#include "app/program_service.h"
 #include "ui/app.h"
 #include "ui/logic/entity_rules.h"
 #include "ui/logic/schedule.h"
@@ -121,6 +122,12 @@ class Page {
     virtual bool leavable() const { ///< false, solange Verlassen einen Vorgang zerreißen würde
         return true;
     }
+    virtual bool unsaved() const { ///< true: Verlassen verwirft Eingaben. Zurück und der Weg zur Startseite sind dann gesperrt.
+        return false;
+    }
+    virtual bool back() { ///< true, wenn die Seite selbst eine Ebene zurückgegangen ist
+        return false;
+    }
     virtual bool expertOnly() const { ///< schließt, wenn die Freischaltung mit der Fachmann-PIN abläuft
         return false;
     }
@@ -151,6 +158,7 @@ void withPin(std::function<void()> action);
 /// Schreibt und meldet das Ergebnis als Einblendung. quiet: Erfolg nicht melden.
 bool send(const app::Item & item, const char * text, bool quiet = false);
 bool send(const app::Item & item, float value);
+const char * apiError(core::ApiStatus status); ///< Warum etwas nicht gespeichert wurde
 bool sending(); ///< Ein Schreibauftrag läuft, send() würde abgelehnt
 void toast(const char * text, uint32_t background);
 
@@ -276,7 +284,8 @@ Page * makeEntityListPage(app::List list, const char * title);
 Page * makeEditor(const app::Item & item, size_t index, app::List list); ///< nullptr, wenn nicht änderbar
 /// step = 0: Schrittweite nach Art der Entität
 Page * makeNumberPage(const app::Item & item, app::List list, std::function<void(float)> save, float step = 0);
-Page * makeSchedulePage(const app::Item & item, app::List list);
+/// Zeitprogramm bearbeiten. list bleibt solange offen, damit die Seite darunter nicht neu lädt.
+Page * makeProgramPage(app::ProgramId id, app::List list);
 Page * makeDateRangePage(const app::Item & item, app::List list);
 Page * makeKeyboardPage(const char * title, const char * text, size_t maxLength, bool secret, std::function<void(const char *)> done);
 Page * makePinPage(const char * title, std::function<bool(const char *)> done); ///< done liefert false bei falscher PIN
@@ -291,6 +300,7 @@ void   systemSummary(char * out, size_t size); ///< neue Version, sonst die inst
 Page * makeCircuitPage();
 Page * makeCurvePage();
 uint32_t modeColor(const char * mode); ///< Farbe einer Stufe im Zeitprogramm
+uint32_t levelColor(bool absolute, uint8_t level);
 Page * makeRemotePage();
 Page * makeSensorPage();
 

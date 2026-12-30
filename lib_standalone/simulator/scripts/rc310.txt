@@ -14,7 +14,7 @@ wait 5000
 tap Heizung
 wait 3000
 shot heizung_standard
-absent Zeitprogramm
+expect Zeitprogramm
 tap Betriebsart
 shot auswahl
 tap Manuell

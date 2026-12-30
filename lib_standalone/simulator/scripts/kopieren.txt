@@ -1,62 +1,80 @@
-# Anlage 0: einen geänderten Tag in einem Zug auf zwei andere übernehmen
-level 1
-tap Heizung
+# Anlage 0: Heizzeit für mehrere Tage zugleich ändern
 wait 3000
-tap Zeitprogramm
-tap Programmschaltzeit
-expect Dienstag
-tap 05:30
-at 290 55
-tap Übernehmen
+tap Komfort bis
+wait 2500
+expect Mo–Fr
+expect 05:30–08:00
+shot woche
+tap Mo–Fr
+shot tage
+tap 05:30–08:00
+expect Heizzeit Mo–Fr
+shot heizzeit
+at 285 75
 expect 05:45
-at 25 220
+tap Fertig
+# ungespeichert: erst entscheiden
+back
+expect speichern oder verwerfen
+wait 5000
+tap Verwerfen
 wait 300
-expect Dienstag kopieren auf
-# der Tag selbst lässt sich nicht wählen
-tap Di
-tap Mi
+expect 05:30–08:00
+absent Speichern
+tap 05:30–08:00
+at 285 75
+tap Fertig
+# nur Dienstag, Mittwoch und dazu Samstag
+tap Mo
+tap Do
+tap Fr
 tap Sa
-shot kopieren
+expect Di, Mi, Sa
+shot auswahl
 slow 600
 tap Speichern
 wait 1000
-shot kopieren_laeuft
+shot speichert
+# mitten im Speichern lässt sich die Seite verlassen
 back
-expect es wird noch gespeichert
-wait 25000
-expect Dienstag
-written thermostat/hc2/switchtime=tu 0 05:45 comfort | thermostat/hc2/switchtime=tu 1 08:00 eco | thermostat/hc2/switchtime=tu 2 15:30 comfort | thermostat/hc2/switchtime=tu 3 22:00 eco | thermostat/hc2/switchtime=tu 4 not_set | thermostat/hc2/switchtime=tu 5 not_set | thermostat/hc2/switchtime=we 0 05:45 comfort | thermostat/hc2/switchtime=we 1 08:00 eco | thermostat/hc2/switchtime=we 2 15:30 comfort | thermostat/hc2/switchtime=we 3 22:00 eco | thermostat/hc2/switchtime=we 4 not_set | thermostat/hc2/switchtime=we 5 not_set | thermostat/hc2/switchtime=sa 0 05:45 comfort | thermostat/hc2/switchtime=sa 1 08:00 eco | thermostat/hc2/switchtime=sa 2 15:30 comfort | thermostat/hc2/switchtime=sa 3 22:00 eco | thermostat/hc2/switchtime=sa 4 not_set | thermostat/hc2/switchtime=sa 5 not_set
-at 290 55
-wait 300
-expect Mittwoch
-expect 05:45
+wait 5500
+expect Gespeichert
+wait 4000
+written thermostat/hc2/switchtime=tu 0 05:45 comfort | thermostat/hc2/switchtime=we 0 05:45 comfort | thermostat/hc2/switchtime=sa 0 05:45 comfort | thermostat/hc2/switchtime=sa 1 08:00 eco | thermostat/hc2/switchtime=sa 2 15:30 comfort | thermostat/hc2/switchtime=sa 3 22:00 eco
 # Schreibbegrenzung des Gateways: Pause, dann geht es weiter
 slow 100
-at 25 220
-wait 300
-tap Fr
+wait 5000
+tap Komfort bis
+wait 2500
+expect Mo, Do, Fr
+tap Mo, Do
+tap 05:30–08:00
+at 285 75
+tap Fertig
 refuse 429
 tap Speichern
 wait 12000
 expect Wird gespeichert
 refuse 0
 wait 25000
-expect Mittwoch
-written thermostat/hc2/switchtime=fr 0 05:45 comfort | thermostat/hc2/switchtime=fr 1 08:00 eco | thermostat/hc2/switchtime=fr 2 15:30 comfort | thermostat/hc2/switchtime=fr 3 22:00 eco | thermostat/hc2/switchtime=fr 4 not_set | thermostat/hc2/switchtime=fr 5 not_set
-# bleibt es dabei, meldet das Display den Fehler
-at 25 220
-wait 300
-tap Mo
+absent Wird gespeichert
+expect Mo–Sa
+written thermostat/hc2/switchtime=mo 0 05:45 comfort | thermostat/hc2/switchtime=th 0 05:45 comfort | thermostat/hc2/switchtime=fr 0 05:45 comfort
+# bleibt es dabei, meldet das Display den Fehler und liest neu
+tap So
+tap 07:00–22:30
+at 285 75
+tap Fertig
 refuse 429
 tap Speichern
-wait 100000
-absent Wird gespeichert
-expect Mittwoch
+wait 122500
+expect Zu viele Änderungen
 refuse 0
+wait 5000
+absent Wird gespeichert
+expect 07:00–22:30
 back
-back
-back
-wait 500
+wait 5000
 # Störungscodes in Klartext
 fault A01(816)
 wait 12000

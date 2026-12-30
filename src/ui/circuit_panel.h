@@ -36,7 +36,8 @@ class CircuitPanel {
     /// Nur Wide: Höhe des oberen Teils. Das Tagesprogramm darunter kommt dazu.
     static int32_t programHeight();
 
-    /// Baut das Feld in parent. tapped kommt bei Tippen auf die Karte oder das Tagesprogramm.
+    /// Baut das Feld in parent. tapped kommt bei Tippen auf die Karte, solange kein Tagesprogramm zu sehen ist auch dort.
+    /// Sonst öffnet das Tagesprogramm die Schaltzeiten.
     void build(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height, Shape shape, std::function<void()> tapped);
 
     /// Neue Werte anzeigen. hc = 0: Es ist noch keiner gewählt.
@@ -54,7 +55,7 @@ class CircuitPanel {
     void       buildWide(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height);
     void       buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height, bool tall);
     lv_obj_t * key(lv_obj_t * parent, const char * text, int direction);
-    void       onTap(lv_obj_t * target);
+    void       onTap(lv_obj_t * target, bool program);
     void       change(int direction);
     void       showProgram(bool normal);
     void       drawProgram(uint32_t time, bool resting, bool temporary);

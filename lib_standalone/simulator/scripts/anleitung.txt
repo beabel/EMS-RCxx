@@ -27,18 +27,15 @@ tap Urlaub
 wait 3000
 shot urlaub
 back
-level 1
-tap Heizung
-wait 5000
-tap Zeitprogramm
-wait 500
-at 160 135
-wait 2500
-shot tag
-at 60 96
+at 160 130
+wait 3000
+shot woche
+at 160 60
 wait 400
-shot schaltzeit
-back
+shot tage
+at 80 108
+wait 400
+shot heizzeit
 back
 back
 back

@@ -22,7 +22,7 @@ The bar on the left always shows the sections Start (home), Wasser (hot water), 
 | --- | --- |
 | Start (home) | all heating circuits with room temperature, selected room temperature, operating mode and program of the day: up to four per page. Below them hot water, heat generator and solar |
 | Heizkreis, Wasser, Urlaub (heating circuit, hot water, vacation) | topics on the left, entries on the right |
-| Zeitprogramm (time program) | the whole week next to the selected day, if the gateway provides it |
+| Zeitprogramm (time program) | the whole week as bars, next to it the heating periods of the selected days |
 | Anlage (system) | readings of the boiler or heat pump, solar and controls. Tapping opens all values |
 | Verlauf (history) | curves over 24 hours or 7 days: the system (outside, flow, hot water, collector) or one heating circuit (room, selected temperature) |
 | Mehr (more) | as on 320×240, plus „Anzeige“ (view) and „Namen der Heizkreise“ (names of the heating circuits) |
@@ -64,7 +64,9 @@ On 320×240 the state of WiFi and gateway is shown at the top right of the main 
 
 - The main page shows the current day as a bar with the current time. For this the display reads `thermostat/hc<x>/switchprogram` (EMS-ESP 3.10 or newer, controllers of the RC300 and RC100/CW100 series). If it is missing, only the operating mode is shown.
 - In automatic mode, a changed selected room temperature applies until the next switching point if the controller knows `tempautotemp`. In the other operating modes it applies permanently.
-- One day of the time program can be copied to several other days in one go if the gateway provides the whole week. Otherwise it works day by day. Each switching point is a separate request, so several days take a while. If the gateway rejects further requests (write limit), the display waits and then continues.
+- On the display and in the browser, time programs consist of heating periods “from until” and one level for the remaining time. Identical days share one row (Mon–Fri). The days at the top can be selected and deselected, a change applies to all selected days. Only `src/app/heat_plan.cpp` converts this into switching points. A heating period may last into the next morning.
+- Loading and saving run in the background (`src/app/program_job.cpp`), you may leave the page meanwhile. Only changed switching points are sent, each as a separate request, so several days take a while. If the gateway rejects further requests (write limit), the display waits and then continues.
+- If the gateway does not provide the week in one piece, the display reads every switching point individually, 42 requests for the RC35. If a program changes too often to be shown as heating periods, it stays unchanged and can only be changed on the controller.
 - EMS-ESP reports faults only as a code, for example `A01(816)`. Tapping it explains common codes and what to do. The explanations are based on the service manuals for Logamatic EMS and EMS plus. The assignment is in `src/ui/logic/fault.cpp`. For unknown codes the display refers to the manual of the appliance.
 - The display records the history curves itself, one mean value every 10 minutes. They are kept in RAM (40 KB) and start again after a restart.
 - After the waiting time ("Standby", 5 minutes by default) the screen turns off or shows a dimmed clock ("In standby", 5 to 40 % brightness, off by default). The clock also shows room and outdoor temperature and, if there is one, the fault or the missing connection. Without a connection only the temperature of the display's own room sensor remains. The standby screen is never brighter than normal operation. The first touch only wakes the display. On the 5" displays the room the display hangs in counts.

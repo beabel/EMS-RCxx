@@ -232,66 +232,26 @@ void test_labels_lose_the_circuit_prefix() {
 
 // --- Zeitprogramme ---
 
-void test_day_schedule_is_read() {
-    Schedule plan;
-    TEST_ASSERT_TRUE(parseSchedule("tu 05:30 comfort, 08:00 eco, 15:30 comfort, 22:00 eco", plan));
-    TEST_ASSERT_TRUE(plan.format == Schedule::Format::Day);
-    TEST_ASSERT_EQUAL(1, plan.day);
-    TEST_ASSERT_EQUAL(4, plan.count);
-    TEST_ASSERT_EQUAL(330, plan.points[0].minutes);
-    TEST_ASSERT_EQUAL_STRING("eco", plan.points[3].mode);
-}
-
-void test_short_and_absolute_forms_are_read() {
-    Schedule plan;
-    TEST_ASSERT_TRUE(parseSchedule("mo 05:00c 07:15e 11:00c 13:00e 17:00c 22:00o", plan));
-    TEST_ASSERT_EQUAL(6, plan.count);
-    TEST_ASSERT_EQUAL_STRING("comfort", plan.points[0].mode);
-    TEST_ASSERT_EQUAL_STRING("off", plan.points[5].mode);
-    TEST_ASSERT_TRUE(parseSchedule("mo 05:00=21.5 22:00=17.0", plan));
-    TEST_ASSERT_EQUAL_STRING("21.5", plan.points[0].mode);
-}
-
-void test_single_point_schedule_is_read() {
-    Schedule plan;
-    TEST_ASSERT_TRUE(parseSchedule("05 tu 07:10 on", plan));
-    TEST_ASSERT_TRUE(plan.format == Schedule::Format::Point);
-    TEST_ASSERT_EQUAL(5, plan.number);
-    TEST_ASSERT_EQUAL(430, plan.points[0].minutes);
-    TEST_ASSERT_TRUE(parseSchedule("05 not_set", plan));
-    TEST_ASSERT_EQUAL(0, plan.count);
-}
-
-void test_broken_schedules_are_rejected() {
-    Schedule plan;
-    for (const char * text : {"", "xx 05:00 eco", "mo 5:00 eco", "mo 05:00", "99 mo 05:00 on", "mo 1:c", "mo 05:00c 06:00c 07:00c 08:00c 09:00c 10:00c 11:00c"}) {
-        TEST_ASSERT_FALSE_MESSAGE(parseSchedule(text, plan), text);
-    }
-}
-
-void test_slots_are_written_one_by_one_and_empty_ones_cleared() {
-    Schedule plan;
-    char     text[32];
-    TEST_ASSERT_TRUE(parseSchedule("we 06:00 comfort", plan));
-    TEST_ASSERT_TRUE(formatPoint(plan, 0, text, sizeof(text)));
-    TEST_ASSERT_EQUAL_STRING("we 0 06:00 comfort", text);
-    TEST_ASSERT_TRUE(formatPoint(plan, 5, text, sizeof(text)));
-    TEST_ASSERT_EQUAL_STRING("we 5 not_set", text);
-    formatSelect(plan, text, sizeof(text));
-    TEST_ASSERT_EQUAL_STRING("we", text);
-    TEST_ASSERT_TRUE(parseSchedule("07 sa 23:50 off", plan));
-    TEST_ASSERT_TRUE(formatPoint(plan, 0, text, sizeof(text)));
-    TEST_ASSERT_EQUAL_STRING("07 sa 23:50 off", text);
-}
-
-void test_points_are_sorted_and_duplicates_found() {
-    Schedule plan;
-    TEST_ASSERT_TRUE(parseSchedule("mo 22:00 eco, 06:00 comfort", plan));
-    TEST_ASSERT_FALSE(hasDuplicateTimes(plan));
-    sortPoints(plan);
-    TEST_ASSERT_EQUAL(360, plan.points[0].minutes);
-    plan.points[1].minutes = 360;
-    TEST_ASSERT_TRUE(hasDuplicateTimes(plan));
+void test_days_and_periods_are_named() {
+    const auto days = [](uint8_t mask) {
+        static char text[48];
+        formatDays(mask, text, sizeof(text));
+        return text;
+    };
+    TEST_ASSERT_EQUAL_STRING("Mo–Fr", days(0b0011111));
+    TEST_ASSERT_EQUAL_STRING("Sa, So", days(0b1100000));
+    TEST_ASSERT_EQUAL_STRING("Mo–So", days(0b1111111));
+    TEST_ASSERT_EQUAL_STRING("Mo, Mi–Fr, So", days(0b1011101));
+    TEST_ASSERT_EQUAL_STRING("", days(0));
+    char text[24];
+    formatPeriod(330, 1440, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("05:30–24:00", text);
+    formatPeriod(1320, 1500, text, sizeof(text)); // endet erst am nächsten Tag
+    TEST_ASSERT_EQUAL_STRING("22:00–01:00", text);
+    formatLevel(false, app::WeekProgram::Eco, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("Absenken", text);
+    formatLevel(true, 43, text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING("21,5°", text);
 }
 
 void test_dates_cross_month_and_year() {
@@ -402,68 +362,9 @@ void test_week_program_is_read_from_the_gateway() {
 
 void test_week_program_with_temperatures() {
     app::WeekProgram program;
-    program.absolute    = true;
-    program.days[1][0]  = {360, 43};
-    const Schedule plan = fromWeek(program, 1);
-    TEST_ASSERT_EQUAL_STRING("21.5", plan.points[0].mode);
-    program.days[1][0] = {};
-    toWeek(plan, program);
-    TEST_ASSERT_EQUAL(43, program.days[1][0].value);
+    program.absolute   = true;
+    program.days[1][0] = {360, 43};
     expectLine("21,5° bis Di 06:00", home("auto", true, false), &program, kTuesday + 7 * 3600);
-}
-
-// Prüft wie set_rc300_switchtime: Nach jedem einzelnen Auftrag müssen die Uhrzeiten aufsteigen.
-void expectOrderAccepted(const uint16_t (&from)[6], const uint16_t (&to)[6]) {
-    Schedule before;
-    before.format     = Schedule::Format::Day;
-    before.fixedSlots = true;
-    before.count      = 6;
-    Schedule after    = before;
-    for (int i = 0; i < 6; i++) {
-        before.points[i].minutes = from[i];
-        after.points[i].minutes  = to[i];
-    }
-    uint8_t       order[6];
-    const uint8_t count = writeOrder(before, after, order);
-    for (uint8_t n = 0; n < count; n++) {
-        before.points[order[n]] = after.points[order[n]];
-        uint16_t last           = 0;
-        for (const SwitchPoint & point : before.points) {
-            if (point.minutes != Schedule::kEmpty) {
-                TEST_ASSERT_TRUE(last == 0 || point.minutes > last);
-                last = point.minutes;
-            }
-        }
-    }
-    for (int i = 0; i < 6; i++) {
-        TEST_ASSERT_EQUAL(to[i], before.points[i].minutes);
-    }
-}
-
-void test_fixed_slots_are_written_in_an_accepted_order() {
-    constexpr uint16_t e = Schedule::kEmpty;
-    expectOrderAccepted({330, 480, 930, 1320, e, e}, {500, 600, 1330, 1400, e, e});
-    expectOrderAccepted({500, 600, 1330, 1400, e, e}, {330, 480, 930, 1320, e, e});
-    expectOrderAccepted({100, 200, 300, 400, 500, 600}, {150, 350, 360, 370, 700, 800});
-    expectOrderAccepted({100, 200, 300, e, 500, 600}, {e, 50, 60, 70, 80, e});
-    expectOrderAccepted({100, 200, 300, 400, 500, 600}, {100, 200, 300, 400, 500, 600});
-}
-
-void test_fixed_slots_stay_between_their_neighbours() {
-    const Schedule plan = fromWeek(week(true), 0);
-    uint16_t       low;
-    uint16_t       high;
-    TEST_ASSERT_EQUAL(6, plan.count);
-    TEST_ASSERT_EQUAL_STRING("eco", plan.points[5].mode);
-    TEST_ASSERT_TRUE(fixedRange(plan, 1, low, high));
-    TEST_ASSERT_EQUAL(345, low);
-    TEST_ASSERT_EQUAL(915, high);
-    TEST_ASSERT_TRUE(fixedRange(plan, 5, low, high));
-    TEST_ASSERT_EQUAL(1335, low);
-    TEST_ASSERT_EQUAL(1425, high);
-    char text[32];
-    TEST_ASSERT_TRUE(formatPoint(plan, 5, text, sizeof(text)));
-    TEST_ASSERT_EQUAL_STRING("mo 5 not_set", text);
 }
 
 // --- Fachmann-PIN ---
@@ -637,20 +538,13 @@ int main() {
     RUN_TEST(test_mode_off_is_known_in_the_language_of_the_gateway);
     RUN_TEST(test_dates_follow_the_pattern);
     RUN_TEST(test_labels_lose_the_circuit_prefix);
-    RUN_TEST(test_day_schedule_is_read);
-    RUN_TEST(test_short_and_absolute_forms_are_read);
-    RUN_TEST(test_single_point_schedule_is_read);
-    RUN_TEST(test_broken_schedules_are_rejected);
-    RUN_TEST(test_slots_are_written_one_by_one_and_empty_ones_cleared);
-    RUN_TEST(test_points_are_sorted_and_duplicates_found);
+    RUN_TEST(test_days_and_periods_are_named);
     RUN_TEST(test_dates_cross_month_and_year);
     RUN_TEST(test_date_range_round_trip);
     RUN_TEST(test_program_line_names_the_running_section);
     RUN_TEST(test_program_line_says_how_long_a_change_lasts);
     RUN_TEST(test_week_program_is_read_from_the_gateway);
     RUN_TEST(test_week_program_with_temperatures);
-    RUN_TEST(test_fixed_slots_are_written_in_an_accepted_order);
-    RUN_TEST(test_fixed_slots_stay_between_their_neighbours);
     RUN_TEST(test_pin_unlock_expires_without_use);
     RUN_TEST(test_pin_locks_out_after_five_failures);
     RUN_TEST(test_pin_survives_clock_overflow);

@@ -345,8 +345,10 @@ Page * makeEditor(const app::Item & item, size_t index, app::List list) {
         return makeChoicePage(item, index, list);
     case Editor::DateRange:
         return new DateRangePage(item, list);
-    case Editor::Schedule:
-        return makeSchedulePage(item, list);
+    case Editor::Schedule: {
+        app::ProgramId id;
+        return services().heating.programs() && app::programOf(item.name, id) ? makeProgramPage(id, list) : nullptr;
+    }
     case Editor::Text: {
         char title[160];
         formatTitle(item, title, sizeof(title));

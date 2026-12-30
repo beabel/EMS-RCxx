@@ -169,7 +169,7 @@
 <figure class="small"><div class="screen"><img src="img/system.png" width="320" height="240" alt="System: versions, connection and values of the display. The update is here too." loading="lazy"></div><figcaption>System: versions, connection and values of the display. The update is here too.</figcaption></figure>
 </div>
 <p>The top right corner of the home page shows the connection: the WiFi symbol and “EMS” for the gateway. Green means connected, yellow connecting or weak signal, red with a cross not reachable, grey not set up or currently unknown. Tap it to open “System”.</p>
-<p>The “Menu level” decides how many settings you see: “Standard” for everyday use, “Advanced” with schedule and heating curve, “Expert” with everything. A PIN protects the expert level.</p>
+<p>The “Menu level” decides how many settings you see: “Standard” for everyday use, “Advanced” with heating curve, “Expert” with everything. A PIN protects the expert level.</p>
 <h3>Standby</h3>
 <p>“More” &gt; “Standby” sets how long the display waits, “In standby” what it shows then: screen off or a dimmed clock in four brightness levels. The first touch only wakes the display and triggers nothing.</p>
 <div class="shots">
@@ -194,18 +194,19 @@
 
 <section id="schedule">
 <h2>Change the schedule</h2>
-<p>You see the schedule from menu level “Advanced” under “Heating” &gt; “Schedule”, on 5 inches inside the heating circuit.</p>
+<p>Tap the bar for the day on the home page. Or open “Heating” &gt; “Schedule”, on 5 inches inside the heating circuit. Hot water and circulation are under “Water”.</p>
 <div class="shots">
-<figure class="small"><div class="screen"><img src="img/tag.png" width="320" height="240" alt="One day with its switching times. Tap a time to open it, “+ Time” adds a new one." loading="lazy"></div><figcaption>One day with its switching times. Tap a time to open it, “+ Time” adds a new one.</figcaption></figure>
-<figure class="small"><div class="screen"><img src="img/schaltzeit.png" width="320" height="240" alt="Move the time with the arrows, tap to change the level, then “Apply”." loading="lazy"></div><figcaption>Move the time with the arrows, tap to change the level, then “Apply”.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/woche.png" width="320" height="240" alt="Identical days share one row. Tap it to open them." loading="lazy"></div><figcaption>Identical days share one row. Tap it to open them.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/tage.png" width="320" height="240" alt="Select and deselect days at the top. Every change applies to all bright days." loading="lazy"></div><figcaption>Select and deselect days at the top. Every change applies to all bright days.</figcaption></figure>
+<figure class="small"><div class="screen"><img src="img/heizzeit.png" width="320" height="240" alt="Start, end and level of a heating period. The bin deletes it." loading="lazy"></div><figcaption>Start, end and level of a heating period. The bin deletes it.</figcaption></figure>
 </div>
-<p>Only “Save” on the page of the day sends it to the thermostat.</p>
-<figure class="large"><div class="screen"><img src="img/gross_woche.png" width="800" height="480" alt="On 5 inches the whole week is shown next to the selected day." loading="lazy"></div><figcaption>On 5 inches the whole week is shown next to the selected day.</figcaption></figure>
-<figure class="large"><div class="screen"><img src="img/gross_kopieren.png" width="800" height="480" alt="The symbol with two sheets copies one day to other days." loading="lazy"></div><figcaption>The symbol with two sheets copies one day to other days.</figcaption></figure>
+<p>Only “Save” sends everything to the thermostat. Saving continues when you leave the page.</p>
+<figure class="large"><div class="screen"><img src="img/gross_woche.png" width="800" height="480" alt="On 5 inches everything is on one page: the week on the left, the selected days on the right." loading="lazy"></div><figcaption>On 5 inches everything is on one page: the week on the left, the selected days on the right.</figcaption></figure>
+<figure class="web large"><img src="img/web_zeitprogramm.png" width="1600" height="1010" alt="In the browser under “Schedules”: drag the handles or pick the times, then “Save”." loading="lazy"><figcaption>In the browser under “Schedules”: drag the handles or pick the times, then “Save”.</figcaption></figure>
 <ul>
-<li>The thermostat decides how many switching times are possible. With an RC310 there are 6 per day in steps of 15 minutes.</li>
+<li>The thermostat decides how many heating periods are possible. With an RC310 there are 3 per day in steps of 15 minutes.</li>
 <li>Saving several days takes a while because every switching time is sent on its own.</li>
-<li>The bar for the day and the weekly view need EMS-ESP 3.10 or later and a suitable thermostat.</li>
+<li>The bar for the day and quick loading need EMS-ESP 3.10 or later and a suitable thermostat. Otherwise the display reads every switching time on its own, which takes longer.</li>
 </ul>
 </section>
 
@@ -264,7 +265,7 @@
 </div>
 <figure class="web large"><img src="img/web_desktop.png" width="1600" height="1329" alt="On a PC the page uses the full width. 5-inch displays show all heating circuits there." loading="lazy"><figcaption>On a PC the page uses the full width. 5-inch displays show all heating circuits there.</figcaption></figure>
 <ul>
-<li>Here you change WiFi, gateway, sensor, display and firmware. Heating values can only be changed on the display itself.</li>
+<li>Here you change WiFi, gateway, sensor, display, firmware and the <a href="#schedule">schedules</a>. Everything else on the heating system is changed on the display itself.</li>
 <li>The first password is the setup code shown on the display. Set your own under “Device”.</li>
 <li>Forgot the password? Reset it on the display under “More” &gt; “Web access”.</li>
 <li>The connection is not encrypted. Do not expose the page to the internet, and use a password you use nowhere else.</li>

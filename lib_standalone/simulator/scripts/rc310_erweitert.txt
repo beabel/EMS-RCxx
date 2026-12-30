@@ -4,31 +4,37 @@ wait 3000
 shot gruppen
 tap Zeitprogramm
 shot zeitprogramm_liste
-tap Programmschaltzeit
-expect Dienstag
-shot tag
-tap 05:30
-shot schaltzeit
-at 290 55
-tap Übernehmen
-expect 05:45
-tap Speichern
-wait 9000
-written thermostat/hc2/switchtime=tu 0 05:45 comfort | thermostat/hc2/switchtime=tu 1 08:00 eco | thermostat/hc2/switchtime=tu 2 15:30 comfort | thermostat/hc2/switchtime=tu 3 22:00 eco | thermostat/hc2/switchtime=tu 4 not_set | thermostat/hc2/switchtime=tu 5 not_set
-at 290 55
-wait 6000
-expect Mittwoch
-# Blättern sendet nichts an den Regler
-written
-tap + Zeit
-tap Übernehmen
-tap + Zeit
-expect 23:00
-at 290 55
-tap Übernehmen
-absent + Zeit
-expect Höchstens 6 Zeiten je Tag
+at 160 134
+wait 2500
+expect Sa, So
+tap Sa, So
+expect 07:00–22:30
+# Stufe der übrigen Zeit
+expect Sonst: Absenken
+tap Sonst
+expect Sonst: Aus
+tap Verwerfen
+wait 300
+tap 07:00–22:30
+tap Absenken
+shot stufe
+tap Komfort
+tap Fertig
+absent Speichern
+# höchstens drei Heizzeiten je Tag
+tap + Heizzeit
+expect 02:30
+tap Fertig
+tap + Heizzeit
+tap Fertig
+absent + Heizzeit
 shot tag_voll
+tap Speichern
+wait 2500
+expect Gespeichert
+wait 4000
+expect 3 × Heizzeit
+shot woche_voll
 back
 back
 back

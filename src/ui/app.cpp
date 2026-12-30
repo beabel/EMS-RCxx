@@ -27,6 +27,7 @@ app::List  openList   = app::List::None;
 Page *     writer     = nullptr; // Seite, die auf ein Ergebnis wartet. Nur vergleichen, sie kann schon zu sein.
 bool       writing    = false;
 bool       writeQuiet = false;
+uint32_t   programSaves = 0;
 uint32_t   lastTick   = 0;
 lv_obj_t * toastBox   = nullptr;
 uint32_t   toastSince = 0;
@@ -56,12 +57,23 @@ void showTop() {
     page->build(screen);
 }
 
+/// Sonst erklärt eine Einblendung, warum nicht.
+bool mayLeave() {
+    if (top()->leavable() && !top()->unsaved()) {
+        return true;
+    }
+    toast(tr(top()->leavable() ? Text::SaveFirst : Text::StillSaving), color::kWarning);
+    return false;
+}
+
 void applyChange() {
     if (change == Change::None && incoming.empty()) {
         return;
     }
-    if ((change == Change::Pop || change == Change::Home) && !top()->leavable()) {
-        toast(tr(Text::StillSaving), color::kWarning);
+    if (change == Change::Pop && top()->back()) {
+        change = Change::Rebuild;
+    }
+    if ((change == Change::Pop || change == Change::Home) && !mayLeave()) {
         change = Change::None;
         incoming.clear();
         return;
@@ -82,22 +94,21 @@ void applyChange() {
     showTop();
 }
 
-const char * writeError(core::ApiStatus status) {
-    switch (status) {
-    case core::ApiStatus::BlockedBySafetyGuard:
-        return tr(Text::ErrorTestMode);
-    case core::ApiStatus::OutsideCircuit:
-        return tr(Text::ErrorOtherCircuit);
-    case core::ApiStatus::TransportError:
-        return tr(Text::ErrorNoAnswer);
-    case core::ApiStatus::Unauthorized:
-        return tr(Text::ErrorReadOnlyKey);
-    case core::ApiStatus::NotFound:
-        return tr(Text::ErrorNotFound);
-    case core::ApiStatus::TooManyWrites:
-        return tr(Text::ErrorTooMany);
-    default:
-        return tr(Text::ErrorRejected);
+/// Zeitprogramme werden im Hintergrund gespeichert, auch wenn inzwischen eine andere Seite offen ist.
+void checkProgram() {
+    app::ProgramService * programs = services().heating.programs();
+    if (!programs) {
+        return;
+    }
+    const app::ProgramState state = programs->state();
+    if (state.saves == programSaves) {
+        return;
+    }
+    programSaves = state.saves;
+    if (state.save == app::ProgramState::Save::Done) {
+        toast(tr(Text::Saved), color::kGood);
+    } else if (state.save == app::ProgramState::Save::Failed) {
+        toast(state.done ? tr(Text::SavedPartly) : apiError(state.error), state.error == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
     }
 }
 
@@ -114,7 +125,7 @@ void checkWrite() {
     const bool ok = state == app::WriteState::Done;
     if (!ok) {
         const core::ApiStatus status = heating.writeResult();
-        toast(writeError(status), status == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
+        toast(apiError(status), status == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
     } else if (!writeQuiet) {
         toast(tr(Text::Saved), color::kGood);
     }
@@ -163,6 +174,25 @@ bool startWrite(bool accepted, bool quiet) {
 
 } // namespace
 
+const char * apiError(core::ApiStatus status) {
+    switch (status) {
+    case core::ApiStatus::BlockedBySafetyGuard:
+        return tr(Text::ErrorTestMode);
+    case core::ApiStatus::OutsideCircuit:
+        return tr(Text::ErrorOtherCircuit);
+    case core::ApiStatus::TransportError:
+        return tr(Text::ErrorNoAnswer);
+    case core::ApiStatus::Unauthorized:
+        return tr(Text::ErrorReadOnlyKey);
+    case core::ApiStatus::NotFound:
+        return tr(Text::ErrorNotFound);
+    case core::ApiStatus::TooManyWrites:
+        return tr(Text::ErrorTooMany);
+    default:
+        return tr(Text::ErrorRejected);
+    }
+}
+
 void begin(const Services & value) {
     static Services copy = value;
     active               = &copy;
@@ -204,6 +234,7 @@ void showUpdateNotice(const char * language) {
 
 void update() {
     checkWrite();
+    checkProgram();
     applyChange();
 
     const uint32_t now = lv_tick_get();
@@ -298,8 +329,7 @@ void rebuild() {
 }
 
 bool openSection(Section section) {
-    if (!top()->leavable()) {
-        toast(tr(Text::StillSaving), color::kWarning);
+    if (!mayLeave()) {
         return false;
     }
     incoming.clear();

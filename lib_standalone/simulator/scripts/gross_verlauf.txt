@@ -1,4 +1,4 @@
-# nur 800x480, Anlage 6: Verlaufskurven und Kopieren auf mehrere Tage
+# nur 800x480, Anlage 6: Verlaufskurven und Zeitprogramm
 name 1 Erdgeschoss
 level 1
 tap Anlage
@@ -28,22 +28,7 @@ tap Erdgeschoss
 wait 4000
 tap Zeitprogramm
 wait 400
-tap Programmschaltzeit
+at 570 228
 wait 1500
-expect Dienstag
-tap 05:30
-wait 300
-at 755 80
-wait 300
-tap Übernehmen
-wait 300
-at 148 442
-wait 300
-expect Dienstag kopieren auf
-shot tage_kopieren
-tap Mo
-tap Do
-tap Speichern
-wait 25000
-expect Dienstag
-shot tage_kopiert
+expect Erdgeschoss: Zeitprogramm
+shot programm
