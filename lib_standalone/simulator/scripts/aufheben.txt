@@ -1,0 +1,19 @@
+# Vorübergehende Temperatur auf der Startseite aufheben (Anlage 0, RC310)
+wait 1500
+at 290 80
+at 290 80
+wait 2500
+written thermostat/hc2/seltemp=22.5
+wait 12000
+expect 22,5° bis 22:00
+shot aufheben_1
+tap 22,5° bis 22:00
+expect Zurück zum Programm?
+shot aufheben_2
+tap Aufheben
+wait 1500
+written thermostat/hc2/tempautotemp=-1
+wait 12000
+absent 22,5° bis 22:00
+expect Komfort bis 22:00
+shot aufheben_3

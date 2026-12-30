@@ -28,6 +28,11 @@ void formatDegrees(float value, char * out, size_t size) {
     snprintf(out + length, size - length, "°");
 }
 
+/// Mit einer Absenkung "aus" oder im Sommer meldet der Regler 0 als Soll.
+static bool isOffTarget(float target) {
+    return target < (targetStep() == 1 ? 41 : 5); // false bei NAN
+}
+
 void formatOutdoor(float value, char * out, size_t size) {
     out[0] = '\0';
     if (!std::isnan(value)) {
@@ -162,6 +167,7 @@ void CircuitPanel::buildWide(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     lv_obj_align(mode_, LV_ALIGN_TOP_LEFT, 0, 0);
     until_ = label(program, "");
     lv_obj_align(until_, LV_ALIGN_TOP_RIGHT, 0, 0);
+    onEnd();
     unit_     = m.pad;
     barWidth_ = width - 2 * m.pad - 2 * lv_obj_get_style_pad_left(program, LV_PART_MAIN);
     program_  = box(program);
@@ -200,6 +206,7 @@ void CircuitPanel::buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     lv_label_set_long_mode(until_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_size(until_, inner, tall ? 2 * line : line);
     lv_obj_align(until_, LV_ALIGN_BOTTOM_LEFT, 0, -3 * unit_ - 4);
+    onEnd();
 
     minus_  = key(frame, icon::kMinus, -1);
     plus_   = key(frame, icon::kPlus, 1);
@@ -248,13 +255,32 @@ void CircuitPanel::change(int direction) {
         return;
     }
     const float step = targetStep();
-    const float base = std::isnan(wanted_) ? values_.roomTarget : wanted_;
+    float       base = std::isnan(wanted_) ? values_.roomTarget : wanted_;
+    if (isOffTarget(base)) { // aus: von der Raumtemperatur an zählen, nicht von 0
+        base = std::isnan(values_.room) ? (step == 1 ? 68 : 20) : values_.room;
+    }
     const float low  = fmaxf(std::isnan(values_.roomTargetMin) ? 5 : values_.roomTargetMin, step == 1 ? 41 : 5);
     const float high = fminf(std::isnan(values_.roomTargetMax) ? 99 : values_.roomTargetMax, step == 1 ? 86 : 30);
     wanted_          = fminf(high, fmaxf(low, roundf((base + direction * step) / step) * step));
     changed_         = lv_tick_get();
     unsent_          = true;
     tick(hc_, true);
+}
+
+/// Tippen auf "16,5° bis 22:00" hebt die vorübergehende Temperatur auf, siehe showProgram().
+void CircuitPanel::onEnd() {
+    lv_obj_set_ext_click_area(until_, metrics().pad);
+    lv_obj_add_event_cb(until_, [](lv_event_t * e) { static_cast<CircuitPanel *>(lv_event_get_user_data(e))->endTemporary(); }, LV_EVENT_CLICKED, this);
+}
+
+void CircuitPanel::endTemporary() {
+    const auto end = [hc = hc_, value = values_.endTemporary] {
+        app::Item item{};
+        snprintf(item.device, sizeof(item.device), "thermostat");
+        snprintf(item.name, sizeof(item.name), "hc%u.tempautotemp", hc);
+        send(item, value);
+    };
+    push(makeConfirmPage(tr(Text::EndTemporary), tr(Text::EndTemporaryNote), tr(Text::End), end));
 }
 
 void CircuitPanel::written(bool ok) {
@@ -325,7 +351,12 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
         }
         setText(humidity_, text);
     }
-    formatDegrees(std::isnan(wanted_) ? values_.roomTarget : wanted_, text, sizeof(text));
+    const float target = std::isnan(wanted_) ? values_.roomTarget : wanted_;
+    if (isOffTarget(target)) {
+        snprintf(text, sizeof(text), "%s", tr(Text::Off));
+    } else {
+        formatDegrees(target, text, sizeof(text));
+    }
     setText(target_, text);
     const lv_opa_t opacity = values_.roomTargetWritable ? LV_OPA_COVER : LV_OPA_30;
     if (lv_obj_get_style_opa(plus_, LV_PART_MAIN) != opacity) {
@@ -349,8 +380,16 @@ void CircuitPanel::showProgram(bool normal) {
     if (normal) {
         programLine(values_, hasWeek_ ? &week_ : nullptr, time, wanted_, text, sizeof(text));
     }
-    setText(until_, text);
     const bool temporary = values_.untilNextPoint && (values_.overridden || !std::isnan(wanted_));
+    const bool canEnd    = text[0] && std::isnan(wanted_) && !std::isnan(values_.endTemporary);
+    if (canEnd) {
+        char line[sizeof(text) + 8];
+        snprintf(line, sizeof(line), "%s %s", icon::kClose, text);
+        setText(until_, line);
+    } else {
+        setText(until_, text);
+    }
+    lv_obj_set_clickable(until_, canEnd);
     setColor(until_, temporary ? color::kHeat : color::kText);
     drawProgram(time, values_.vacation || strcmp(values_.mode, "auto") != 0, temporary);
     if (shape_ != Shape::Wide) {

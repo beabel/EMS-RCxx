@@ -25,7 +25,7 @@
 3. GET is limited to a fixed list as well, because EMS-ESP executes commands through GET, for example `/api/system/restart` or `/api?device=...&data=...`. The only commands allowed are `switchprogram` and `circswitchprogram`, which merely return the weekly program.
 4. Blocked requests return `ApiStatus::BlockedBySafetyGuard`. Nothing goes out to the network.
 
-For a first write test on a real system there is `-DTEST_SAFE_MODE=2`: only the set temperature of a heating circuit (`/api/thermostat/hc<x>/seltemp`) is sent, on the 2.8" display only that of its own circuit. `-DTEST_SAFE_MODE=3` also allows the simulated room unit (`control`, `remotetemp`, `remotehum`). Everything else stays blocked. Published versions are not built this way.
+For a first write test on a real system there is `-DTEST_SAFE_MODE=2`: only the set temperature of a heating circuit (`seltemp`, and `tempautotemp` to cancel it) is sent, on the 2.8" display only that of its own circuit. `-DTEST_SAFE_MODE=3` also allows the simulated room unit (`control`, `remotetemp`, `remotehum`). Everything else stays blocked. Published versions are not built this way.
 
 The protection cannot be switched off at runtime. The policy can only be chosen freely with a `SimulatedTransport`, that is, without a real gateway. The remote thermostat test and the [simulation on the display](SETUP_AND_USAGE.en.md#trying-it-without-a-gateway) (`src/app/demo_gateway.*`) need this. A transport that sends to the network must never inherit from `SimulatedTransport` and must not follow redirects.
 

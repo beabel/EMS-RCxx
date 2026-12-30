@@ -25,7 +25,7 @@ Deutsch | [English](CORE_LOGIC.en.md)
 3. Auch GET ist auf eine feste Liste begrenzt, weil EMS-ESP über GET Befehle ausführt, zum Beispiel `/api/system/restart` oder `/api?device=...&data=...`. Als einzige Befehle sind `switchprogram` und `circswitchprogram` erlaubt, sie liefern nur das Wochenprogramm.
 4. Blockierte Anfragen liefern `ApiStatus::BlockedBySafetyGuard`. Es geht nichts ins Netz.
 
-Für einen ersten Schreibversuch an einer echten Anlage gibt es `-DTEST_SAFE_MODE=2`: Dann geht nur die Solltemperatur eines Heizkreises (`/api/thermostat/hc<x>/seltemp`) hinaus, auf dem 2,8"-Display nur die des eigenen Heizkreises. `-DTEST_SAFE_MODE=3` lässt zusätzlich das simulierte Raumgerät zu (`control`, `remotetemp`, `remotehum`). Alles andere bleibt gesperrt. Veröffentlichte Versionen werden nicht so gebaut.
+Für einen ersten Schreibversuch an einer echten Anlage gibt es `-DTEST_SAFE_MODE=2`: Dann geht nur die Solltemperatur eines Heizkreises (`seltemp`, zum Aufheben auch `tempautotemp`) hinaus, auf dem 2,8"-Display nur die des eigenen Heizkreises. `-DTEST_SAFE_MODE=3` lässt zusätzlich das simulierte Raumgerät zu (`control`, `remotetemp`, `remotehum`). Alles andere bleibt gesperrt. Veröffentlichte Versionen werden nicht so gebaut.
 
 Zur Laufzeit lässt sich der Schutz nicht abschalten. Nur mit einem `SimulatedTransport`, also ohne echtes Gateway, ist die Regel frei wählbar. Das brauchen der Test des Fernthermostats und die [Simulation im Display](SETUP_AND_USAGE.md#ohne-gateway-ausprobieren) (`src/app/demo_gateway.*`). Ein Transport, der ins Netzwerk sendet, darf nie von `SimulatedTransport` erben und darf Weiterleitungen nicht folgen.
 

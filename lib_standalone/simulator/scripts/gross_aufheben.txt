@@ -1,0 +1,25 @@
+# Vorübergehende Temperatur auf einer Karte aufheben (Anlage 6)
+name 1 Erdgeschoss
+name 2 Obergeschoss
+name 3 Bad
+name 4 Werkstatt
+wait 1000
+shot gross_aufheben_start
+# zwei Heizkreise kurz nacheinander ändern, beide müssen ankommen
+at 424 102
+at 617 102
+wait 200
+expect 22,0°
+expect 21,0°
+wait 6000
+written thermostat/hc1/seltemp=22 | thermostat/hc2/seltemp=21
+wait 12000
+shot gross_aufheben_1
+tap 21,0° bis 22:00
+expect Zurück zum Programm?
+shot gross_aufheben_2
+tap Aufheben
+wait 1500
+written thermostat/hc2/tempautotemp=-1
+wait 12000
+shot gross_aufheben_3

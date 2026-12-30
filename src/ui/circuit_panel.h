@@ -59,6 +59,8 @@ class CircuitPanel {
     lv_obj_t * key(lv_obj_t * parent, const char * text, int direction);
     void       onTap(lv_obj_t * target, bool program);
     void       change(int direction);
+    void       endTemporary();
+    void       onEnd();
     void       showProgram(bool normal);
     void       drawProgram(uint32_t time, bool resting, bool temporary);
 

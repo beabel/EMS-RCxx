@@ -5,7 +5,7 @@
 #include "HttpTransport.h"
 
 // Ohne ausdrückliche Angabe ist der Schreibschutz an. Nur die Produktiv-Firmware setzt -DTEST_SAFE_MODE=0.
-// Für erste Schreibversuche an einer echten Anlage: 2 lässt nur die Solltemperatur eines Heizkreises zu, 3 dazu das
+// Für erste Schreibversuche an einer echten Anlage: 2 lässt nur die Solltemperatur eines Heizkreises zu (auch aufheben), 3 dazu das
 // simulierte Raumgerät.
 #ifndef TEST_SAFE_MODE
 #define TEST_SAFE_MODE 1
@@ -22,7 +22,7 @@ constexpr bool kBuildSingleCircuit = DEVICE_ROLE_SINGLE_ZONE_RC2XX != 0;
 
 enum class WritePolicy {
     TestEntitiesOnly,    ///< Schreiben nur auf /api/custom/test_*
-    RoomTargetOnly,      ///< Schreiben nur auf /api/thermostat/hc<x>/seltemp
+    RoomTargetOnly,      ///< Schreiben nur auf seltemp und tempautotemp eines Heizkreises
     RoomTargetAndRemote, ///< dazu control, remotetemp und remotehum für das simulierte Raumgerät
     Production,          ///< Schreiben auf Heizungs-Entitäten, aber nie auf Systembefehle
 };

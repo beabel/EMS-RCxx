@@ -102,6 +102,7 @@ class HeatingServiceImpl final : public HeatingService {
         float min      = NAN;
         float max      = NAN;
         bool  writable = false;
+        float endTemporary = NAN; ///< siehe HomeValues::endTemporary
     };
     struct Home {
         HomeValues values;

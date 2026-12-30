@@ -28,6 +28,11 @@ function roomValue(room: number | undefined, { sensor, system }: Status) {
   return system?.fahrenheit ? sensor.temperature * 1.8 + 32 : sensor.temperature;
 }
 
+/** Unter 5 °C heißt: Der Regler heizt den Kreis gerade nicht, wie auf dem Display */
+function targetValue(target: number | undefined, degree: string) {
+  return target !== undefined && target < (degree === '°F' ? 41 : 5) ? t('level_off') : number(target, degree);
+}
+
 /** Displays für die ganze Anlage: alle Heizkreise und Anlagenteile, die nicht abgewählt sind */
 function PlantOverview({ overview, status, settings, degree }: { overview: Overview; status: Status; settings: Settings; degree: string }) {
   const { circuits, hotWater, generator, solar } = overview;
@@ -43,7 +48,7 @@ function PlantOverview({ overview, status, settings, degree }: { overview: Overv
                 <Value main label={t('room')}>
                   {number(own ? roomValue(circuit.room, status) : circuit.room, degree)}
                 </Value>
-                <Value label={t('target')}>{number(circuit.target, degree)}</Value>
+                <Value label={t('target')}>{targetValue(circuit.target, degree)}</Value>
                 {humidity !== undefined && <Value label={t('humidity')}>{number(humidity, '%', 0)}</Value>}
               </div>
               <dl>
@@ -119,7 +124,7 @@ export function StatusPage({ status, settings }: PageProps) {
               <Value main label={t('room')}>
                 {number(roomValue(home.room, status), degree)}
               </Value>
-              <Value label={t('target')}>{number(home.target, degree)}</Value>
+              <Value label={t('target')}>{targetValue(home.target, degree)}</Value>
               <Value label={t('outdoor')}>{number(home.outdoor, degree)}</Value>
               <Value label={t('hotWater')}>{number(home.hotWater, degree)}</Value>
             </div>

@@ -72,6 +72,8 @@ On 320×240 the state of WiFi and gateway is shown at the top right of the main 
 - After the waiting time ("Standby", 5 minutes by default) the screen turns off or shows a dimmed clock ("In standby", 5 to 40 % brightness, off by default). The clock also shows room and outdoor temperature and, if there is one, the fault or the missing connection. Without a connection only the temperature of the display's own room sensor remains. The standby screen is never brighter than normal operation. The first touch only wakes the display. On the 5" displays the room the display hangs in counts.
 - A vacation period cannot be deleted through the gateway. „Beenden“ (end) therefore moves it into the past.
 - After the PIN has been entered, the installer level stays open for five minutes without operation. After five wrong entries it is locked for one minute.
+- If a changed target temperature only applies until the next switching point, a ✕ stands in front of it. Tapping it cancels the change and the schedule applies again. This is available for RC300, RC310 and related controllers. For the RC35 it is not established how to cancel the temperature.
+- "Off" as target temperature means: the controller reports 0 and is not heating the circuit right now.
 - With `TEST_SAFE_MODE` the display reports „Testbetrieb“ (test mode) on changes and sends nothing to the heating system.
 
 ## For developers

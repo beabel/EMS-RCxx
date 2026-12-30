@@ -35,7 +35,7 @@ enum class Link : uint8_t {
 /// Temperaturen in der Einheit des Gateways, siehe SystemInfo::fahrenheit.
 struct HomeValues {
     float room               = NAN;
-    float roomTarget         = NAN;
+    float roomTarget         = NAN; ///< unter 5 °C: Der Regler heizt gerade nicht
     float roomTargetMin      = NAN;
     float roomTargetMax      = NAN;
     bool  roomTargetWritable = false;
@@ -48,6 +48,7 @@ struct HomeValues {
 
     bool  untilNextPoint = false; ///< Eine geänderte Wunschtemperatur gilt jetzt nur bis zum nächsten Schaltpunkt
     bool  overridden     = false; ///< Die Wunschtemperatur wurde so geändert, auch am Regler selbst
+    float endTemporary   = NAN;   ///< Wert für "tempautotemp", der die Änderung aufhebt. NAN = keine oder nicht aufhebbar
     bool  vacation       = false; ///< Urlaub läuft, das Zeitprogramm ruht
 };
 

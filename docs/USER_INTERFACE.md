@@ -72,6 +72,8 @@ Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptsei
 - Nach der Wartezeit („Ruhezustand“, ab Werk 5 Minuten) geht der Bildschirm aus oder zeigt gedimmt die Uhr („Im Ruhezustand“, 5 bis 40 % Helligkeit, ab Werk aus). Die Uhr zeigt dazu Raum- und Außentemperatur und, falls vorhanden, die Störung oder die fehlende Verbindung. Ohne Verbindung bleibt nur die Temperatur eines eigenen Raumsensors stehen. Heller als im Betrieb wird das Ruhebild nie. Die erste Berührung weckt nur. Auf den 5"-Displays zählt der Raum, in dem das Display hängt.
 - Ein Urlaubszeitraum lässt sich über das Gateway nicht löschen. „Beenden“ setzt ihn deshalb in die Vergangenheit.
 - Die Fachmann-Ebene bleibt nach der PIN fünf Minuten ohne Bedienung offen. Nach fünf falschen Eingaben ist sie eine Minute gesperrt.
+- Gilt eine geänderte Wunschtemperatur nur bis zum nächsten Schaltpunkt, steht ein ✕ davor. Tippen darauf hebt sie auf, dann gilt wieder das Zeitprogramm. Das gibt es bei RC300, RC310 und verwandten Reglern. Beim RC35 ist nicht belegt, wie sich die Temperatur aufheben lässt.
+- „Aus“ als Wunschtemperatur heißt: Der Regler meldet 0, er heizt den Kreis gerade nicht.
 - Mit `TEST_SAFE_MODE` meldet das Display bei Änderungen „Testbetrieb“ und sendet nichts an die Heizung.
 
 ## Für Entwickler

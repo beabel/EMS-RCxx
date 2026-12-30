@@ -550,8 +550,8 @@ void HeatingServiceImpl::readRange(uint32_t now) {
     const uint8_t hc = rangeNext_++; // bei einem Fehler holt es die nächste Erkennung nach
     char       path[56];
     char       text[16];
-    const auto read = [&](const char * attribute) {
-        snprintf(path, sizeof(path), "/api/thermostat/hc%u/seltemp/%s", static_cast<unsigned>(hc), attribute);
+    const auto read = [&](const char * attribute, const char * entity = "seltemp") {
+        snprintf(path, sizeof(path), "/api/thermostat/hc%u/%s/%s", static_cast<unsigned>(hc), entity, attribute);
         const ApiStatus status = client_.readText(path, text, sizeof(text));
         if (status == ApiStatus::Ok) {
             failures_ = 0;
@@ -578,14 +578,22 @@ void HeatingServiceImpl::readRange(uint32_t now) {
     if (!read("writeable")) {
         return;
     }
+    const bool writable = !strcmp(text, "true") || !strcmp(text, "1");
+    if (!read("min", "tempautotemp")) {
+        return;
+    }
+    // Nur RC300 und RC100 kennen -1 °C als "keine". Beim RC35 beginnt der Bereich bei 0, die Wirkung ist nicht belegt.
+    const float  lowest = number();
+    const bool   canEnd = found_.fahrenheit ? lowest >= 30 && lowest < 31 : lowest == -1;
     TargetRange & range = ranges_[slot(hc)];
-    range               = {min, max, !strcmp(text, "true") || !strcmp(text, "1")};
+    range               = {min, max, writable, canEnd ? lowest : NAN};
 
     Lock         lock(mutex_);
     HomeValues & home       = homes_[slot(hc)].values;
     home.roomTargetMin      = range.min;
     home.roomTargetMax      = range.max;
     home.roomTargetWritable = range.writable;
+    home.endTemporary       = home.overridden ? range.endTemporary : NAN;
 }
 
 bool HeatingServiceImpl::managed(uint8_t hc) const {
@@ -632,7 +640,13 @@ void HeatingServiceImpl::readCircuitValues(uint8_t hc, JsonObjectConst circuit, 
     const float temporary = circuit["tempautotemp"] | NAN;
     const bool  permanent = found_.master.productId == 67 || found_.master.productId == 76;
     values.untilNextPoint = !std::isnan(temporary) && !permanent && !strcmp(values.mode, "auto");
-    values.overridden     = values.untilNextPoint && temporary >= (found_.fahrenheit ? 41 : 5); // sonst -1 oder 0
+    const float lowest    = found_.fahrenheit ? 41 : 5;
+    values.overridden     = values.untilNextPoint && temporary >= lowest; // sonst -1 oder 0
+    // Der RC300 meldet als aktuelles Soll zeitweise 0, obwohl die vorübergehende Temperatur gilt.
+    if (values.overridden && !(values.roomTarget >= lowest)) {
+        values.roomTarget = temporary;
+    }
+    values.endTemporary = values.overridden ? range.endTemporary : NAN;
     values.vacation       = isOn(circuit["vacationmode"]);
 }
 

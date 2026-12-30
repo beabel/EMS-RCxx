@@ -499,6 +499,38 @@ void test_changed_target_is_temporary_only_where_the_controller_can() {
     TEST_ASSERT_EQUAL(0, run("auto", "0", "67")); // RC30: ändert die Tagestemperatur
 }
 
+void test_controller_reports_zero_while_temporary_target_is_set() {
+    const auto target = [](const char * selected, const char * temporary) {
+        Plant         plant;
+        std::string & all = plant.gateway.deviceEntities[0].second;
+        const size_t  at  = all.find("21.5"); // hc1.seltemp
+        TEST_ASSERT_TRUE(at != std::string::npos);
+        all.replace(at, 4, selected);
+        all.pop_back();
+        all += "," + entity("hc1.tempautotemp", (std::string(R"("type":"number","writeable":true,"value":)") + temporary).c_str()) + "}";
+        plant.run(5000);
+        return plant.service.home().roomTarget;
+    };
+    TEST_ASSERT_EQUAL_FLOAT(5.5f, target("0", "5.5")); // so am RC300 gesehen
+    TEST_ASSERT_EQUAL_FLOAT(0, target("0", "-1"));     // aus
+    TEST_ASSERT_EQUAL_FLOAT(16, target("16", "16"));
+    TEST_ASSERT_EQUAL_FLOAT(15, target("15", "16")); // der Regler hat noch nicht übernommen oder rechnet anders
+}
+
+void test_temporary_target_can_be_ended_only_where_the_effect_is_known() {
+    const auto end = [](const char * temporary, const char * min) {
+        Plant         plant;
+        std::string & all = plant.gateway.deviceEntities[0].second;
+        all.pop_back();
+        all += "," + entity("hc1.tempautotemp", (std::string(R"("type":"number","writeable":true,"max":30,"min":)") + min + R"(,"value":)" + temporary).c_str()) + "}";
+        plant.run(8000);
+        return plant.service.home().endTemporary;
+    };
+    TEST_ASSERT_EQUAL_FLOAT(-1, end("16.5", "-1")); // RC300
+    TEST_ASSERT_TRUE(std::isnan(end("-1", "-1")));  // nichts aufzuheben
+    TEST_ASSERT_TRUE(std::isnan(end("16.5", "0"))); // RC35
+}
+
 /// Zwei Heizkreise mit verschiedenen Werten und Solar, wie sie ein Display für die ganze Anlage sieht
 void makeWholePlant(Plant & plant) {
     std::string &     all  = plant.gateway.deviceEntities[0].second;
@@ -844,6 +876,8 @@ void run_connection_tests() {
     RUN_TEST(test_write_reaches_gateway_once_and_is_read_back);
     RUN_TEST(test_week_program_is_read_when_available);
     RUN_TEST(test_changed_target_is_temporary_only_where_the_controller_can);
+    RUN_TEST(test_temporary_target_can_be_ended_only_where_the_effect_is_known);
+    RUN_TEST(test_controller_reports_zero_while_temporary_target_is_set);
     RUN_TEST(test_write_is_blocked_in_safe_mode);
     RUN_TEST(test_write_is_never_caught_up_later);
     RUN_TEST(test_circuit_change_waits_for_jobs);

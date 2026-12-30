@@ -248,11 +248,12 @@ void test_room_target_policy_allows_nothing_else() {
         TEST_ASSERT_EQUAL_MESSAGE(target, isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Post, path), path ? path : "nullptr");
     }
     for (const char * path : {"/api/custom/test_ram", "/api/thermostat/dhw/seltemp", "/api/thermostat/hc9/seltemp", "/api/boiler/hc1/seltemp",
-                              "/api/thermostat/hc1/tempautotemp", "/api/thermostat/hc1/manualtemp", "/api/thermostat/absent"}) {
+                              "/api/thermostat/tempautotemp", "/api/thermostat/hc1/manualtemp", "/api/thermostat/absent"}) {
         TEST_ASSERT_FALSE_MESSAGE(isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Post, path), path);
     }
     TEST_ASSERT_FALSE(isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Get, "/api/system/restart"));
 
+    TEST_ASSERT_TRUE(isRequestAllowed(WritePolicy::RoomTargetOnly, HttpMethod::Post, "/api/thermostat/hc1/tempautotemp")); // -1 hebt auf
     const auto remote = [](const char * path) { return isRequestAllowed(WritePolicy::RoomTargetAndRemote, HttpMethod::Post, path); };
     for (const char * path : {"/api/thermostat/hc3/seltemp", "/api/thermostat/hc3/control", "/api/thermostat/hc3/remotetemp", "/api/thermostat/hc3/remotehum"}) {
         TEST_ASSERT_TRUE_MESSAGE(remote(path), path);
