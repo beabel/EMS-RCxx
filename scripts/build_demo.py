@@ -54,6 +54,14 @@ def build_web():
     (OUTPUT / "web.html").write_text(page.replace("<head>", f"<head><script>{bridge}</script>", 1), encoding="utf-8")
 
 
+def mark_files():
+    """Hängt den Stand an die Dateinamen, sonst mischt der Browser nach einer Veröffentlichung alte und neue Dateien."""
+    page = (DEMO / "index.html").read_text(encoding="utf-8")
+    for name in ("demo.css", "demo.js"):
+        page = page.replace(f'"{name}"', f'"{name}?v={commit()}"')
+    (DEMO / "index.html").write_text(page, encoding="utf-8")
+
+
 for tool in ("pio", "npm", "cmake", "emcmake"):
     if not shutil.which(tool):
         sys.exit(f"Fehler: {tool} fehlt, siehe Anfang von scripts/build_demo.py")
@@ -61,5 +69,7 @@ OUTPUT.mkdir(parents=True, exist_ok=True)
 run("pio", "pkg", "install", "-e", "simulator_800x480")
 build_web()
 build_displays()
+if os.environ.get("GITHUB_ACTIONS"):  # nur beim Veröffentlichen, index.html liegt im Repository
+    mark_files()
 for file in sorted(OUTPUT.iterdir()):
     print(f"{file.relative_to(ROOT)}: {file.stat().st_size // 1024} KB")

@@ -1,5 +1,6 @@
 // Live-Demo: startet das Display als WebAssembly und verbindet es mit der Weboberfläche im Rahmen daneben.
 (() => {
+  const STAND = new URL(document.currentScript.src).search; // "?v=…" beim Veröffentlichen, siehe mark_files in scripts/build_demo.py
   const TEXTS = {
     de: {
       title: 'Live-Demo',
@@ -84,7 +85,7 @@
   function loadScript(size) {
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = `build/display_${size}.js`;
+      script.src = `build/display_${size}.js${STAND}`;
       script.onload = () => {
         script.remove();
         resolve(window.createDisplay);
@@ -139,7 +140,7 @@
       const code = module.ccall('demo_setup_code', 'string', [], []);
       request(display, { post: true, path: '/api/login', body: JSON.stringify({ password: code }) });
       $('code').textContent = code;
-      $('web').src = `build/web.html?lang=${language}&start=${number}`;
+      $('web').src = `build/web.html${STAND || '?'}&lang=${language}&start=${number}`;
       $('version').textContent = `${text.version} ${module.ccall('demo_version', 'string', [], [])}`;
       $('message').hidden = true;
     } catch (error) {
