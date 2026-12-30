@@ -69,6 +69,7 @@ class OverviewPage : public Page {
 
     lv_obj_t * clock_;
     lv_obj_t * date_;
+    bool       demo_ = false;
     lv_obj_t * outdoor_;
     lv_obj_t * statusIcon_;
     lv_obj_t * statusText_;
@@ -105,6 +106,11 @@ void OverviewPage::build(lv_obj_t * root) {
     lv_obj_set_style_pad_column(head, m.pad * 3 / 2, 0);
     clock_             = label(head, "", color::kText, m.title);
     date_              = label(head, "", color::kMuted);
+    demo_              = services().settings.load().demo;
+    if (demo_) { // statt des Datums, sonst fehlt dem Zustand der Platz
+        lv_label_set_text(date_, tr(Text::Simulation));
+        lv_obj_set_style_text_color(date_, lv_color_hex(color::kWarning), 0);
+    }
     lv_obj_t * status = card(head);
     lv_obj_set_height(status, LV_PCT(100));
     lv_obj_set_flex_grow(status, 1);
@@ -117,9 +123,6 @@ void OverviewPage::build(lv_obj_t * root) {
     lv_label_set_long_mode(statusText_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_flex_grow(statusText_, 1);
     lv_obj_set_height(statusText_, line);
-    if (services().settings.load().demo) {
-        label(head, tr(Text::Simulation), color::kWarning);
-    }
     outdoor_ = label(head, "");
     if (countBits(layout_.circuits) > kPerPage) {
         lv_obj_t * more = button(
@@ -325,7 +328,9 @@ void OverviewPage::tick() {
         formatDate(date, tr(Text::FormatDate), day, sizeof(day));
         snprintf(line, sizeof(line), tr(Text::WeekdayDate), tr(Text::ShortMonday, weekday(time)), day);
     }
-    setText(date_, line);
+    if (!demo_) {
+        setText(date_, line);
+    }
 
     const Status status = statusOf(link, common_);
     setText(statusIcon_, status.icon);

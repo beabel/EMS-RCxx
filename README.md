@@ -6,7 +6,7 @@ Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [
 
 **Stand:** Erste Version. Die Firmware läuft auf dem 2,8"-Display, die 5"-Boards sind noch nicht am Gerät erprobt. Der Schreibschutz `TEST_SAFE_MODE` ist an: Änderungen werden angezeigt, aber nicht an die Heizung gesendet.
 
-Fertige Firmware steht unter [Releases](https://github.com/beabel/EMS-RCxx/releases), die Anleitung mit Bildern liegt in [`website/de/`](website/de/index.html).
+Fertige Firmware steht unter [Releases](https://github.com/beabel/EMS-RCxx/releases), Anleitung mit Bildern und Live-Demo unter [beabel.github.io/EMS-RCxx](https://beabel.github.io/EMS-RCxx/de/).
 
 ## Boards
 
