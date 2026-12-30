@@ -315,12 +315,9 @@ void OverviewPage::tick() {
     }
     common_ = heating.home();
 
-    char           line[80] = "";
-    const uint32_t time     = heating.localTime();
-    if (time) {
-        const unsigned minutes = time / 60 % 1440;
-        snprintf(line, sizeof(line), "%02u:%02u", minutes / 60, minutes % 60);
-    }
+    char           line[80];
+    const uint32_t time = heating.localTime();
+    formatLocalTime(time, line, sizeof(line));
     setText(clock_, line);
     line[0] = '\0';
     if (time) {
@@ -335,14 +332,9 @@ void OverviewPage::tick() {
 
     const Status status = statusOf(link, common_);
     setText(statusIcon_, status.icon);
-    lv_obj_set_style_text_color(statusIcon_, lv_color_hex(status.color), 0);
+    setColor(statusIcon_, status.color);
     setText(statusText_, status.text);
-    line[0] = '\0';
-    if (!std::isnan(common_.outdoor)) {
-        char degrees[16];
-        formatDegrees(common_.outdoor, degrees, sizeof(degrees));
-        snprintf(line, sizeof(line), tr(Text::Outdoor), degrees);
-    }
+    formatOutdoor(common_.outdoor, line, sizeof(line));
     setText(outdoor_, line);
 
     for (uint8_t i = 0; i < shownCount_; i++) {

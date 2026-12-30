@@ -168,6 +168,7 @@ lv_obj_t * card(lv_obj_t * parent);
 lv_obj_t * label(lv_obj_t * parent, const char * text, uint32_t color = color::kText, const lv_font_t * font = nullptr);
 lv_obj_t * paragraph(lv_obj_t * parent, const char * text, uint32_t color = color::kText); ///< mit Umbruch, volle Breite
 void       setText(lv_obj_t * label, const char * text);                                  ///< zeichnet nur bei Änderung neu
+void       setColor(lv_obj_t * label, uint32_t color);                                     ///< ebenso
 lv_obj_t * button(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context, uint32_t color = color::kCard);
 /// Wie button(), löst bei langem Druck wiederholt aus.
 lv_obj_t * repeatButton(lv_obj_t * parent, const char * text, lv_event_cb_t onClick, void * context);

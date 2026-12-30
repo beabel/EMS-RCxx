@@ -118,7 +118,9 @@ void test_demo_changes_the_program() {
     TEST_ASSERT_EQUAL(6 * 60 + 15, week.days[1][0].minutes);
     TEST_ASSERT_EQUAL(WeekProgram::kEmpty, week.days[1][1].minutes);
     TEST_ASSERT_EQUAL(5 * 60 + 30, week.days[2][0].minutes);
-    TEST_ASSERT_FALSE(f.write("thermostat", "hc1.switchtime", "tu 0 25:00 comfort"));
+    for (const char * wrong : {"tu 0 25:00 comfort", "tu 0 06:60 comfort", "tu 0 -1:00 comfort", "tu 0 06 comfort", "tu 0 06:15", "tu 6 06:15 comfort", "xx 0 06:15 comfort"}) {
+        TEST_ASSERT_FALSE_MESSAGE(f.write("thermostat", "hc1.switchtime", wrong), wrong);
+    }
 }
 
 void test_demo_heats_water_once() {

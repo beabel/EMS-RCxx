@@ -93,10 +93,6 @@ class EntityListPage : public RowsPage {
         }
     }
 
-    bool expertOnly() const override {
-        return false; // tick() blendet Fachmann-Werte nach Ablauf der PIN selbst aus
-    }
-
   protected:
     void title(char * out, size_t size) override {
         if (title_ == nullptr) {

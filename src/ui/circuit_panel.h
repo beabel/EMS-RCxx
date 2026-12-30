@@ -21,6 +21,8 @@ struct Status {
 Status statusOf(app::Link link, const app::HomeValues & values);
 
 void formatDegrees(float value, char * out, size_t size); ///< "21,5°", bei NAN ein Strich
+void formatOutdoor(float value, char * out, size_t size); ///< "Außen 7,2°", bei NAN leer
+void formatLocalTime(uint32_t localTime, char * out, size_t size); ///< "17:10", bei nicht gestellter Uhr (0) leer
 
 /// Meldet das Gateway keine Raumtemperatur, gilt im Heizkreis des Displays die des eigenen Sensors. own: kommt von dort
 float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own = nullptr);

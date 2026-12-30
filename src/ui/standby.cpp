@@ -66,13 +66,8 @@ void updateStandby(lv_obj_t * standby, bool clock) {
     const app::HomeValues values  = heating.home();
     const app::Link       link    = heating.link();
     char                  text[sizeof(values.fault) + 40];
-    char                  degrees[16];
 
-    text[0] = '\0';
-    if (const uint32_t time = heating.localTime()) {
-        const unsigned minutes = time / 60 % 1440;
-        snprintf(text, sizeof(text), "%02u:%02u", minutes / 60, minutes % 60);
-    }
+    formatLocalTime(heating.localTime(), text, sizeof(text));
     show(lv_obj_get_child(standby, 0), text);
 
     // Ohne Verbindung sind die Werte vom Gateway alt, dann lieber keine zeigen. Der eigene Sensor misst weiter.
@@ -88,11 +83,7 @@ void updateStandby(lv_obj_t * standby, bool clock) {
         formatDegrees(temperature, text, sizeof(text));
     }
     show(lv_obj_get_child(standby, 1), text);
-    text[0] = '\0';
-    if (online && !std::isnan(values.outdoor)) {
-        formatDegrees(values.outdoor, degrees, sizeof(degrees));
-        snprintf(text, sizeof(text), tr(Text::Outdoor), degrees);
-    }
+    formatOutdoor(online ? values.outdoor : NAN, text, sizeof(text));
     show(lv_obj_get_child(standby, 2), text);
 
     const Status status = statusOf(link, values);
@@ -101,7 +92,7 @@ void updateStandby(lv_obj_t * standby, bool clock) {
         snprintf(text, sizeof(text), "%s %s", status.icon, status.text);
     }
     lv_obj_t * fault = lv_obj_get_child(standby, 3);
-    lv_obj_set_style_text_color(fault, lv_color_hex(status.color), 0);
+    setColor(fault, status.color);
     show(fault, text);
 }
 

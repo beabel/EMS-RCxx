@@ -14,7 +14,6 @@ struct DeviceValues {
     const char *  board         = "";
     const char *  panel         = ""; ///< erkannter Display-Chip, leer = steht nicht zur Wahl
     char          chip[24]      = {};
-    uint8_t       cores         = 0;
     uint16_t      mhz           = 0;
     char          mac[18]       = {};
     uint32_t      uptime        = 0; ///< s

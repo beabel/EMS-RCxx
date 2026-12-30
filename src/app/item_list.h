@@ -29,9 +29,6 @@ class ItemList {
     size_t size() const {
         return count_;
     }
-    size_t bytes() const {
-        return bytes_;
-    }
     bool get(size_t index, Item & out) const;
     bool option(size_t index, uint8_t option, char * out, size_t size) const;
     bool equals(const ItemList & other) const;

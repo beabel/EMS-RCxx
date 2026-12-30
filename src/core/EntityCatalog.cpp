@@ -132,7 +132,7 @@ ApiStatus readSingle(const Scope & scope, const char * key, JsonVariantConst val
 
 // Hat ein Gerät noch gar keine Werte, lehnt das Gateway die Abfrage ab. Seine Einstellungen gibt es trotzdem.
 bool usable(ApiStatus status) {
-    return status == ApiStatus::Ok || status == ApiStatus::NotFound || status == ApiStatus::Rejected;
+    return status == ApiStatus::Ok || isMissing(status);
 }
 
 ApiStatus readScope(const Scope & scope) {

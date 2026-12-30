@@ -111,6 +111,7 @@ class ProgramPage : public Page {
     void buildChips(lv_obj_t * parent);
     void buildCells(lv_obj_t * parent, int32_t width);
     void stepper(lv_obj_t * parent, const char * text, uint8_t row);
+    void stepKeys(lv_obj_t * line, uint8_t row, uint32_t textColor);
     void levels(lv_obj_t * parent);
 
     lv_obj_t * line(lv_obj_t * parent, int32_t width);
@@ -141,7 +142,7 @@ class ProgramPage : public Page {
     lv_obj_t * rows_[7]  = {};
     lv_obj_t * line_     = nullptr;
     lv_obj_t * cell_     = nullptr; ///< Beschriftung der gewählten Heizzeit
-    lv_obj_t * values_[2] = {};
+    lv_obj_t * values_[3] = {}; ///< siehe stepValue()
     lv_obj_t * footer_   = nullptr;
     lv_obj_t * progress_ = nullptr;
 };
@@ -225,7 +226,8 @@ void ProgramPage::title(char * out, size_t size) const {
 
 void ProgramPage::build(lv_obj_t * root) {
     std::fill(std::begin(rows_), std::end(rows_), nullptr);
-    line_ = cell_ = footer_ = progress_ = values_[0] = values_[1] = nullptr;
+    std::fill(std::begin(values_), std::end(values_), nullptr);
+    line_ = cell_ = footer_ = progress_ = nullptr;
     char text[120];
     title(text, sizeof(text));
     lv_obj_t * content = frame(root, text);
@@ -685,17 +687,22 @@ void ProgramPage::stepper(lv_obj_t * parent, const char * text, uint8_t row) {
     lv_obj_t * name = label(line, text, color::kMuted);
     lv_obj_set_width(name, kLarge ? 74 : 44);
     fit(name, kLarge ? 74 : 44);
-    const auto key = [&](const char * symbol, int direction) {
+    stepKeys(line, row, color::kText);
+}
+
+/// Minus, Wert, Plus. row siehe stepValue(), den Wert trägt refresh() ein.
+void ProgramPage::stepKeys(lv_obj_t * line, uint8_t row, uint32_t textColor) {
+    const Metrics & m   = metrics();
+    const auto      key = [&](const char * symbol, bool up) {
         lv_obj_t * out = repeatButton(line, symbol, [](lv_event_t * e) { self(e)->stepValue(static_cast<uint8_t>(tagOf(e) >> 1), tagOf(e) & 1 ? 1 : -1); }, this);
         lv_obj_set_size(out, m.button * 7 / 4, LV_PCT(100));
-        tag(out, row * 2 + (direction > 0));
-        return out;
+        tag(out, row * 2 + up);
     };
-    key(icon::kMinus, -1);
-    values_[row] = label(line, "", color::kText, m.title); // ui_font_28 kostet auf 2,8" 70 KB Flash
+    key(icon::kMinus, false);
+    values_[row] = label(line, "", textColor, m.title); // ui_font_28 kostet auf 2,8" 70 KB Flash
     lv_obj_set_flex_grow(values_[row], 1);
     lv_obj_set_style_text_align(values_[row], LV_TEXT_ALIGN_CENTER, 0);
-    key(icon::kPlus, 1);
+    key(icon::kPlus, true);
 }
 
 void ProgramPage::levels(lv_obj_t * parent) {
@@ -705,26 +712,7 @@ void ProgramPage::levels(lv_obj_t * parent) {
     HeatPeriod & period = draft_.periods[period_];
     char         text[40];
     if (points_.absolute) {
-        const auto key = [&](const char * symbol, int direction) {
-            lv_obj_t * out = repeatButton(
-                line,
-                symbol,
-                [](lv_event_t * e) {
-                    self(e)->stepValue(2, tagOf(e));
-                    char shown[16];
-                    formatLevel(true, self(e)->draft_.periods[self(e)->period_].level, shown, sizeof(shown));
-                    lv_label_set_text(lv_obj_get_child(lv_obj_get_parent(lv_event_get_current_target_obj(e)), 1), shown);
-                },
-                this);
-            lv_obj_set_size(out, m.button * 7 / 4, LV_PCT(100));
-            tag(out, direction);
-        };
-        formatLevel(true, period.level, text, sizeof(text));
-        key(icon::kMinus, -1);
-        lv_obj_t * value = label(line, text, color::kHeat, m.title);
-        lv_obj_set_flex_grow(value, 1);
-        lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_CENTER, 0);
-        key(icon::kPlus, 1);
+        stepKeys(line, 2, color::kHeat);
         return;
     }
     uint8_t       choice[WeekProgram::Other];
@@ -805,6 +793,10 @@ void ProgramPage::refresh() {
         setText(values_[0], text);
         formatClock(period.end, text, sizeof(text));
         setText(values_[1], text);
+        if (values_[2]) {
+            formatLevel(true, period.level, text, sizeof(text));
+            setText(values_[2], text);
+        }
         if (cell_) {
             formatPeriod(period.start, period.end, text, sizeof(text));
             setText(cell_, text);

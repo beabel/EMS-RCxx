@@ -34,7 +34,8 @@
 
 #define LV_USE_QRCODE 1
 
-/* Gebraucht werden nur RGB565 (Bildschirm), ARGB8888 (Ebenen), A8 (Schrift) und I1 (QR-Code). Spart Flash. */
+/* Gebraucht werden als Ziel nur RGB565 (Bildschirm) und ARGB8888 (Ebenen). Schrift (A8) und QR-Code (I1) sind Quellen und
+   brauchen ihre Schalter nicht. Spart Flash. */
 #define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED 0
 #define LV_DRAW_SW_SUPPORT_RGB565A8 0
 #define LV_DRAW_SW_SUPPORT_RGB888 0
@@ -42,6 +43,11 @@
 #define LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED 0
 #define LV_DRAW_SW_SUPPORT_L8 0
 #define LV_DRAW_SW_SUPPORT_AL88 0
+#define LV_DRAW_SW_SUPPORT_I1 0
+#define LV_DRAW_SW_SUPPORT_A8 0
+#define LV_USE_GRID 0
+#define LV_USE_OBSERVER 0
+#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
 #if defined(BOARD_SIMULATOR) && !defined(SIMULATOR_HEADLESS)
 #define LV_USE_SDL 1

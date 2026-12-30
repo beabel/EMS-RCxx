@@ -28,6 +28,20 @@ void formatDegrees(float value, char * out, size_t size) {
     snprintf(out + length, size - length, "°");
 }
 
+void formatOutdoor(float value, char * out, size_t size) {
+    out[0] = '\0';
+    if (!std::isnan(value)) {
+        char degrees[16];
+        formatDegrees(value, degrees, sizeof(degrees));
+        snprintf(out, size, tr(Text::Outdoor), degrees);
+    }
+}
+
+void formatLocalTime(uint32_t localTime, char * out, size_t size) {
+    const unsigned minutes = localTime / 60 % 1440;
+    snprintf(out, size, localTime ? "%02u:%02u" : "", minutes / 60, minutes % 60);
+}
+
 Status statusOf(app::Link link, const app::HomeValues & values) {
     if (link != app::Link::Online) {
         // Den Rat, Name und Passwort zu prüfen, geben Einrichtung und Systemseite. Hier fehlt dafür der Platz.
@@ -298,10 +312,8 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
         char       use[32];
         const bool reports = hc == settings.circuit && sensorUse(use, sizeof(use));
         const char * caption = reports ? use : own ? tr(Text::SensorOnlyShown) : tr(Text::InRoom);
-        if (strcmp(lv_label_get_text(roomCaption_), caption)) { // die Farbe zu setzen zeichnet immer neu
-            lv_label_set_text(roomCaption_, caption);
-            lv_obj_set_style_text_color(roomCaption_, lv_color_hex(reports ? color::kGood : color::kMuted), 0);
-        }
+        setText(roomCaption_, caption);
+        setColor(roomCaption_, reports ? color::kGood : color::kMuted);
     }
     formatDegrees(room, text, sizeof(text));
     setText(room_, text);
@@ -339,7 +351,7 @@ void CircuitPanel::showProgram(bool normal) {
     }
     setText(until_, text);
     const bool temporary = values_.untilNextPoint && (values_.overridden || !std::isnan(wanted_));
-    lv_obj_set_style_text_color(until_, lv_color_hex(temporary ? color::kHeat : color::kText), 0);
+    setColor(until_, temporary ? color::kHeat : color::kText);
     drawProgram(time, values_.vacation || strcmp(values_.mode, "auto") != 0, temporary);
     if (shape_ != Shape::Wide) {
         return;

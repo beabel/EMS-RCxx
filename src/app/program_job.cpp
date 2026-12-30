@@ -15,11 +15,6 @@ bool due(uint32_t now, uint32_t at) {
     return static_cast<int32_t>(now - at) >= 0;
 }
 
-/// Das Gateway kennt die Entität nicht oder hat noch keinen Wert
-bool isMissing(ApiStatus status) {
-    return status == ApiStatus::NotFound || status == ApiStatus::Rejected;
-}
-
 } // namespace
 
 ProgramId ProgramId::at(uint8_t index) {

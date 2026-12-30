@@ -10,6 +10,8 @@
 
 namespace ui {
 
+constexpr int8_t kWeakRssi = -78; ///< dBm, ab hier gilt der Empfang als schwach
+
 enum class Health : uint8_t {
     Off,  ///< nicht eingerichtet, nicht nötig oder nicht feststellbar
     Busy, ///< verbindet gerade

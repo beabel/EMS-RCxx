@@ -139,7 +139,6 @@ inline app::DeviceValues simulatedDevice() {
     app::DeviceValues v;
     v.board         = kLarge ? hal::ESP32_8048S050C.name : hal::ESP32_2432S028.name;
     v.panel         = kLarge ? "" : "ST7789";
-    v.cores         = 2;
     v.mhz           = 240;
     v.uptime        = 3 * 86400 + 4 * 3600 + lv_tick_get() / 1000;
     v.restart       = app::RestartReason::PowerOn;

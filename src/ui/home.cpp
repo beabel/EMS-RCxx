@@ -147,12 +147,7 @@ void HomePage::tick() {
     values_                        = heating.home();
     char text[96];
 
-    const uint32_t time = heating.localTime();
-    text[0]             = '\0';
-    if (time) {
-        const unsigned minutes = time / 60 % 1440;
-        snprintf(text, sizeof(text), "%02u:%02u", minutes / 60, minutes % 60);
-    }
+    formatLocalTime(heating.localTime(), text, sizeof(text));
     setText(clock_, text);
     if (settings.circuit) {
         snprintf(text, sizeof(text), tr(Text::Circuit), settings.circuit);
@@ -166,15 +161,10 @@ void HomePage::tick() {
         status = {icon::kInfo, color::kWarning, tr(Text::ChooseCircuitFirst), false};
     }
     setText(statusIcon_, status.icon);
-    lv_obj_set_style_text_color(statusIcon_, lv_color_hex(status.color), 0);
+    setColor(statusIcon_, status.color);
     setText(statusText_, status.text);
     panel_.tick(settings.circuit, link == app::Link::Online);
-    text[0] = '\0';
-    if (status.normal && !std::isnan(values_.outdoor)) {
-        char degrees[12];
-        formatDegrees(values_.outdoor, degrees, sizeof(degrees));
-        snprintf(text, sizeof(text), tr(Text::Outdoor), degrees);
-    }
+    formatOutdoor(status.normal ? values_.outdoor : NAN, text, sizeof(text));
     setText(outdoor_, text);
 }
 

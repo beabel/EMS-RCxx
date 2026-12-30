@@ -177,14 +177,10 @@ export function SensorPage({ status, settings, save }: PageProps) {
         {sensor.health === 'ok' && (
           <Card>
             <div className="values">
-              <div className="main">
-                <span>{t('temperature')}</span>
-                <b>{number(sensor.temperature, '°C')}</b>
-              </div>
-              <div>
-                <span>{t('humidity')}</span>
-                <b>{number(sensor.humidity, '%', 0)}</b>
-              </div>
+              <Value main label={t('temperature')}>
+                {number(sensor.temperature, '°C')}
+              </Value>
+              <Value label={t('humidity')}>{number(sensor.humidity, '%', 0)}</Value>
             </div>
           </Card>
         )}
@@ -272,22 +268,11 @@ export function CurvePage({ status }: PageProps) {
           <p className="lead">{t(`curve_${curve.status}`)}</p>
           {curve.proposed !== undefined && curve.value !== 'none' && (
             <div className="values">
-              <div>
-                <span>
-                  {t(curve.value === 'offset' ? 'curveOffset' : 'curveDesign')}, {t('now')}
-                </span>
-                <b>{number(curve.current, unit, 0)}</b>
-              </div>
-              <div className="main">
-                <span>{t('proposal')}</span>
-                <b>{number(curve.proposed, unit, 0)}</b>
-              </div>
-              {curve.offset !== undefined && (
-                <div>
-                  <span>{t('curveOffset')}</span>
-                  <b>{number(curve.offset, 'K', 0)}</b>
-                </div>
-              )}
+              <Value label={`${t(curve.value === 'offset' ? 'curveOffset' : 'curveDesign')}, ${t('now')}`}>{number(curve.current, unit, 0)}</Value>
+              <Value main label={t('proposal')}>
+                {number(curve.proposed, unit, 0)}
+              </Value>
+              {curve.offset !== undefined && <Value label={t('curveOffset')}>{number(curve.offset, 'K', 0)}</Value>}
             </div>
           )}
           <p className="muted">{t('curveNights', curve.nights, curve.minNights)}</p>

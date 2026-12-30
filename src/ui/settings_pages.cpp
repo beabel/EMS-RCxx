@@ -4,6 +4,7 @@
 
 #include "app/time_server.h"
 #include "hal/board.h"
+#include "ui/logic/connection.h"
 #include "ui/logic/view_rules.h"
 #include "ui/logic/texts.h"
 #include "ui/ui.h"
@@ -281,7 +282,7 @@ class WifiPage : public RowsPage {
         if (index < found_) {
             const app::FoundNetwork & network = networks_[index];
             out.icon                          = icon::kWifi;
-            out.iconColor                     = network.rssi > -67 ? color::kGood : network.rssi > -78 ? color::kWarning : color::kError;
+            out.iconColor                     = network.rssi > -67 ? color::kGood : network.rssi > kWeakRssi ? color::kWarning : color::kError;
             snprintf(out.label, sizeof(out.label), "%s", network.ssid);
             snprintf(out.value, sizeof(out.value), "%s", network.secured ? "" : tr(Text::WifiOpen));
         } else if (index == found_) {

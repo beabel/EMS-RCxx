@@ -275,6 +275,10 @@ void test_date_range_round_trip() {
     TEST_ASSERT_EQUAL_STRING("24.12.2026-02.01.2027", text);
     TEST_ASSERT_FALSE(parseDateRange("31.02.2027-01.03.2027", from, to));
     TEST_ASSERT_FALSE(parseDateRange("", from, to));
+    TEST_ASSERT_TRUE(parseDateRange("24.12.2026+02.01.2027", from, to));
+    for (const char * wrong : {"00.00.2000-00.00.2000", "24.12.2026", "24.12.2026-02.01", "24.12.2026 02.01.2027", "a.b.c-d.e.f"}) {
+        TEST_ASSERT_FALSE_MESSAGE(parseDateRange(wrong, from, to), wrong);
+    }
 }
 
 // --- Wochenprogramm ---

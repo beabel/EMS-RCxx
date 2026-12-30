@@ -5,8 +5,11 @@
 #pragma once
 
 #include <cstring>
+#include <ctime>
 
 namespace app {
+
+constexpr time_t kClockValid = 1767225600; ///< 2026: davor wurde die Uhr noch nicht gestellt
 
 constexpr char kDefaultTimeServer[] = "pool.ntp.org";
 

@@ -8,10 +8,11 @@
 #include <cstring>
 #include <ctime>
 
+#include "app/time_server.h"
+
 namespace app {
 namespace {
 
-constexpr time_t kClockValid = 1767225600; // 2026: davor wurde die Uhr noch nicht gestellt
 constexpr time_t kFirstClock = 1798560600; // Dienstag, 29.12.2026, 17:10 Uhr in Mitteleuropa
 
 constexpr const char * kDays[] = {"mo", "tu", "we", "th", "fr", "sa", "su"};
@@ -554,19 +555,20 @@ bool DemoGateway::changeProgram(uint8_t program, const std::string & command) {
             continue;
         }
         if (command.size() > 5) {
-            const int slot   = command[3] - '0';
-            int       hour   = 0;
-            int       minute = 0;
-            char      mode[12];
+            const int slot = command[3] - '0';
             if (slot < 0 || slot >= kSlots) {
                 return false;
             }
             if (command.compare(5, std::string::npos, "not_set") == 0) {
                 week_[program][day][slot] = {};
-            } else if (sscanf(command.c_str() + 5, "%2d:%2d %11s", &hour, &minute, mode) == 3 && hour >= 0 && hour < 24 && minute >= 0 && minute < 60) {
-                week_[program][day][slot] = {static_cast<int16_t>(hour * 60 + minute), !strcmp(mode, "comfort") || !strcmp(mode, "on")};
-            } else {
-                return false;
+            } else { // ohne sscanf, das allein kostet rund 9 KB Flash
+                char *              end;
+                const unsigned long hour   = strtoul(command.c_str() + 5, &end, 10);
+                const unsigned long minute = *end == ':' ? strtoul(end + 1, &end, 10) : 60;
+                if (hour > 23 || minute > 59 || end[0] != ' ' || end[1] == '\0') {
+                    return false;
+                }
+                week_[program][day][slot] = {static_cast<int16_t>(hour * 60 + minute), !strcmp(end + 1, "comfort") || !strcmp(end + 1, "on")};
             }
         }
         shownDay_[program] = day;

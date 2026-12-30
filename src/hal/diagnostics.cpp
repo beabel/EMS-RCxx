@@ -79,7 +79,6 @@ app::DeviceValues deviceValues() {
         fixed.board = BOARD.name;
         fixed.panel = displayPanel();
         snprintf(fixed.chip, sizeof(fixed.chip), "%s", ESP.getChipModel());
-        fixed.cores    = ESP.getChipCores();
         fixed.mhz      = static_cast<uint16_t>(ESP.getCpuFreqMHz());
         fixed.restart  = restartReason();
         uint8_t mac[6] = {};

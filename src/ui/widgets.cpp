@@ -178,6 +178,12 @@ void setText(lv_obj_t * obj, const char * text) {
     }
 }
 
+void setColor(lv_obj_t * obj, uint32_t color) {
+    if (!lv_color_eq(lv_obj_get_style_text_color(obj, LV_PART_MAIN), lv_color_hex(color))) {
+        lv_obj_set_style_text_color(obj, lv_color_hex(color), 0);
+    }
+}
+
 void fit(lv_obj_t * obj, int32_t width) {
     const char * text = lv_label_get_text(obj);
     lv_point_t   size;

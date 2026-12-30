@@ -5,13 +5,13 @@
 
 #include <ctime>
 
+#include "app/time_server.h"
 #include "hal/http_transport.h"
 
 namespace hal {
 namespace {
 
 constexpr uint32_t kStackBytes = 8 * 1024;
-constexpr time_t   kClockValid = 1767225600; // 2026: davor wurde die Uhr noch nicht gestellt
 
 struct Context {
     Wifi *                    wifi;
@@ -36,7 +36,7 @@ void run(void *) {
         context.wifi->useGatewayTimeServer(context.heating->gatewayTimeServer());
 
         const app::Link link = context.heating->link();
-        if (link == app::Link::Online && time(nullptr) < kClockValid && context.heating->gatewayClock() > kClockValid) {
+        if (link == app::Link::Online && time(nullptr) < app::kClockValid && context.heating->gatewayClock() > app::kClockValid) {
             // Ohne Internet erreicht das Display keinen Zeitserver. Meldet er sich später doch, gilt dessen Zeit.
             const timeval clock = {.tv_sec = static_cast<time_t>(context.heating->gatewayClock()), .tv_usec = 0};
             settimeofday(&clock, nullptr);

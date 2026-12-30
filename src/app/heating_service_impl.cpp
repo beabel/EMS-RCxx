@@ -78,11 +78,6 @@ void copyFault(JsonVariantConst value, char (&out)[sizeof(HomeValues::fault)]) {
     }
 }
 
-/// Antworten, mit denen das Gateway sagt: Das gibt es hier nicht.
-bool isMissing(ApiStatus status) {
-    return status == ApiStatus::NotFound || status == ApiStatus::Rejected;
-}
-
 /// Heizkreis im Namen, z. B. 2 bei "hc2.seltemp", sonst 0
 uint8_t circuitOf(const char * name) {
     return name[0] == 'h' && name[1] == 'c' && name[2] >= '1' && name[2] <= '9' && name[3] == '.' ? static_cast<uint8_t>(name[2] - '0') : 0;

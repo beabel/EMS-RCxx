@@ -4,8 +4,6 @@ namespace ui {
 
 namespace {
 
-constexpr int8_t kWeakRssi = -78; // dBm, wie in der Liste der gefundenen WLANs
-
 Health wifiHealth(const app::NetworkState & network, app::Link link, const app::Settings & settings) {
     if (network.connected) {
         return network.rssi <= kWeakRssi ? Health::Weak : Health::Good;

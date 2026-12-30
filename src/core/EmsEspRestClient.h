@@ -21,6 +21,11 @@ enum class ApiStatus {
     UnsupportedFirmware,  ///< Antwort hat nicht den Aufbau von EMS-ESP 3.7 oder neuer
 };
 
+/// Antworten, mit denen das Gateway sagt: Das gibt es hier nicht.
+inline bool isMissing(ApiStatus status) {
+    return status == ApiStatus::NotFound || status == ApiStatus::Rejected;
+}
+
 /// Zugriff auf die REST-API des EMS-ESP-Gateways. Jede Anfrage läuft durch den Schreibschutz.
 class EmsEspRestClient {
   public:
