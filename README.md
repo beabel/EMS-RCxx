@@ -67,4 +67,6 @@ Jedes Dokument gibt es auf Deutsch (`NAME.md`) und auf Englisch (`NAME.en.md`). 
 
 ## Lizenzen
 
+EMS-RCxx steht wie EMS-ESP32 unter der [GNU General Public License, Version 3](LICENSE) (GPL-3.0). Wer die Firmware weitergibt, auch verändert, muss den Quellcode unter derselben Lizenz mitliefern oder anbieten.
+
 Lizenzen der verwendeten Bibliotheken und Schriften: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

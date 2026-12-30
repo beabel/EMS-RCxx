@@ -67,4 +67,6 @@ Every document exists in German (`NAME.md`) and in English (`NAME.en.md`). Chang
 
 ## Licenses
 
+Like EMS-ESP32, EMS-RCxx is licensed under the [GNU General Public License, version 3](LICENSE) (GPL-3.0). Anyone who passes on the firmware, modified or not, must provide or offer the source code under the same license.
+
 Licenses of the libraries and fonts used: [THIRD_PARTY_LICENSES.en.md](THIRD_PARTY_LICENSES.en.md)
