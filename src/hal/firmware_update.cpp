@@ -23,7 +23,8 @@ constexpr uint32_t kStackBytes     = 8 * 1024;
 constexpr int      kTimeoutMs      = 15 * 1000;
 constexpr int      kMaxRedirects   = 5;
 constexpr int      kUrlBuffer      = 2048;
-constexpr size_t   kFreeHeapNeeded = 60 * 1024; // zwei Puffer von 16 KB für TLS, Zertifikate, Stapel und Adressen
+constexpr size_t   kFreeHeapNeeded = 100 * 1024; // Am 2,8"-Display gemessen: belegt rund 70 KB. Der Rest bleibt für Anzeige, Gateway und Web.
+constexpr size_t   kFreeHeapAlone  = 60 * 1024;  // im Update-Modus läuft sonst nichts, dort lieber versuchen als aufgeben
 constexpr size_t   kBlockNeeded    = 17 * 1024;
 constexpr uint32_t kNoticeMs       = 3000; // die Weboberfläche soll den Neustart noch ankündigen
 constexpr uint32_t kNoWifiMs       = 2 * 60 * 1000;
@@ -166,7 +167,7 @@ size_t HttpsDownloader::Body::readBytes(char * buffer, size_t count) {
 // --- Task ---
 
 bool FirmwareUpdater::launch() {
-    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kFreeHeapNeeded
+    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < (updateMode ? kFreeHeapAlone : kFreeHeapNeeded)
         || heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) < kBlockNeeded) {
         if (updateMode || !mayRestart()) {
             return false;
