@@ -18,7 +18,7 @@ struct Range {
 
 // Zusatzcodes der EMS-Geräte nach den Servicehandbüchern zu Logamatic EMS und EMS plus. Aufgenommen ist nur, was
 // dort eindeutig ist und wobei der Benutzer selbst etwas tun oder dem Fachbetrieb sagen kann.
-// 3071 bis 3074 und 3111 bis 3114 (je Heizkreis) sind an einem RC300 mit simuliertem Raumgerät beobachtet.
+// 3073 und 3113 sind an einem RC300 mit simuliertem Raumgerät in hc3 beobachtet, 3111 ist aus EMS-ESP-Berichten für hc1 bekannt. Die übrigen Heizkreise sind daraus abgeleitet.
 constexpr Range kRanges[] = {
     {207, 207, Text::FaultPressure},      {227, 227, Text::FaultBurner},          {229, 229, Text::FaultBurner},
     {333, 333, Text::FaultPressure},      {338, 338, Text::FaultBurner},          {504, 504, Text::FaultBurner},
