@@ -841,6 +841,9 @@ void HeatingServiceImpl::execute(uint32_t now) {
         if (strstr(order.name, "switchtime") || strstr(order.name, "prog")) {
             programsWritten(now);
         }
+        if (strstr(order.name, "circmode")) {
+            programJob_.rescan(now + kAfterWriteMs);
+        }
     }
     if (status == ApiStatus::TransportError) {
         check(status, now);

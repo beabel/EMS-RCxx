@@ -22,13 +22,18 @@ class Regulator : public MockEmsEspRestServer {
     std::string points[42];
     int         writes    = 0; ///< seit der letzten Pause
     int         allowance = 1000; ///< danach lehnt das Gateway ab
+    std::string boilerMode;     ///< Zirkulation als JSON, leer: nicht gemeldet
+    std::string thermostatMode;
     int         missingDays = 0; ///< so oft ist die Woche nach einem Neustart unvollständig
 
     int open(const core::HttpRequest & request) override {
         const std::string path = request.path;
         if (path == "/api/thermostat/values") {
             entityLists["thermostat/values"] = list ? R"({"hc1":{"switchtime1":"00 mo 05:00 on","switchtime2":"00 mo 06:00 on"},"dhw":{}})"
-                                                    : R"({"hc1":{"switchtime":"mo 05:00 comfort"},"hc3":{"switchtime":"mo 05:00 comfort"},"dhw":{"switchtime":"mo 05:00 on","circswitchtime":"mo not_set"}})";
+                                                    : std::string() + R"({"hc1":{"switchtime":"mo 05:00 comfort"},"hc3":{"switchtime":"mo 05:00 comfort"},"dhw":{"switchtime":"mo 05:00 on","circswitchtime":"mo not_set")" + (thermostatMode.empty() ? "" : ",\"circmode\":" + thermostatMode) + "}}";
+        }
+        if (path == "/api/boiler/values" && !boilerMode.empty()) {
+            entityLists["boiler/values"] = "{\"dhw\":{\"circmode\":" + boilerMode + "}}";
         }
         if (path.find("switchprogram") != std::string::npos && !list) {
             entityLists[path.substr(5)] = week(missingDays-- <= 0);
@@ -142,6 +147,27 @@ void test_program_available() {
     single.job.available();
     single.run(1);
     TEST_ASSERT_EQUAL_HEX32(1 << 4 | 3 << 16, single.job.available());
+}
+
+void test_program_circulation_off_needs_no_program() {
+    constexpr uint32_t kCirculation = 1 << 17;
+    for (const char * off : {R"("aus")", R"("off")", "0"}) {
+        Setup s;
+        s.gateway.boilerMode = off;
+        s.job.available();
+        s.run(1);
+        TEST_ASSERT_EQUAL_HEX32_MESSAGE(1 | 1 << 4 | 1 << 16, s.job.available(), off);
+        s.gateway.boilerMode = R"("3x3min")"; // erst nach rescan() bekannt, sonst nach Minuten
+        s.run(1);
+        TEST_ASSERT_FALSE(s.job.available() & kCirculation);
+        s.job.rescan(s.now);
+        s.run(1);
+        TEST_ASSERT_TRUE(s.job.available() & kCirculation);
+        s.gateway.thermostatMode = off;
+        s.job.rescan(s.now);
+        s.run(1);
+        TEST_ASSERT_FALSE_MESSAGE(s.job.available() & kCirculation, off);
+    }
 }
 
 void test_program_loads_and_saves_a_week() {
@@ -275,6 +301,7 @@ void test_program_missing() {
 void run_program_job_tests() {
     RUN_TEST(test_program_names);
     RUN_TEST(test_program_available);
+    RUN_TEST(test_program_circulation_off_needs_no_program);
     RUN_TEST(test_program_loads_and_saves_a_week);
     RUN_TEST(test_program_waits_when_the_gateway_is_busy);
     RUN_TEST(test_program_save_stops_on_errors);

@@ -60,7 +60,7 @@ class ProgramService {
   public:
     virtual ~ProgramService() = default;
 
-    /// Bit je Programm, das der Regler hat, siehe ProgramId::index(). 0, solange es niemand gelesen hat.
+    /// Bit je Programm, das der Regler hat, siehe ProgramId::index(). Ohne Zirkulation, wenn sie auf "Aus" steht. 0, solange es niemand gelesen hat.
     virtual uint32_t available() = 0;
 
     /// Lädt ein Programm. Es liegt immer nur eines im RAM. false, solange ein anderes gespeichert wird.
@@ -95,6 +95,10 @@ class ProgramJob final : public ProgramService {
     bool step(core::EmsEspRestClient & client, uint32_t now, bool & saved);
     /// Anderes Gateway oder anderer Heizkreis: alles vergessen
     void reset();
+    /// Die Zirkulation wurde umgestellt: available() bald auffrischen
+    void rescan(uint32_t at) {
+        scanAt_ = at;
+    }
 
   private:
     enum class Step : uint8_t { Idle, Week, First, Select, Read };

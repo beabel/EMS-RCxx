@@ -289,10 +289,23 @@ class EntityListPage : public RowsPage {
                || ((settings.hiddenParts & PartCirculation) && (classify(item).group == Group::Circulation || !strncmp(entityKey(item), "circ", 4)));
     }
 
+    /// Steht die Zirkulation auf "Aus", am Regler oder am Wärmeerzeuger, braucht sie kein Zeitprogramm.
+    static bool circulationOff() {
+        app::HeatingService & heating = services().heating;
+        app::Item             item;
+        for (size_t i = 0; i < heating.listSize(); i++) {
+            if (heating.item(i, item) && !strcmp(item.name, "dhw.circmode") && core::isOff(item.value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void collect() {
         app::HeatingService & heating = services().heating;
         uint16_t              perGroup[kGroupCount]{};
         const app::Settings   settings = services().settings.load();
+        const bool            noCirculation = circulationOff();
         app::Item             item;
         count_      = 0;
         for (size_t i = 0; i < heating.listSize() && count_ < kMaxEntries; i++) {
@@ -300,7 +313,7 @@ class EntityListPage : public RowsPage {
                 continue;
             }
             // Info zeigt nur Messwerte, dort sind auch unbekannte erst ab "Fachmann" dabei.
-            if (!isVisible(item, level_)) {
+            if (!isVisible(item, level_) || (noCirculation && !strcmp(item.name, "dhw.circswitchtime"))) {
                 continue;
             }
             if (kLarge && list_ != app::List::Circuit && hiddenByUser(item, settings)) {

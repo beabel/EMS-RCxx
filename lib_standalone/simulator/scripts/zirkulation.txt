@@ -1,0 +1,18 @@
+# Anlage 0, 320x240: Steht die Zirkulation auf "Aus", verschwindet ihr Zeitprogramm
+level 1
+tap Wasser
+wait 4000
+tap Zirkulation
+wait 500
+expect Zeitprogramm
+tap Zirkulationspumpenmodus
+wait 300
+tap Aus
+wait 6000
+absent Zeitprogramm
+shot zirkulation_aus
+tap Zirkulationspumpenmodus
+wait 300
+tap 3x3min
+wait 6000
+expect Zeitprogramm

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "EntityCatalog.h"
 #include "app/program_service.h"
 
 namespace app {
@@ -187,6 +188,12 @@ bool ProgramJob::step(core::EmsEspRestClient & client, uint32_t now, bool & save
     return false;
 }
 
+/// Je nach Einstellung meldet das Gateway "off" in seiner Sprache oder die Nummer.
+static bool circulationOff(JsonVariantConst water) {
+    JsonVariantConst mode = water["circmode"];
+    return mode.is<int>() ? mode.as<int>() == 0 : core::isOff(mode | "");
+}
+
 /// Welche Programme gibt es, und wie heißen sie?
 void ProgramJob::scan(core::EmsEspRestClient & client, uint32_t now) {
     JsonDocument filter;
@@ -199,6 +206,7 @@ void ProgramJob::scan(core::EmsEspRestClient & client, uint32_t now) {
     }
     filter["dhw"]["switchtime"]     = true;
     filter["dhw"]["circswitchtime"] = true;
+    filter["dhw"]["circmode"]       = true;
     const ApiStatus status          = client.readJson("/api/thermostat/values", filter, doc);
     scanAt_                         = now + (status == ApiStatus::Ok ? kScanMs : 5 * kRetryMs);
     if (status != ApiStatus::Ok) {
@@ -220,7 +228,13 @@ void ProgramJob::scan(core::EmsEspRestClient & client, uint32_t now) {
         found |= static_cast<uint32_t>(values["switchtime2"].is<const char *>()) << (index + 1);
     }
     found |= static_cast<uint32_t>(doc["dhw"]["switchtime"].is<const char *>()) << 16;
-    found |= static_cast<uint32_t>(doc["dhw"]["circswitchtime"].is<const char *>()) << 17;
+    if (doc["dhw"]["circswitchtime"].is<const char *>() && !circulationOff(doc["dhw"])) {
+        // Auch der Wärmeerzeuger kann die Pumpe abschalten. Fehlt seine Antwort, bleibt das Programm sichtbar.
+        filter.clear();
+        filter["dhw"]["circmode"] = true;
+        const bool off            = client.readJson("/api/boiler/values", filter, doc) == ApiStatus::Ok && circulationOff(doc["dhw"]);
+        found |= static_cast<uint32_t>(!off) << 17;
+    }
     Lock lock(mutex_);
     available_ = found;
     first_     = first;
