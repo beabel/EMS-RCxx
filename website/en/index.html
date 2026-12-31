@@ -27,6 +27,7 @@
 <li><a href="#rotate">Rotate the screen</a></li>
 <li><a href="#simulation">Try it without a gateway</a></li>
 <li><a href="#operate">Using the 2.8-inch display</a></li>
+<li><a href="#menulevels">Menu levels compared</a></li>
 <li><a href="#large">Using the 5-inch display</a></li>
 <li><a href="#schedule">Change the schedule</a></li>
 <li><a href="#room-sensor">Room sensor</a></li>
@@ -47,6 +48,7 @@
 </ul>
 <p>The display asks the gateway what your system has and shows only that. Two systems can therefore look different. All pictures here show a made-up system.</p>
 <div class="note warn"><p><strong>Changes on the display take effect on your heating immediately.</strong> To try things out, use the <a href="#simulation">simulation</a>. See <a href="#tested">What has been tested</a> for what was checked on a real system.</p><p>So far only the firmware for the 2.8-inch display runs on a real device. The 5-inch devices have only been tested on a PC.</p></div>
+<div class="note"><p>This guide and the live demo show the development state. Anything marked <span class="dev">Dev</span> is not in the stable version yet. You can try it in the demo or with the development version, see <a href="#update">Update the firmware</a>.</p></div>
 </section>
 
 <section id="how-it-works">
@@ -171,7 +173,7 @@
 <h3 id="menulevels">Menu levels compared</h3>
 <p>The “Menu level” decides what the display shows and what can be changed on it. Set it under “More” &gt; “Menu level” or in the browser under “Device”. What appears depends on the thermostat.</p>
 <div class="table"><table>
-<thead><tr><th></th><th>Minimal</th><th>Standard</th><th>Advanced</th><th>Expert</th></tr></thead>
+<thead><tr><th></th><th>Minimal <span class="dev">Dev</span></th><th>Standard</th><th>Advanced</th><th>Expert</th></tr></thead>
 <tbody>
 <tr><td>Meant for</td><td>rented rooms, guests</td><td>everyday use</td><td>fine-tuning</td><td>setup, service</td></tr>
 <tr><td>Target temperature</td><td>only until the next switching point</td><td>yes</td><td>yes</td><td>yes</td></tr>
@@ -187,9 +189,10 @@
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/minimal.png" width="320" height="240" alt="“Minimal” only has this page. The button heats up the hot water once." loading="lazy"></div><figcaption>“Minimal” only has this page. The button heats up the hot water once.</figcaption></figure>
 </div>
-<div class="note warn"><p><strong>There is no way back from “Minimal” on the display.</strong> You can then only change it <a href="#browser">in the browser</a> under “Device”. Write down the address and password first, the display shows both when you switch it on. Also set an expert PIN: only with it can you still reach the WiFi settings on the display if the WiFi ever fails.</p></div>
+<div class="note warn"><p><span class="dev">Dev</span> <strong>There is no way back from “Minimal” on the display.</strong> You can then only change it <a href="#browser">in the browser</a> under “Device”. Write down the address and password first, the display shows both when you switch it on. Also set an expert PIN: only with it can you still reach the WiFi settings on the display if the WiFi ever fails.</p></div>
 <h3>Standby</h3>
 <p>“More” &gt; “Standby” sets how long the display waits, “In standby” what it shows then: screen off or a dimmed clock in four brightness levels. The first touch only wakes the display and triggers nothing.</p>
+<p><span class="dev">Dev</span> Clock and temperatures move to another place every minute so that they shine through less afterwards.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/ruhebild.png" width="320" height="240" alt="Dimmed clock with room and outdoor temperature." loading="lazy"></div><figcaption>Dimmed clock with room and outdoor temperature.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/ruhebild_stoerung.png" width="320" height="240" alt="A fault or a missing connection is shown below." loading="lazy"></div><figcaption>A fault or a missing connection is shown below.</figcaption></figure>
@@ -212,7 +215,8 @@
 
 <section id="schedule">
 <h2>Change the schedule</h2>
-<p>Tap the bar for the day on the home page. Or open “Heating” &gt; “Schedule”, on 5 inches inside the heating circuit. Hot water and circulation are under “Water”. If circulation is set to “Off”, its schedule is not shown.</p>
+<p>Tap the bar for the day on the home page. Or open “Heating” &gt; “Schedule”, on 5 inches inside the heating circuit. Hot water and circulation are under “Water”.</p>
+<p><span class="dev">Dev</span> If circulation is set to “Off”, its schedule is not shown.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/woche.png" width="320" height="240" alt="Identical days share one row. Tap it to open them." loading="lazy"></div><figcaption>Identical days share one row. Tap it to open them.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/tage.png" width="320" height="240" alt="Select and deselect days at the top. Every change applies to all bright days." loading="lazy"></div><figcaption>Select and deselect days at the top. Every change applies to all bright days.</figcaption></figure>

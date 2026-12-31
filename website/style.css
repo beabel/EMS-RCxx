@@ -68,6 +68,9 @@ main li { margin: 0.35rem 0; }
 .note p { margin: 0; }
 .note p + p { margin-top: 0.5rem; }
 
+/* Gibt es erst in der Entwicklungsversion. Mit dem nächsten stabilen Release entfernen. */
+.dev { display: inline-block; padding: 0 0.45em; border-radius: 4px; background: var(--accent); color: var(--ground); font-size: 0.78rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+
 .shots { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.5rem 0; align-items: flex-start; }
 figure { margin: 0; }
 .small { width: 342px; max-width: 100%; }

@@ -27,6 +27,7 @@
 <li><a href="#drehen">Bild drehen</a></li>
 <li><a href="#simulation">Ohne Gateway ausprobieren</a></li>
 <li><a href="#bedienen">Bedienen am 2,8-Zoll-Display</a></li>
+<li><a href="#menuetiefen">Menü-Tiefen im Vergleich</a></li>
 <li><a href="#gross">Bedienen am 5-Zoll-Display</a></li>
 <li><a href="#zeitprogramm">Zeitprogramm ändern</a></li>
 <li><a href="#raumsensor">Raumsensor</a></li>
@@ -47,6 +48,7 @@
 </ul>
 <p>Das Display fragt das Gateway, was es an deiner Anlage gibt, und zeigt nur das. Zwei Anlagen können deshalb unterschiedlich aussehen. Alle Bilder hier zeigen eine erfundene Anlage.</p>
 <div class="note warn"><p><strong>Änderungen am Display wirken sofort auf deine Heizung.</strong> Zum Ausprobieren gibt es die <a href="#simulation">Simulation</a>. Was an einer echten Anlage geprüft ist, steht unter <a href="#erprobt">Was schon erprobt ist</a>.</p><p>Auf echten Geräten läuft bisher nur die Firmware für das 2,8-Zoll-Display. Die 5-Zoll-Geräte sind nur am PC getestet.</p></div>
+<div class="note"><p>Diese Anleitung und die Live-Demo zeigen den Entwicklungsstand. Was mit <span class="dev">Dev</span> markiert ist, fehlt in der stabilen Version noch. Ausprobieren kannst du es in der Demo oder mit der Entwicklungsversion, siehe <a href="#update">Firmware aktualisieren</a>.</p></div>
 </section>
 
 <section id="funktionsweise">
@@ -171,7 +173,7 @@
 <h3 id="menuetiefen">Menü-Tiefen im Vergleich</h3>
 <p>Die „Menü-Tiefe“ bestimmt, was das Display zeigt und was sich dort ändern lässt. Du stellst sie unter „Mehr“ &gt; „Menü-Tiefe“ ein oder im Browser unter „Gerät“. Was davon erscheint, hängt am Regler.</p>
 <div class="table"><table>
-<thead><tr><th></th><th>Minimal</th><th>Standard</th><th>Erweitert</th><th>Fachmann</th></tr></thead>
+<thead><tr><th></th><th>Minimal <span class="dev">Dev</span></th><th>Standard</th><th>Erweitert</th><th>Fachmann</th></tr></thead>
 <tbody>
 <tr><td>Gedacht für</td><td>vermietete Räume, Gäste</td><td>Alltag</td><td>genaueres Einstellen</td><td>Einrichtung, Service</td></tr>
 <tr><td>Wunschtemperatur</td><td>nur bis zum nächsten Schaltpunkt</td><td>ja</td><td>ja</td><td>ja</td></tr>
@@ -187,9 +189,10 @@
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/minimal.png" width="320" height="240" alt="„Minimal“ hat nur diese Seite. Der Knopf heizt das Warmwasser einmal auf." loading="lazy"></div><figcaption>„Minimal“ hat nur diese Seite. Der Knopf heizt das Warmwasser einmal auf.</figcaption></figure>
 </div>
-<div class="note warn"><p><strong>Aus „Minimal“ führt am Display kein Weg zurück.</strong> Umstellen kannst du es dann nur <a href="#browser">im Browser</a> unter „Gerät“. Notiere dir vorher Adresse und Passwort, das Display zeigt beides beim Einschalten. Vergib auch eine Fachmann-PIN: Nur mit ihr kommst du am Display noch zum WLAN, falls es einmal ausfällt.</p></div>
+<div class="note warn"><p><span class="dev">Dev</span> <strong>Aus „Minimal“ führt am Display kein Weg zurück.</strong> Umstellen kannst du es dann nur <a href="#browser">im Browser</a> unter „Gerät“. Notiere dir vorher Adresse und Passwort, das Display zeigt beides beim Einschalten. Vergib auch eine Fachmann-PIN: Nur mit ihr kommst du am Display noch zum WLAN, falls es einmal ausfällt.</p></div>
 <h3>Ruhezustand</h3>
 <p>Unter „Mehr“ &gt; „Ruhezustand“ stellst du ein, nach welcher Zeit das Display ruht, unter „Im Ruhezustand“, was es dann zeigt: Bildschirm aus oder eine gedimmte Uhr in vier Helligkeiten. Die erste Berührung weckt das Display nur und löst nichts aus.</p>
+<p><span class="dev">Dev</span> Uhr und Temperaturen stehen jede Minute an einer anderen Stelle, damit sie danach weniger durchscheinen.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/ruhebild.png" width="320" height="240" alt="Gedimmte Uhr mit Raum- und Außentemperatur." loading="lazy"></div><figcaption>Gedimmte Uhr mit Raum- und Außentemperatur.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/ruhebild_stoerung.png" width="320" height="240" alt="Liegt eine Störung an oder fehlt die Verbindung, steht das darunter." loading="lazy"></div><figcaption>Liegt eine Störung an oder fehlt die Verbindung, steht das darunter.</figcaption></figure>
@@ -212,7 +215,8 @@
 
 <section id="zeitprogramm">
 <h2>Zeitprogramm ändern</h2>
-<p>Tippe auf der Startseite auf die Tagesleiste. Oder öffne „Heizung“ &gt; „Zeitprogramm“, bei 5 Zoll im Heizkreis. Warmwasser und Zirkulation findest du unter „Wasser“. Steht die Zirkulation auf „Aus“, fehlt ihr Zeitprogramm.</p>
+<p>Tippe auf der Startseite auf die Tagesleiste. Oder öffne „Heizung“ &gt; „Zeitprogramm“, bei 5 Zoll im Heizkreis. Warmwasser und Zirkulation findest du unter „Wasser“.</p>
+<p><span class="dev">Dev</span> Steht die Zirkulation auf „Aus“, fehlt ihr Zeitprogramm.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/woche.png" width="320" height="240" alt="Gleiche Tage stehen in einer Zeile. Antippen öffnet sie." loading="lazy"></div><figcaption>Gleiche Tage stehen in einer Zeile. Antippen öffnet sie.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/tage.png" width="320" height="240" alt="Oben wählst du die Tage an und ab. Jede Änderung gilt für alle hellen Tage." loading="lazy"></div><figcaption>Oben wählst du die Tage an und ab. Jede Änderung gilt für alle hellen Tage.</figcaption></figure>

@@ -23,7 +23,6 @@ void buildClock(lv_obj_t * standby) {
     lv_obj_t * fault = label(standby, "", color::kText, m.title);
     lv_label_set_long_mode(fault, LV_LABEL_LONG_MODE_WRAP);
     lv_obj_set_width(fault, width);
-    lv_obj_set_style_text_align(fault, LV_TEXT_ALIGN_CENTER, 0);
 }
 
 /// Was stundenlang an einer Stelle steht, bleibt auf dem Display danach schwach sichtbar. Darum steht jede Minute alles woanders.
@@ -35,6 +34,7 @@ void wander(lv_obj_t * standby) {
     const lv_flex_align_t     x        = across[(place + place / 3) % 3];
     if (lv_obj_get_style_flex_main_place(standby, LV_PART_MAIN) != y || lv_obj_get_style_flex_cross_place(standby, LV_PART_MAIN) != x) {
         lv_obj_set_flex_align(standby, y, x, x);
+        lv_obj_set_style_text_align(standby, x == LV_FLEX_ALIGN_START ? LV_TEXT_ALIGN_LEFT : x == LV_FLEX_ALIGN_END ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER, 0);
     }
 }
 
