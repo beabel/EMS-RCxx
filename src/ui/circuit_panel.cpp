@@ -76,8 +76,9 @@ Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant)
 float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own) {
     float measured = NAN;
     // Meldet das Display seinen Sensor an die Heizung, käme derselbe Wert von dort bis zu anderthalb Minuten später zurück.
-    char       use[32];
-    const bool reports = sensorUse(use, sizeof(use)) == app::SensorUse::Heating;
+    // Während der Prüfung meldete ein RC300 außerdem einige Sekunden lang 40 °C.
+    const app::SensorUse use     = services().remote ? services().remote->use() : app::SensorUse::Display;
+    const bool           reports = use == app::SensorUse::Heating || use == app::SensorUse::Checking;
     if ((reports || std::isnan(values.room)) && services().sensor && hc == services().settings.load().circuit) {
         measured = services().sensor->state(lv_tick_get()).temperature;
     }
