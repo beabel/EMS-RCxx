@@ -8,6 +8,6 @@ wait 3000
 expect kein Warmwasser
 shot kein_warmwasser
 back
-tap Urlaub
+tap Heizung
 wait 3000
-expect Urlaubsbetrieb
+absent Urlaubsbetrieb

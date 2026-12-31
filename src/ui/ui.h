@@ -84,7 +84,6 @@ constexpr const char * kCool     = "\uf2dc";
 constexpr const char * kPhone    = "\uf3cf";
 constexpr const char * kRemote   = "\uf519";
 constexpr const char * kDelete   = "\uf55a";
-constexpr const char * kHoliday  = "\uf5c1";
 } // namespace icon
 
 /// Maße je Displaygröße. Seiten rechnen nur damit, nie mit festen Bildschirmbreiten.
@@ -140,7 +139,7 @@ void goHome();
 void rebuild();
 
 /// Bereiche in der Leiste großer Displays
-enum class Section : uint8_t { Overview, HotWater, Holiday, Plant, More };
+enum class Section : uint8_t { Overview, HotWater, Plant, More };
 bool openSection(Section section); ///< false, solange die Seite noch speichert
 Section section();
 bool    railVisible();
@@ -287,7 +286,6 @@ Page * makeEditor(const app::Item & item, size_t index, app::List list); ///< nu
 Page * makeNumberPage(const app::Item & item, app::List list, std::function<void(float)> save, float step = 0);
 /// Zeitprogramm bearbeiten. list bleibt solange offen, damit die Seite darunter nicht neu lädt.
 Page * makeProgramPage(app::ProgramId id, app::List list);
-Page * makeDateRangePage(const app::Item & item, app::List list);
 Page * makeKeyboardPage(const char * title, const char * text, size_t maxLength, bool secret, std::function<void(const char *)> done);
 Page * makePinPage(const char * title, std::function<bool(const char *)> done); ///< done liefert false bei falscher PIN
 Page * makeConfirmPage(const char * title, const char * text, const char * action, std::function<void()> done, uint32_t color = color::kHeat);

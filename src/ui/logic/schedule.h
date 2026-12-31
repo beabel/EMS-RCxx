@@ -1,8 +1,6 @@
 /**
  * @file schedule.h
- * Texte rund um Zeitprogramme und Datumsbereiche. Ohne LVGL.
- *
- * Quelle: parse_holiday in thermostat.cpp (3.10.0-dev.41).
+ * Texte rund um Zeitprogramme und Datum. Ohne LVGL.
  */
 #pragma once
 
@@ -41,8 +39,6 @@ struct Date {
 uint8_t daysInMonth(uint8_t month, uint16_t year);
 Date    dateFromTime(uint32_t localTime);
 Date    addDays(Date date, int days);
-bool    parseDateRange(const char * text, Date & from, Date & to); ///< "24.12.2026-02.01.2027"
-void    formatDateRange(const Date & from, const Date & to, char * out, size_t size); ///< für das Gateway
 
 /// Datum zum Anzeigen. In pattern stehen d, m, Y und y (zweistellig) für die Zahlen, alles andere bleibt.
 void formatDate(const Date & date, const char * pattern, char * out, size_t size);

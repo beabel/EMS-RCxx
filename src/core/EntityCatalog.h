@@ -36,8 +36,8 @@ using EntityKnown = bool (*)(const char * name, const char * value, void * conte
 /// jeweils nur das erste. Deshalb wird jeder Kreis einzeln gelesen und mit den vorhandenen Werten abgeglichen.
 /// Was in der Liste fehlt, wird einzeln nachgelesen.
 ///
-/// Daraus entsteht, was das Display anzeigt und ändern lässt: alles, was "writable" ist, auch Urlaub und
-/// Zeitprogramme, auf jedem Heizkreis, den dieses Display verwaltet. Das Fernthermostat spielt dafür keine Rolle, es liefert nur den Messwert.
+/// Daraus entsteht, was das Display anzeigt und ändern lässt: alles, was "writable" ist, auch
+/// Zeitprogramme, ohne Urlaub (heating_service_impl.cpp), auf jedem Heizkreis, den dieses Display verwaltet. Das Fernthermostat spielt dafür keine Rolle, es liefert nur den Messwert.
 [[nodiscard]] ApiStatus readEntities(EmsEspRestClient & client, const char * device, EntityHandler handler, void * context, EntityKnown known = nullptr);
 
 /// Wie readEntities(), aber nur für einen Kreis, z. B. "hc2" oder "dhw". Für das kleine Display.

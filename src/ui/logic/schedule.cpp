@@ -161,29 +161,6 @@ Date dateFromTime(uint32_t localTime) {
     return addDays({1, 1, 1970}, static_cast<int>(localTime / 86400));
 }
 
-bool parseDateRange(const char * text, Date & from, Date & to) {
-    unsigned long part[6]; // Tag, Monat, Jahr zweimal. Ohne sscanf, das allein kostet rund 9 KB Flash
-    for (size_t i = 0; i < 6; i++) {
-        char * end;
-        part[i] = strtoul(text, &end, 10);
-        if (end == text || part[i] > 9999 || (i < 5 && (*end == '\0' || !strchr(i == 2 ? "-+" : ".", *end)))) {
-            return false;
-        }
-        text = end + 1;
-    }
-    const auto [d1, m1, y1, d2, m2, y2] = part;
-    if (m1 < 1 || m1 > 12 || m2 < 1 || m2 > 12 || y1 < 2000 || y2 < 2000 || d1 < 1 || d2 < 1 || d1 > daysInMonth(m1, y1) || d2 > daysInMonth(m2, y2)) {
-        return false; // leerer Eintrag des Reglers, z. B. "00.00.2000-00.00.2000"
-    }
-    from = {static_cast<uint8_t>(d1), static_cast<uint8_t>(m1), static_cast<uint16_t>(y1)};
-    to   = {static_cast<uint8_t>(d2), static_cast<uint8_t>(m2), static_cast<uint16_t>(y2)};
-    return true;
-}
-
-void formatDateRange(const Date & from, const Date & to, char * out, size_t size) {
-    snprintf(out, size, "%02u.%02u.%04u-%02u.%02u.%04u", from.day, from.month, from.year, to.day, to.month, to.year);
-}
-
 void formatDate(const Date & date, const char * pattern, char * out, size_t size) {
     size_t length = 0;
     out[0]        = '\0';

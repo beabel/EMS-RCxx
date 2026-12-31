@@ -78,13 +78,6 @@ void test_remote_values_belong_to_the_remote_page() {
     }
 }
 
-void test_holiday_settings_are_visible_for_everyone() {
-    TEST_ASSERT_TRUE(isVisible(make("absent", "", core::EntityType::Boolean), Standard));
-    TEST_ASSERT_TRUE(isVisible(make("hc1.vacations3", "", core::EntityType::Text), Standard));
-    TEST_ASSERT_TRUE(editorFor(make("hc1.holidays", "", core::EntityType::Text)) == Editor::DateRange);
-    TEST_ASSERT_FALSE(isVisible(make("hc1.tempautotemp", ""), Standard)); // ohne Wert meist ohne Funktion
-}
-
 void test_ranges_are_narrowed_to_sensible_values() {
     const Range room = rangeFor(withRange(make("hc1.seltemp", "21", core::EntityType::Number, "°C"), 0, 127));
     TEST_ASSERT_EQUAL_FLOAT(5, room.low);
@@ -125,9 +118,7 @@ void test_values_are_readable() {
     expectValue("02:00 Uhr", make("dhw.disinfecttime", "120", core::EntityType::Number, "min"));
     expectValue("An", make("dhw.onetime", "an", core::EntityType::Boolean));
     expectValue("Auto", make("hc1.mode", "auto", core::EntityType::Enum));
-    expectValue("unbekannt", make("absent", "", core::EntityType::Boolean));
-    expectValue("24.12. bis 01.01.27", make("hc1.holidays", "24.12.2026-01.01.2027", core::EntityType::Text));
-    expectValue("keine", make("hc1.holidays", "00.00.2000-00.00.2000", core::EntityType::Text));
+    expectValue("unbekannt", make("damping", "", core::EntityType::Boolean));
 }
 
 void test_hot_water_state_and_switch_have_different_names() {
@@ -200,7 +191,6 @@ void test_language_changes_texts_and_formats() {
     expectValue("21.5 °C", make("hc1.seltemp", "21.5", core::EntityType::Number, "°C"));
     expectValue("02:00", make("dhw.disinfecttime", "120", core::EntityType::Number, "min"));
     expectValue("On", make("dhw.onetime", "an", core::EntityType::Boolean)); // Gateway deutsch, Display englisch
-    expectValue("24/12 to 01/01/27", make("hc1.holidays", "24.12.2026-01.01.2027", core::EntityType::Text));
     expectValue("Manuell", make("hc1.mode", "manuell", core::EntityType::Enum)); // Auswahltexte bleiben, wie das Gateway sie nennt
     TEST_ASSERT_EQUAL_STRING("Comfort", modeName("comfort"));
     setLanguage("");
@@ -255,7 +245,6 @@ void test_dates_follow_the_pattern() {
 void test_labels_lose_the_circuit_prefix() {
     expectLabel("Betriebsart", "hc2.mode", "HK2 Betriebsart");
     expectLabel("Übernahme", "hc2.x", "HK2 übernahme");
-    expectLabel("Abwesend", "absent", "Abwesend");
 }
 
 // --- Zeitprogramme ---
@@ -292,21 +281,6 @@ void test_dates_cross_month_and_year() {
     date = dateFromTime(1798502400); // 29.12.2026
     TEST_ASSERT_EQUAL(29, date.day);
     TEST_ASSERT_EQUAL(2026, date.year);
-}
-
-void test_date_range_round_trip() {
-    Date from;
-    Date to;
-    char text[24];
-    TEST_ASSERT_TRUE(parseDateRange("24.12.2026-02.01.2027", from, to));
-    formatDateRange(from, to, text, sizeof(text));
-    TEST_ASSERT_EQUAL_STRING("24.12.2026-02.01.2027", text);
-    TEST_ASSERT_FALSE(parseDateRange("31.02.2027-01.03.2027", from, to));
-    TEST_ASSERT_FALSE(parseDateRange("", from, to));
-    TEST_ASSERT_TRUE(parseDateRange("24.12.2026+02.01.2027", from, to));
-    for (const char * wrong : {"00.00.2000-00.00.2000", "24.12.2026", "24.12.2026-02.01", "24.12.2026 02.01.2027", "a.b.c-d.e.f"}) {
-        TEST_ASSERT_FALSE_MESSAGE(parseDateRange(wrong, from, to), wrong);
-    }
 }
 
 // --- Wochenprogramm ---
@@ -441,14 +415,14 @@ core::SystemInfo plantWith(std::initializer_list<const char *> devices, uint8_t 
 void test_view_offers_only_what_the_plant_has() {
     const app::Settings all;
     TEST_ASSERT_EQUAL(0, visibleParts(plantWith({}, 0), false, all));
-    TEST_ASSERT_EQUAL(PartGenerator | PartSystem | PartHoliday, availableParts(plantWith({"boiler", "thermostat"}, 1), false));
+    TEST_ASSERT_EQUAL(PartGenerator | PartSystem, availableParts(plantWith({"boiler", "thermostat"}, 1), false));
     TEST_ASSERT_EQUAL(PartGenerator | PartHotWater | PartCirculation, availableParts(plantWith({"heatpump"}, 0), true));
     TEST_ASSERT_EQUAL(PartSolar | PartSystem, availableParts(plantWith({"solar", "mixer", "gateway"}, 0), false));
 }
 
 void test_view_shows_new_devices_by_itself() {
     app::Settings settings;
-    settings.hiddenParts    = PartHoliday;
+    settings.hiddenParts    = PartHotWater;
     settings.hiddenCircuits = 0b0010;
     TEST_ASSERT_EQUAL(PartGenerator | PartSystem, visibleParts(plantWith({"boiler", "thermostat"}, 0b0011), false, settings));
     TEST_ASSERT_EQUAL(PartGenerator | PartSystem | PartSolar, visibleParts(plantWith({"boiler", "thermostat", "solar"}, 0b0011), false, settings));
@@ -558,7 +532,6 @@ int main() {
     RUN_TEST(test_unknown_entities_stay_reachable);
     RUN_TEST(test_read_only_entities_are_never_editable);
     RUN_TEST(test_remote_values_belong_to_the_remote_page);
-    RUN_TEST(test_holiday_settings_are_visible_for_everyone);
     RUN_TEST(test_ranges_are_narrowed_to_sensible_values);
     RUN_TEST(test_contradicting_range_falls_back_to_gateway);
     RUN_TEST(test_off_value_differs_between_controllers);
@@ -573,7 +546,6 @@ int main() {
     RUN_TEST(test_labels_lose_the_circuit_prefix);
     RUN_TEST(test_days_and_periods_are_named);
     RUN_TEST(test_dates_cross_month_and_year);
-    RUN_TEST(test_date_range_round_trip);
     RUN_TEST(test_program_line_names_the_running_section);
     RUN_TEST(test_program_line_says_how_long_a_change_lasts);
     RUN_TEST(test_week_program_is_read_from_the_gateway);

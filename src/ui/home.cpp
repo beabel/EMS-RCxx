@@ -93,7 +93,7 @@ void HomePage::build(lv_obj_t * root) {
         const char * icon;
         const char * text;
         uint32_t     color;
-    } items[] = {{icon::kFire, tr(Text::Heating), color::kHeat}, {icon::kWater, tr(Text::HotWater), color::kWater}, {icon::kHoliday, tr(Text::Holiday), color::kGood}, {icon::kSettings, tr(Text::More), color::kMuted}};
+    } items[] = {{icon::kFire, tr(Text::Heating), color::kHeat}, {icon::kWater, tr(Text::HotWater), color::kWater}, {icon::kSettings, tr(Text::More), color::kMuted}};
     lv_obj_t * row = bar(root);
     lv_obj_set_size(row, width - 2 * m.pad, tiles);
     lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, -m.pad);
@@ -115,8 +115,6 @@ void HomePage::build(lv_obj_t * root) {
                     return push(makeEntityListPage(app::List::Circuit, tr(Text::Heating)));
                 case 1:
                     return push(makeEntityListPage(app::List::HotWater, tr(Text::WarmWater)));
-                case 2:
-                    return push(makeEntityListPage(app::List::Holiday, tr(Text::Holiday)));
                 default:
                     return push(makeSettingsPage());
                 }

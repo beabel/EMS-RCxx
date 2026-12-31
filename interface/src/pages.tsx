@@ -53,7 +53,7 @@ function PlantOverview({ overview, status, settings, degree }: { overview: Overv
               </div>
               <dl>
                 <Row label={t('mode')}>{circuit.mode || t('unknown')}</Row>
-                {circuit.vacation && <Row label={t('part_4')}>{yesNo(true)}</Row>}
+                {circuit.vacation && <Row label={t('vacation')}>{yesNo(true)}</Row>}
                 {own && <SensorRow sensor={status.sensor} />}
               </dl>
             </Card>

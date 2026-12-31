@@ -35,15 +35,13 @@ Create the test entities in the gateway with storage **RAM**.
 
 ## What the display can manage
 
-Everything the gateway reports as an entity and marks as writeable can be shown and changed, on every heating circuit and for domestic hot water (DHW). This includes vacations, holidays and time programs. `EntityCatalog` reads this at runtime, there is no fixed list per controller. If the gateway reports no writeable vacation entity for a controller, the display cannot offer one either.
+Everything the gateway reports as an entity and marks as writeable can be shown and changed, on every heating circuit and for domestic hot water (DHW). This includes time programs. `EntityCatalog` reads this at runtime, there is no fixed list per controller. `HeatingServiceImpl` leaves out vacation and absence: many controllers do not accept them through the gateway, or only without feedback.
 
 If there are several devices of one type, such as a controller and room units or three mixer modules, the gateway names only the first matching device in its lists. `readEntities()` therefore reads every circuit separately, compares the result with the existing values and fetches what is missing one by one. For a single circuit there is `readCircuitEntities()`.
 
 Some settings are writeable but have no value yet, for example `absent` on the RC300. They are reported with an empty `value`. The user interface then shows "unknown" and not "off". Option texts come in the language of the gateway, so never compare them with fixed texts in the code.
 
-The small 2.8" display is an exception. With `-DDEVICE_ROLE_SINGLE_ZONE_RC2XX=1` it only changes the one heating circuit assigned to it with `assignCircuit()`, plus DHW (`dhw`) and vacations. The client rejects other heating circuits and boiler settings with `OutsideCircuit`. It may read everything.
-
-`thermostat/absent` and `thermostat/vacations` do not belong to any heating circuit and may affect the whole system. `isSystemWideHoliday()` recognises them, and the user interface must point this out. Their effect has not been checked on a real system yet.
+The small 2.8" display is an exception. With `-DDEVICE_ROLE_SINGLE_ZONE_RC2XX=1` it only changes the one heating circuit assigned to it with `assignCircuit()`, plus DHW (`dhw`). The client rejects other heating circuits and boiler settings with `OutsideCircuit`. It may read everything.
 
 The remote thermostat does not restrict any of this. It is only the way in which the sensor reading reaches the controller.
 

@@ -99,6 +99,7 @@ bool NvsSettingsStore::begin() {
         for (const auto & number : kNumbers) {
             nvs_get_u8(nvs_, number.key, &(current_.*number.field));
         }
+        current_.hiddenParts &= static_cast<uint8_t>(~4); // früher Urlaub, sonst stünde dort noch "Auswahl"
         for (const auto & offset : kOffsets) {
             int32_t thousandths;
             if (nvs_get_i32(nvs_, offset.key, &thousandths) == ESP_OK) {

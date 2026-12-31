@@ -13,9 +13,6 @@ Part partOf(const char * device) {
 
 uint8_t availableParts(const core::SystemInfo & info, bool hotWater) {
     uint8_t parts = hotWater ? PartHotWater | PartCirculation : 0;
-    if (info.hasDevice("thermostat")) {
-        parts |= PartHoliday;
-    }
     for (const char * device : {"boiler", "heatpump", "heatsource", "solar", "thermostat", "mixer", "water", "ventilation", "pool"}) {
         if (info.hasDevice(device)) {
             parts |= partOf(device);

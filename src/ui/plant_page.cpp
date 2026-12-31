@@ -234,8 +234,6 @@ class ViewPage : public RowsPage {
             return tr(Text::WarmWater);
         case PartCirculation:
             return tr(Text::Circulation);
-        case PartHoliday:
-            return tr(Text::Holiday);
         case PartGenerator:
             return heatPump_ ? tr(Text::HeatPump) : tr(Text::Generator);
         case PartSolar:

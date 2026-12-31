@@ -17,12 +17,12 @@ namespace ui {
 enum Part : uint8_t {
     PartHotWater    = 1,
     PartCirculation = 2,
-    PartHoliday     = 4,
+    // 4 war Urlaub und bleibt frei, die Bits sind auf den Displays gespeichert.
     PartGenerator   = 8, ///< Kessel oder Wärmepumpe
     PartSolar       = 16,
     PartSystem      = 32, ///< Regler, Mischer, Lüftung, Pool
 };
-constexpr uint8_t kPartCount = 6;
+constexpr uint8_t kPartCount = 6; ///< Bits samt dem freien
 
 /// hotWater: Ob es Warmwasser gibt, steht nicht in der Geräteliste, sondern zeigt sich erst an den Werten.
 uint8_t availableParts(const core::SystemInfo & info, bool hotWater);

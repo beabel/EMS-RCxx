@@ -158,12 +158,6 @@ bool isRequestAllowed(WritePolicy policy, HttpMethod method, const char * path) 
     return false;
 }
 
-bool isSystemWideHoliday(const char * path) {
-    string_view  s[kMaxSegments];
-    const size_t count = splitPath(path, s);
-    return count == 2 && s[0] == "thermostat" && (s[1] == "absent" || s[1] == "vacations");
-}
-
 bool isInSingleCircuitScope(const char * path, uint8_t hc) {
     string_view  s[kMaxSegments];
     const size_t count = splitPath(path, s);
@@ -174,7 +168,7 @@ bool isInSingleCircuitScope(const char * path, uint8_t hc) {
         const bool heatingCircuit = s[1].substr(0, 2) == "hc";
         return heatingCircuit ? s[1][2] == '0' + hc : s[1].substr(0, 3) == "dhw";
     }
-    return isSystemWideHoliday(path);
+    return false;
 }
 
 bool isTestStorage(const char * storage) {

@@ -358,9 +358,6 @@ bool openSection(Section section) {
     case Section::HotWater:
         push(makeEntityListPage(app::List::HotWater, tr(Text::WarmWater)));
         break;
-    case Section::Holiday:
-        push(makeEntityListPage(app::List::Holiday, tr(Text::Holiday)));
-        break;
     case Section::Plant:
         push(makePlantPage());
         break;

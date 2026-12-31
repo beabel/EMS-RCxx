@@ -103,13 +103,6 @@ class EntityListPage : public RowsPage {
         }
     }
 
-    void note(char * out, size_t size) override {
-        out[0] = '\0';
-        if (list_ == app::List::Holiday && systemWide_) {
-            snprintf(out, size, "%s", kLarge ? tr(Text::WholePlant) : tr(Text::WholePlantMaybe));
-        }
-    }
-
     void emptyText(char * out, size_t size) override {
         const app::Link link = services().heating.link();
         const char *    text;
@@ -119,8 +112,6 @@ class EntityListPage : public RowsPage {
             text = tr(Text::ListFailed);
         } else if (state_ != app::ListState::Ready) {
             text = tr(Text::ListLoading);
-        } else if (list_ == app::List::Holiday) {
-            text = tr(Text::ListNoHoliday);
         } else if (list_ == app::List::HotWater) {
             text = tr(Text::ListNoWater);
         } else {
@@ -304,7 +295,6 @@ class EntityListPage : public RowsPage {
         const app::Settings   settings = services().settings.load();
         app::Item             item;
         count_      = 0;
-        systemWide_ = false;
         for (size_t i = 0; i < heating.listSize() && count_ < kMaxEntries; i++) {
             if (!heating.item(i, item)) {
                 continue;
@@ -322,7 +312,6 @@ class EntityListPage : public RowsPage {
             }
             perGroup[group]++;
             entries_[count_++] = static_cast<Index>(i);
-            systemWide_ |= item.writable && strncmp(item.name, "hc", 2) != 0 && strncmp(item.name, "dhw", 3) != 0;
         }
         groups_     = 0;
         groupCount_ = 0;
@@ -379,7 +368,6 @@ class EntityListPage : public RowsPage {
     uint8_t        tab_      = 0; ///< gewähltes Thema auf großen Displays
     uint16_t       count_    = 0;
     bool           showGroups_ = false;
-    bool           systemWide_ = false;
     uint64_t       repeated_   = 0; ///< Bit je Eintrag: ein zweites Gerät meldet denselben Namen
     Index          entries_[kMaxEntries];
 };

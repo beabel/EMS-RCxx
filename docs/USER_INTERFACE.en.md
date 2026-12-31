@@ -9,19 +9,19 @@ The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the 
 | Page | Contents |
 | --- | --- |
 | Main page | room temperature and selected room temperature, state, fault, access to the other pages |
-| Heizung, Wasser, Urlaub (heating, hot water, vacation) | everything the gateway reports for the heating circuit, domestic hot water (DHW) and vacations |
+| Heizung, Wasser (heating, hot water) | everything the gateway reports for the heating circuit and domestic hot water (DHW), except vacations |
 | Mehr (more) | heating curve, readings, menu depth, language, brightness, standby, rotate screen, room sensor, phone, WiFi and gateway, time server, system, installer PIN, reset |
 | System | versions, connection and values of the display, see [Connection, system and update](#connection-system-and-update) |
 | Einrichtung (setup) | appears on first start after the choice of language: on the phone or directly on the display |
 
 ## Pages on 800×480
 
-The bar on the left always shows the sections Start (home), Wasser (hot water), Urlaub (vacation), Anlage (system) and Mehr (more). A section only appears if the heating system has it and it has not been deselected.
+The bar on the left always shows the sections Start (home), Wasser (hot water), Anlage (system) and Mehr (more). A section only appears if the heating system has it and it has not been deselected.
 
 | Page | Contents |
 | --- | --- |
 | Start (home) | all heating circuits with room temperature, selected room temperature, operating mode and program of the day: up to four per page. Below them hot water, heat generator and solar |
-| Heizkreis, Wasser, Urlaub (heating circuit, hot water, vacation) | topics on the left, entries on the right |
+| Heizkreis, Wasser (heating circuit, hot water) | topics on the left, entries on the right |
 | Zeitprogramm (time program) | the whole week as bars, next to it the heating periods of the selected days |
 | Anlage (system) | readings of the boiler or heat pump, solar and controls. Tapping opens all values |
 | Verlauf (history) | curves over 24 hours or 7 days: the system (outside, flow, hot water, collector) or one heating circuit (room, selected temperature) |
@@ -70,7 +70,7 @@ On 320×240 the state of WiFi and gateway is shown at the top right of the main 
 - EMS-ESP reports faults only as a code, for example `A01(816)`. Tapping it explains common codes and what to do. The explanations are based on the service manuals for Logamatic EMS and EMS plus. The assignment is in `src/ui/logic/fault.cpp`. For unknown codes the display refers to the manual of the appliance.
 - The display records the history curves itself, one mean value every 10 minutes. They are kept in RAM (40 KB) and start again after a restart.
 - After the waiting time ("Standby", 5 minutes by default) the screen turns off or shows a dimmed clock ("In standby", 5 to 40 % brightness, off by default). The clock also shows room and outdoor temperature and, if there is one, the fault or the missing connection. Without a connection only the temperature of the display's own room sensor remains. The standby screen is never brighter than normal operation. The first touch only wakes the display. On the 5" displays the room the display hangs in counts.
-- A vacation period cannot be deleted through the gateway. „Beenden“ (end) therefore moves it into the past.
+- Vacation and absence are set on the controller, the display does not offer them. While a vacation is running, the home page shows „Urlaub, Programm ruht“ (vacation, program paused) if the controller reports it.
 - After the PIN has been entered, the installer level stays open for five minutes without operation. After five wrong entries it is locked for one minute.
 - If a changed target temperature only applies until the next switching point, a ✕ stands in front of it. Tapping it cancels the change and the schedule applies again. This is available for RC300, RC310 and related controllers. For the RC35 it is not established how to cancel the temperature.
 - "Heating now" applies to the circuit shown: it requests heat (`targetflowtemp`) and the heat source is running. If it requests none, it says "Circuit is idle". If the controller does not report this, and on the overview of the 5" displays, it says "Heat source is on".

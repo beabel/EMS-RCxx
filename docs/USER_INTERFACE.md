@@ -9,19 +9,19 @@ Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutze
 | Seite | Inhalt |
 | --- | --- |
 | Hauptseite | Raum- und Wunschtemperatur, Zustand, Störung, Sprung zu den übrigen Seiten |
-| Heizung, Wasser, Urlaub | alles, was das Gateway für den Heizkreis, das Warmwasser und den Urlaub meldet |
+| Heizung, Wasser | alles, was das Gateway für den Heizkreis und das Warmwasser meldet, ohne Urlaub |
 | Mehr | Heizkurve, Messwerte, Menü-Tiefe, Sprache, Helligkeit, Ruhezustand, Bild drehen, Raumsensor, Handy, WLAN und Gateway, Zeitserver, System, Fachmann-PIN, Zurücksetzen |
 | System | Versionen, Verbindung und Werte des Displays, siehe [Verbindung, System und Update](#verbindung-system-und-update) |
 | Einrichtung | erscheint beim ersten Start nach der Wahl der Sprache: am Handy oder direkt am Display |
 
 ## Seiten auf 800×480
 
-Links steht immer die Leiste mit den Bereichen Start, Wasser, Urlaub, Anlage und Mehr. Ein Bereich erscheint nur, wenn die Anlage ihn hat und er nicht abgewählt ist.
+Links steht immer die Leiste mit den Bereichen Start, Wasser, Anlage und Mehr. Ein Bereich erscheint nur, wenn die Anlage ihn hat und er nicht abgewählt ist.
 
 | Seite | Inhalt |
 | --- | --- |
 | Start | alle Heizkreise mit Raum- und Wunschtemperatur, Betriebsart und Tagesprogramm: bis zu vier je Seite. Darunter Warmwasser, Wärmeerzeuger und Solar |
-| Heizkreis, Wasser, Urlaub | Themen links, Einträge rechts |
+| Heizkreis, Wasser | Themen links, Einträge rechts |
 | Zeitprogramm | die ganze Woche als Leisten, daneben die Heizzeiten der gewählten Tage |
 | Anlage | Messwerte von Kessel oder Wärmepumpe, Solar und Regelung. Antippen öffnet alle Werte |
 | Verlauf | Kurven über 24 Stunden oder 7 Tage: Anlage (Außen, Vorlauf, Warmwasser, Kollektor) oder ein Heizkreis (Raum, Wunsch) |
@@ -70,7 +70,7 @@ Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptsei
 - Störungen meldet EMS-ESP nur als Code, zum Beispiel `A01(816)`. Antippen erklärt häufige Codes und was zu tun ist. Grundlage sind die Servicehandbücher zu Logamatic EMS und EMS plus. Die Zuordnung steht in `src/ui/logic/fault.cpp`. Unbekannte Codes verweisen auf die Anleitung des Geräts.
 - Die Verlaufskurven zeichnet das Display selbst auf, je 10 Minuten ein Mittelwert. Sie liegen im RAM (40 KB) und beginnen nach einem Neustart von vorn.
 - Nach der Wartezeit („Ruhezustand“, ab Werk 5 Minuten) geht der Bildschirm aus oder zeigt gedimmt die Uhr („Im Ruhezustand“, 5 bis 40 % Helligkeit, ab Werk aus). Die Uhr zeigt dazu Raum- und Außentemperatur und, falls vorhanden, die Störung oder die fehlende Verbindung. Ohne Verbindung bleibt nur die Temperatur eines eigenen Raumsensors stehen. Heller als im Betrieb wird das Ruhebild nie. Die erste Berührung weckt nur. Auf den 5"-Displays zählt der Raum, in dem das Display hängt.
-- Ein Urlaubszeitraum lässt sich über das Gateway nicht löschen. „Beenden“ setzt ihn deshalb in die Vergangenheit.
+- Urlaub und Abwesenheit stellt man am Regler ein, das Display bietet sie nicht an. Läuft ein Urlaub, zeigt die Startseite „Urlaub, Programm ruht“, wenn der Regler das meldet.
 - Die Fachmann-Ebene bleibt nach der PIN fünf Minuten ohne Bedienung offen. Nach fünf falschen Eingaben ist sie eine Minute gesperrt.
 - Gilt eine geänderte Wunschtemperatur nur bis zum nächsten Schaltpunkt, steht ein ✕ davor. Tippen darauf hebt sie auf, dann gilt wieder das Zeitprogramm. Das gibt es bei RC300, RC310 und verwandten Reglern. Beim RC35 ist nicht belegt, wie sich die Temperatur aufheben lässt.
 - „Heizt gerade“ gilt für den angezeigten Heizkreis: Er fordert Wärme an (`targetflowtemp`) und der Wärmeerzeuger heizt. Fordert er keine an, steht dort „Heizkreis ruht“. Meldet der Regler das nicht, und auf der Übersicht der 5"-Displays, steht „Wärmeerzeuger heizt“.

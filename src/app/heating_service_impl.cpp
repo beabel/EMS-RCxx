@@ -83,6 +83,8 @@ uint8_t circuitOf(const char * name) {
     return name[0] == 'h' && name[1] == 'c' && name[2] >= '1' && name[2] <= '9' && name[3] == '.' ? static_cast<uint8_t>(name[2] - '0') : 0;
 }
 
+/// Urlaub bietet das Display nicht an: Viele Regler nehmen ihn über das Gateway nicht oder nur ohne Rückmeldung an.
+/// Läuft er am Regler, zeigt die Startseite trotzdem, dass das Programm ruht (HomeValues::vacation).
 bool isHoliday(const char * name) {
     for (const char * word : {"holiday", "vacation", "vacreduce", "absent"}) {
         if (strstr(name, word)) {
@@ -869,9 +871,6 @@ bool HeatingServiceImpl::listSource(List list, uint8_t step, Source & out) const
         return step == 0 && buildCircuit_[0] != '\0';
     case List::HotWater:
         return pick(kHotWater, sizeof(kHotWater) / sizeof(kHotWater[0]));
-    case List::Holiday:
-        out = {"thermostat", nullptr};
-        return step == 0 && found_.hasDevice("thermostat");
     case List::Info:
         return pick(kInfo, sizeof(kInfo) / sizeof(kInfo[0]));
     case List::Generator:
@@ -893,14 +892,15 @@ static bool isUnwanted(const ListTarget & target, const char * name) {
     if (hc != 0 && !target.client.managesCircuit(hc)) {
         return true;
     }
+    if (isHoliday(name)) {
+        return true;
+    }
     const bool hotWater = !strncmp(name, "dhw", 3);
     switch (target.list) {
-    case List::Holiday:
-        return !isHoliday(name);
     case List::Generator:
         return hotWater; // steht unter Warmwasser
-    case List::System: // Heizkreise, Warmwasser und Urlaub haben eigene Listen
-        return !strcmp(target.device, "thermostat") && (hc != 0 || hotWater || isHoliday(name));
+    case List::System: // Heizkreise und Warmwasser haben eigene Listen
+        return !strcmp(target.device, "thermostat") && (hc != 0 || hotWater);
     default:
         return false;
     }

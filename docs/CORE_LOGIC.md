@@ -35,15 +35,13 @@ Lege die Testentitäten im Gateway mit Speicherort **RAM** an.
 
 ## Was das Display verwalten kann
 
-Angezeigt und änderbar ist alles, was das Gateway als Entität meldet und als änderbar kennzeichnet, auf jedem Heizkreis und beim Warmwasser. Dazu gehören Urlaub, Feiertage und Zeitprogramme. `EntityCatalog` liest das zur Laufzeit aus, es gibt keine feste Liste je Regler. Meldet das Gateway für einen Regler keine änderbare Urlaubs-Entität, kann auch das Display keine anbieten.
+Angezeigt und änderbar ist alles, was das Gateway als Entität meldet und als änderbar kennzeichnet, auf jedem Heizkreis und beim Warmwasser. Dazu gehören Zeitprogramme. `EntityCatalog` liest das zur Laufzeit aus, es gibt keine feste Liste je Regler. Urlaub und Abwesenheit lässt `HeatingServiceImpl` weg: Viele Regler nehmen sie über das Gateway nicht oder nur ohne Rückmeldung an.
 
 Gibt es mehrere Geräte eines Typs, etwa Regler und Raumgeräte oder drei Mischermodule, nennt das Gateway in seinen Listen nur das erste passende Gerät. `readEntities()` liest deshalb jeden Kreis einzeln, vergleicht mit den vorhandenen Werten und holt Fehlendes einzeln nach. Für nur einen Kreis gibt es `readCircuitEntities()`.
 
 Manche Einstellungen sind änderbar, haben aber noch keinen Wert, beim RC300 zum Beispiel `absent`. Sie werden mit leerem `value` gemeldet. Die Oberfläche zeigt dann "unbekannt" und nicht "aus". Auswahltexte kommen in der Sprache des Gateways, also nie im Code mit festen Texten vergleichen.
 
-Ausnahme ist das kleine 2,8"-Display. Mit `-DDEVICE_ROLE_SINGLE_ZONE_RC2XX=1` ändert es nur den einen Heizkreis, der ihm mit `assignCircuit()` zugewiesen ist, dazu Warmwasser (`dhw`) und Urlaub. Andere Heizkreise und Kesseleinstellungen lehnt der Client mit `OutsideCircuit` ab. Lesen darf es alles.
-
-`thermostat/absent` und `thermostat/vacations` gehören zu keinem Heizkreis und können die ganze Anlage betreffen. `isSystemWideHoliday()` erkennt sie, die Oberfläche muss darauf hinweisen. Ihre Wirkung ist an einer echten Anlage noch ungeprüft.
+Ausnahme ist das kleine 2,8"-Display. Mit `-DDEVICE_ROLE_SINGLE_ZONE_RC2XX=1` ändert es nur den einen Heizkreis, der ihm mit `assignCircuit()` zugewiesen ist, dazu Warmwasser (`dhw`). Andere Heizkreise und Kesseleinstellungen lehnt der Client mit `OutsideCircuit` ab. Lesen darf es alles.
 
 Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Messwert des Sensors zum Regler kommt.
 

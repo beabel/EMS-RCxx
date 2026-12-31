@@ -96,7 +96,6 @@ enum class List : uint8_t {
     None,
     Circuit,
     HotWater,
-    Holiday,
     Info,      ///< Messwerte aller Geräte
     Generator, ///< Kessel oder Wärmepumpe, ohne Warmwasser
     Solar,

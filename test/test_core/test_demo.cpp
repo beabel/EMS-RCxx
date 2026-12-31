@@ -82,7 +82,7 @@ void test_demo_lists_are_complete() {
     for (const char * language : {"de", "en"}) {
         Fixture f(true, language);
         f.heating.viewCircuit(2);
-        for (const List list : {List::Circuit, List::HotWater, List::Holiday, List::Info, List::Generator, List::Solar, List::System}) {
+        for (const List list : {List::Circuit, List::HotWater, List::Info, List::Generator, List::Solar, List::System}) {
             f.heating.openList(list);
             f.run(8000);
             TEST_ASSERT_EQUAL(ListState::Ready, f.heating.listState());

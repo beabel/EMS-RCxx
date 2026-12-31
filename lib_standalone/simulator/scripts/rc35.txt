@@ -1,13 +1,5 @@
 shot home_rc35
-tap Urlaub
-wait 3000
-expect Feiertage
-shot urlaub_rc35
-tap Urlaubstage
-shot urlaub_neu
-tap Speichern
-wait 1500
-back
+absent Urlaub
 level 1
 tap Heizung
 wait 3000

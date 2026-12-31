@@ -52,10 +52,4 @@ expect antwortet nicht mehr
 shot raumsensor_fehlt
 back
 back
-tap Urlaub
-wait 3000
-shot urlaub_ui800
-tap Urlaubstage
-shot urlaub_zeitraum
-tap Speichern
-wait 1500
+absent Urlaub

@@ -7,7 +7,7 @@ import { FirmwareCard } from './Firmware';
 import { t } from './i18n';
 
 /** Bits wie ui::Part im Display */
-const PARTS = [1, 2, 4, 8, 16, 32] as const;
+const PARTS = [1, 2, 8, 16, 32] as const;
 
 export interface PageProps {
   status: Status;

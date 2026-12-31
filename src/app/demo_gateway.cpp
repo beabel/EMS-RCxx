@@ -78,7 +78,6 @@ constexpr Entity kEntities[] = {
 
     text("thermostat", "errorcode", "Fehlercode", "error code", false),
     reading("thermostat", "dampedoutdoortemp", "Gedämpfte Außentemperatur", "damped outdoor temperature", "5.2", "°C"),
-    toggle("thermostat", "absent", "Abwesend", "absent"),
     number("thermostat", "hc.seltemp", "gewählte Raumtemperatur", "selected room temperature", "21", "°C", 5, 30),
     reading("thermostat", "hc.currtemp", "aktuelle Raumtemperatur", "current room temperature", "20", "°C"),
     reading("thermostat", "hc.airhumidity", "Luftfeuchte", "relative air humidity", "0", "%"),

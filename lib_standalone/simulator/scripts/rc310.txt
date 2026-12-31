@@ -44,13 +44,4 @@ tap Speichern
 wait 1500
 written boiler/dhw/seltemp=61
 back
-tap Urlaub
-wait 3000
-shot urlaub
-tap Abwesend
-expect ganze Anlage
-shot abwesend
-tap An
-wait 1500
-written thermostat/absent=1
-back
+absent Urlaub

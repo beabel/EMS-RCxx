@@ -25,7 +25,7 @@ struct Rule {
     Level level;
 };
 
-enum class Editor : uint8_t { None, Number, Choice, DateRange, Schedule, Text };
+enum class Editor : uint8_t { None, Number, Choice, Schedule, Text };
 
 struct Range {
     float low;

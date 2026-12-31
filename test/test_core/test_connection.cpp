@@ -390,13 +390,13 @@ void test_gateway_host_never_carries_a_path() {
     }
 }
 
-void test_list_circuit_hot_water_and_holiday() {
+void test_lists_leave_out_holidays() {
     Plant plant(core::WritePolicy::Production, true, 2);
     plant.service.openList(List::Circuit);
     TEST_ASSERT_TRUE(plant.service.listState() == ListState::Loading);
     plant.run(5000);
     TEST_ASSERT_TRUE(plant.service.listState() == ListState::Ready);
-    TEST_ASSERT_EQUAL(4, plant.service.listSize());
+    TEST_ASSERT_EQUAL(3, plant.service.listSize());
     const int mode = plant.find("thermostat", "hc2.mode");
     TEST_ASSERT_GREATER_OR_EQUAL(0, mode);
     Item item;
@@ -415,12 +415,7 @@ void test_list_circuit_hot_water_and_holiday() {
     plant.run(HeatingServiceImpl::kListMs * 2);
     TEST_ASSERT_EQUAL(revision, plant.service.listRevision()); // unverändert: Oberfläche muss nichts neu zeichnen
 
-    plant.service.openList(List::Holiday);
-    TEST_ASSERT_EQUAL(0, plant.service.listSize());
-    plant.run(5000);
-    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "absent"));
-    TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "hc2.vacationmode"));
-    TEST_ASSERT_EQUAL(2, plant.service.listSize()); // nicht hc1
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc2.vacationmode"));
 
     plant.service.openList(List::HotWater);
     plant.run(5000);
@@ -648,7 +643,7 @@ void test_large_display_lists() {
     plant.run(5000);
     TEST_ASSERT_TRUE(plant.service.listState() == ListState::Ready);
     TEST_ASSERT_GREATER_OR_EQUAL(0, plant.find("thermostat", "errorcode"));
-    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "absent")); // steht unter Urlaub
+    TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "absent"));
     TEST_ASSERT_EQUAL(-1, plant.find("thermostat", "hc1.mode"));
 }
 
@@ -886,7 +881,7 @@ void run_connection_tests() {
     RUN_TEST(test_gateway_without_boiler_or_thermostat);
     RUN_TEST(test_gateway_errors_and_recovery);
     RUN_TEST(test_gateway_host_never_carries_a_path);
-    RUN_TEST(test_list_circuit_hot_water_and_holiday);
+    RUN_TEST(test_lists_leave_out_holidays);
     RUN_TEST(test_large_display_reads_every_circuit_and_solar);
     RUN_TEST(test_small_display_reads_only_its_circuit);
     RUN_TEST(test_large_display_week_program_per_circuit);

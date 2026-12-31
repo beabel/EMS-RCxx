@@ -43,7 +43,7 @@ class EmsEspRestClient {
         : EmsEspRestClient(transport, apiKey, policy, singleCircuit, 0) {
     }
 
-    /// Weist einem Display für nur einen Heizkreis diesen Kreis zu, Warmwasser und Urlaub kommen dazu. Bis dahin kann es an der Heizung nichts ändern.
+    /// Weist einem Display für nur einen Heizkreis diesen Kreis zu, Warmwasser kommt dazu. Bis dahin kann es an der Heizung nichts ändern.
     /// Auf Displays für die ganze Anlage ohne Wirkung. Ein laufendes Fernthermostat vorher beenden und auf
     /// State::Off warten, sonst lässt es sich im alten Heizkreis nicht mehr abschalten.
     void assignCircuit(uint8_t hc) {

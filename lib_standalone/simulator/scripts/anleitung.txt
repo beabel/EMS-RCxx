@@ -23,10 +23,6 @@ tap Wasser
 wait 4000
 shot wasser
 back
-tap Urlaub
-wait 3000
-shot urlaub
-back
 at 160 130
 wait 3000
 shot woche

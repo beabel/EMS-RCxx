@@ -14,10 +14,6 @@ tap Wasser
 wait 4000
 shot sim_wasser
 back
-tap Urlaub
-wait 3000
-shot sim_urlaub
-back
 tap Heizung
 wait 3000
 shot sim_heizung

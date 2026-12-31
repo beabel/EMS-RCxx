@@ -45,7 +45,6 @@ constexpr NamedRule kRules[] = {
     {"daytemp4", Group::Temperatures, Advanced},
     {"nighttemp", Group::Temperatures, Advanced},
     {"heattemp", Group::Temperatures, Advanced},
-    {"holidaytemp", Group::Temperatures, Advanced},
     {"nofrosttemp", Group::Temperatures, Expert},
     {"offtemp", Group::Temperatures, Expert},
     {"settemp", Group::Temperatures, Advanced},
@@ -114,16 +113,9 @@ constexpr NamedRule kRules[] = {
     {"dailyheating", Group::Disinfection, Advanced},
     {"dailyheattime", Group::Disinfection, Advanced},
 
-    // Urlaub, alles für jeden erreichbar
-    {"absent", Group::Operation, Standard},
-    {"holidaymode", Group::Operation, Standard},
-    {"vacreducemode", Group::Operation, Advanced},
-    {"vacreducetemp", Group::Operation, Advanced},
-
     // Messwerte, die im Alltag helfen
     {"curtemp", Group::Values, Standard},
     {"charging", Group::Values, Standard},
-    {"vacationmode", Group::Values, Standard},
     {"currtemp", Group::Values, Advanced},
     {"modetype", Group::Values, Advanced},
     {"targetflowtemp", Group::Values, Advanced},
@@ -195,7 +187,7 @@ bool isTemperature(const app::Item & item) {
 
 bool isRoomTemperature(const app::Item & item) {
     constexpr const char * names[] = {"seltemp",   "comforttemp", "ecotemp",  "manualtemp",  "daytemp",      "daytemp2", "daytemp3",
-                                      "daytemp4",  "nighttemp",   "heattemp", "holidaytemp", "tempautotemp", "cooltemp", "redthreshold"};
+                                      "daytemp4",  "nighttemp",   "heattemp", "tempautotemp", "cooltemp", "redthreshold"};
     return !isHotWater(item) && isTemperature(item) && oneOf(entityKey(item), names);
 }
 
@@ -208,10 +200,6 @@ bool isHotWaterTemperature(const app::Item & item) {
 bool isClock(const app::Item & item) {
     constexpr const char * names[] = {"disinfecttime", "dailyheattime"};
     return oneOf(entityKey(item), names);
-}
-
-bool isDateRange(const char * key) {
-    return startsWith(key, "holidays") || startsWith(key, "vacations");
 }
 
 bool isSchedule(const char * key) {
@@ -252,9 +240,6 @@ const char * entityKey(const app::Item & item) {
 
 Rule classify(const app::Item & item) {
     const char * key = entityKey(item);
-    if (isDateRange(key)) {
-        return {Group::Operation, Standard};
-    }
     // "control" und die Werte dazu gehören der Fernbedienungs-Seite, sie sichert und stellt den Ausgangswert zurück.
     const bool reserved = !strcmp(key, "control") || !strcmp(key, "remotetemp") || !strcmp(key, "remotehum");
     for (const NamedRule & rule : kRules) {
@@ -272,19 +257,14 @@ bool isVisible(const app::Item & item, uint8_t level) {
     if (classify(item).level > level) {
         return false;
     }
-    // Ohne Wert ist eine Einstellung bei dieser Anlage meist ohne Funktion. Ausnahme: Urlaub, dort meldet zum
-    // Beispiel der RC300 für "absent" nie einen Wert.
-    const char * key = entityKey(item);
-    return item.value[0] != '\0' || (item.writable && (level >= Expert || !strcmp(key, "absent") || isDateRange(key)));
+    // Ohne Wert ist eine Einstellung bei dieser Anlage meist ohne Funktion.
+    return item.value[0] != '\0' || (item.writable && level >= Expert);
 }
 
 Editor editorFor(const app::Item & item) {
     const char * key = entityKey(item);
     if (!item.writable || classify(item).group == Group::Values) {
         return Editor::None;
-    }
-    if (isDateRange(key)) {
-        return Editor::DateRange;
     }
     if (isSchedule(key)) {
         return Editor::Schedule;
@@ -397,19 +377,7 @@ void formatLabel(const app::Item & item, char * out, size_t size) {
 void formatValue(const app::Item & item, char * out, size_t size) {
     float number;
     float off;
-    if (isDateRange(entityKey(item))) {
-        Date from;
-        Date to;
-        if (parseDateRange(item.value, from, to)) {
-            char first[12];
-            char last[16];
-            formatDate(from, tr(Text::FormatDateShort), first, sizeof(first));
-            formatDate(to, tr(Text::FormatDateYear), last, sizeof(last));
-            snprintf(out, size, tr(Text::Range), first, last);
-        } else {
-            snprintf(out, size, "%s", tr(Text::None));
-        }
-    } else if (editorFor(item) == Editor::Schedule) {
+    if (editorFor(item) == Editor::Schedule) {
         out[0] = '\0'; // Der Text zeigt nur einen Tag, die Seite dahinter alle.
     } else if (item.value[0] == '\0') {
         snprintf(out, size, "%s", tr(Text::Unknown));

@@ -399,7 +399,7 @@ void test_plant_offers_simulation_only_without_real_room_device() {
     assertWrites(rig, {"thermostat/hc2/control=RC100", "thermostat/hc2/remotetemp=21.5", "thermostat/hc2/remotetemp=-1", "thermostat/hc2/control=RC310"});
 }
 
-// Das Display simuliert ein Raumgerät in hc1 und verwaltet trotzdem alles, auch Urlaub und andere Heizkreise.
+// Das Display simuliert ein Raumgerät in hc1 und verwaltet trotzdem alles, auch andere Heizkreise.
 void test_remote_does_not_limit_what_can_be_changed() {
     Rig rig;
     TEST_ASSERT_TRUE(rig.remote.start(1, "RC100", 0) == RemoteResult::Ok);
@@ -458,11 +458,11 @@ void test_leftover_of_a_simulated_remote() {
     TEST_ASSERT_TRUE(result("157", "32.05", "-1", true) == RemoteResult::CircuitOccupied);    // echtes Raumgerät
 }
 
-// Das kleine Display verwaltet einen Heizkreis, Warmwasser und Urlaub. Lesen darf es alles, etwa die Außentemperatur.
+// Das kleine Display verwaltet einen Heizkreis und Warmwasser. Lesen darf es alles, etwa die Außentemperatur.
 void test_single_circuit_display() {
     MockEmsEspRestServer gateway;
     EmsEspRestClient     client(gateway, "test-key", WritePolicy::Production, true);
-    const char * const   others[] = {"/api/thermostat/hc1/seltemp", "/api/thermostat/hc3/mode", "/api/thermostat/hc1/holidays", "/api/thermostat/hc1/vacations",
+    const char * const   others[] = {"/api/thermostat/hc1/seltemp", "/api/thermostat/hc3/mode", "/api/thermostat/hc1/holidays", "/api/thermostat/absent", "/api/thermostat/vacations",
                                      "/api/thermostat/seltemp", "/api/boiler/absent", "/api/boiler/hs2/mode", "/api/boiler/ahs1/mode", "/api/boiler/heatingtemp", "/api/custom/hausautomation"};
     for (const char * path : others) {
         gateway.values[path + 5] = "0";
@@ -472,8 +472,7 @@ void test_single_circuit_display() {
 
     // Noch kein Heizkreis zugewiesen: gar nichts änderbar
     const char * const allowed[] = {"/api/thermostat/hc2/seltemp", "/api/thermostat/hc2/holidaymode", "/api/thermostat/dhw/mode",
-                                    "/api/thermostat/dhw/vacations", "/api/boiler/dhw/seltemp", "/api/boiler/dhw1/onetime",
-                                    "/api/thermostat/absent", "/api/thermostat/vacations"};
+                                    "/api/thermostat/dhw/vacations", "/api/boiler/dhw/seltemp", "/api/boiler/dhw1/onetime"};
     for (const char * entity : allowed) {
         gateway.values[entity + 5] = "0";
         TEST_ASSERT_TRUE_MESSAGE(client.writeNumber(entity, 1) == ApiStatus::OutsideCircuit, entity);
@@ -492,9 +491,7 @@ void test_single_circuit_display() {
     for (const char * entity : allowed) {
         TEST_ASSERT_TRUE_MESSAGE(client.writeNumber(entity, 1) == ApiStatus::Ok, entity);
     }
-    TEST_ASSERT_EQUAL(1 + 8, gateway.postCount());
-    TEST_ASSERT_TRUE(isSystemWideHoliday("/api/thermostat/absent"));
-    TEST_ASSERT_FALSE(isSystemWideHoliday("/api/thermostat/hc2/vacations"));
+    TEST_ASSERT_EQUAL(1 + 6, gateway.postCount());
     char text[8];
     TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc1/seltemp/value", text, sizeof(text)) == ApiStatus::Ok);
 }

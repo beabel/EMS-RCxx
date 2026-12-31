@@ -11,7 +11,7 @@
 #define TEST_SAFE_MODE 1
 #endif
 
-// Rolle des Boards: 1 = kleine Raum-Bedieneinheit für einen Heizkreis, Warmwasser und Urlaub (2,8"-Display)
+// Rolle des Boards: 1 = kleine Raum-Bedieneinheit für einen Heizkreis und Warmwasser (2,8"-Display)
 #ifndef DEVICE_ROLE_SINGLE_ZONE_RC2XX
 #define DEVICE_ROLE_SINGLE_ZONE_RC2XX 0
 #endif
@@ -39,12 +39,8 @@ constexpr WritePolicy kBuildWritePolicy = TEST_SAFE_MODE == 0   ? WritePolicy::P
 /// /api?device=...&data=... schreibt Werte.
 bool isRequestAllowed(WritePolicy policy, HttpMethod method, const char * path);
 
-/// Was ein Display für nur einen Heizkreis ändern darf: diesen Heizkreis, Warmwasser und Urlaub.
+/// Was ein Display für nur einen Heizkreis ändern darf: diesen Heizkreis und Warmwasser.
 bool isInSingleCircuitScope(const char * path, uint8_t hc);
-
-/// Urlaubseinstellungen ohne Heizkreis (thermostat/absent, thermostat/vacations). Sie können die ganze Anlage
-/// betreffen, die Oberfläche muss darauf hinweisen.
-bool isSystemWideHoliday(const char * path);
 
 /// Prüft den Speicherort einer Custom Entity ("ram", "nvs" oder "ems").
 /// Eine Entität mit "ems" schreibt auf den EMS-Bus, also in die echte Heizung, auch wenn sie test_* heißt.

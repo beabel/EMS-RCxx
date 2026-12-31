@@ -93,7 +93,6 @@ void rail(lv_obj_t * root) {
         uint8_t      needs; ///< einer dieser Teile muss sichtbar sein, 0 = immer
     } items[] = {{Section::Overview, icon::kHome, tr(Text::Overview), color::kHeat, 0},
                  {Section::HotWater, icon::kWater, tr(Text::HotWater), color::kWater, PartHotWater},
-                 {Section::Holiday, icon::kHoliday, tr(Text::Holiday), color::kGood, PartHoliday},
                  {Section::Plant, icon::kGauge, tr(Text::Plant), color::kWarning, PartGenerator | PartSolar | PartSystem},
                  {Section::More, icon::kSettings, tr(Text::More), color::kMuted, 0}};
     lv_obj_t * strip = box(root);
@@ -109,7 +108,7 @@ void rail(lv_obj_t * root) {
             continue;
         }
         lv_obj_t * key = card(strip);
-        lv_obj_set_size(key, LV_PCT(100), (hal::BOARD.height - kRailState - 6 * 6) / 5);
+        lv_obj_set_size(key, LV_PCT(100), (hal::BOARD.height - kRailState - 5 * 6) / 4);
         lv_obj_set_style_pad_all(key, 0, 0);
         if (item.section != section()) {
             lv_obj_set_style_bg_opa(key, LV_OPA_TRANSP, LV_STATE_DEFAULT);

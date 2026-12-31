@@ -41,10 +41,7 @@ tap Wasser
 wait 4000
 expect Zirkulation
 shot gross_wasser
-tap Urlaub
-wait 4000
-expect Abwesend
-shot gross_urlaub
+absent Urlaub
 tap Anlage
 wait 5000
 expect Pumpe (PS1)
