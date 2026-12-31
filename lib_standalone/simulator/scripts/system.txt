@@ -20,7 +20,7 @@ release dev 9.9.9-dev.2
 tap EMS
 wait 300
 expect EMS-RCxx
-expect 0.2.1
+expect 0.2.1-dev.1
 expect 3.10.0
 shot system1
 at 270 219
