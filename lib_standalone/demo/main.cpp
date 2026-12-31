@@ -23,6 +23,7 @@
 #include "simulator/plants.h"
 #include "simulator/services.h"
 #include "ui/app.h"
+#include "ui/ui.h"
 #include "version.h"
 #include "web/web_api.h"
 
@@ -298,6 +299,9 @@ EMSCRIPTEN_KEEPALIVE const app::Settings * demo_settings() {
 }
 EMSCRIPTEN_KEEPALIVE int demo_settings_size() {
     return sizeof(app::Settings);
+}
+EMSCRIPTEN_KEEPALIVE int demo_minimal() {
+    return ui::minimal();
 }
 /// Version der Firmware und Git-Stand, z. B. "0.2.0-dev.1, b771568"
 EMSCRIPTEN_KEEPALIVE const char * demo_version() {

@@ -479,6 +479,9 @@ void test_time_server_can_be_set_and_cleared() {
     f.get("/api/settings");
     TEST_ASSERT_NOT_EQUAL(std::string::npos, f.last.body.find(R"("timeServer":"fritz.box")"));
     TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"brightness":50})"));
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"menuLevel":3})")); // Minimal lässt sich nur hier zurückstellen
+    TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"menuLevel":0})"));
+    TEST_ASSERT_EQUAL(0, f.store.value.menuLevel);
     TEST_ASSERT_EQUAL_STRING("fritz.box", f.store.value.timeServer);
     TEST_ASSERT_EQUAL(200, f.post("/api/settings", R"({"timeServer":""})"));
     TEST_ASSERT_EQUAL_STRING("", f.store.value.timeServer);
@@ -507,7 +510,7 @@ void test_invalid_settings_change_nothing() {
         R"({"circuit":1,"temperatureOffset":5.1})",
         R"({"circuit":1,"temperatureOffset":null})",
         R"({"circuit":1,"humidityOffset":-21})",
-        R"({"circuit":1,"menuLevel":3})",
+        R"({"circuit":1,"menuLevel":4})",
         R"({"circuit":1,"brightness":0})",
         R"({"circuit":1,"standbyBrightness":101})",
         R"({"circuit":1,"pin":"12a4"})",

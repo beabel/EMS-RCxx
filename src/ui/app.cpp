@@ -36,6 +36,7 @@ uint8_t    brightness = 0;
 bool       flipped    = false;
 Section    shown      = Section::Overview;
 uint8_t    viewed     = 0;
+bool       reduced    = false; // Die Startseite ist für "Minimal" gebaut
 
 Page * top() {
     return stack.empty() ? nullptr : stack.back().get();
@@ -43,6 +44,11 @@ Page * top() {
 
 bool needsSetup(const app::Settings & s) {
     return !s.demo && (!s.wifiSsid[0] || !s.gatewayHost[0] || !s.gatewayKey[0]);
+}
+
+/// In der Einrichtung noch nicht, sonst käme niemand mehr hinein.
+bool isMinimal(const app::Settings & s) {
+    return s.menuLevel == Minimal && !needsSetup(s);
 }
 
 void showTop() {
@@ -92,6 +98,17 @@ void applyChange() {
         shown = Section::Overview;
     }
     showTop();
+}
+
+/// "Minimal" wurde ein- oder ausgeschaltet, meist im Browser. Was am Display gerade offen ist, darf dann nicht offen bleiben.
+void checkMinimal(const app::Settings & settings) {
+    if (isMinimal(settings) == reduced || !top()->leavable()) {
+        return;
+    }
+    reduced = !reduced;
+    incoming.clear();
+    stack.resize(1);
+    change = Change::Rebuild;
 }
 
 /// Zeitprogramme werden im Hintergrund gespeichert, auch wenn inzwischen eine andere Seite offen ist.
@@ -213,6 +230,7 @@ void begin(const Services & value) {
 
     setLanguage(copy.settings.load().language);
     flipped = copy.settings.load().flipped;
+    reduced = minimal();
 
     lv_obj_t * screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, lv_color_hex(color::kBackground), 0);
@@ -228,7 +246,7 @@ void begin(const Services & value) {
         if (kLanguageCount > 1 && !copy.settings.load().language[0]) {
             stack.emplace_back(makeLanguagePage());
         }
-    } else if (copy.updater && (copy.updater->state().checked || copy.updater->state().error != app::UpdateError::None)) {
+    } else if (!reduced && copy.updater && (copy.updater->state().checked || copy.updater->state().error != app::UpdateError::None)) {
         // Für Suche oder Installation hat das Display neu gestartet, jetzt fehlt noch das Ergebnis.
         stack.emplace_back(makeSystemPage());
         stack.emplace_back(makeUpdatePage(true));
@@ -279,6 +297,7 @@ void update() {
         }
         top()->tick();
     }
+    checkMinimal(settings);
     applyChange();
 }
 
@@ -290,12 +309,16 @@ PinGuard & pinGuard() {
     return guard;
 }
 
+bool minimal() {
+    return isMinimal(services().settings.load());
+}
+
 uint8_t level() {
     const app::Settings settings = services().settings.load();
     if (settings.menuLevel < Expert) {
         return settings.menuLevel;
     }
-    return guard.isUnlocked(settings.pin, lv_tick_get()) ? Expert : Advanced;
+    return settings.menuLevel == Expert && guard.isUnlocked(settings.pin, lv_tick_get()) ? Expert : Advanced;
 }
 
 bool saveSettings(const app::Settings & settings, bool reconnect) {
@@ -371,7 +394,8 @@ Section section() {
 }
 
 bool railVisible() {
-    return kLarge && !needsSetup(services().settings.load());
+    const app::Settings settings = services().settings.load();
+    return kLarge && !needsSetup(settings) && !isMinimal(settings);
 }
 
 void openCircuit(uint8_t hc) {

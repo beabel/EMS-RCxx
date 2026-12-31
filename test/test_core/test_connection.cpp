@@ -315,6 +315,8 @@ void test_gateway_home_values() {
     TEST_ASSERT_EQUAL_FLOAT(7.2f, home.outdoor);
     TEST_ASSERT_EQUAL_FLOAT(53.5f, home.hotWater);
     TEST_ASSERT_TRUE(std::isnan(home.humidity));
+    TEST_ASSERT_TRUE(plant.service.plant().canHeatOnce);
+    TEST_ASSERT_FALSE(plant.service.plant().heatingOnce);
     TEST_ASSERT_EQUAL_STRING("auto", home.mode);
     TEST_ASSERT_EQUAL_STRING("A11(3073)", home.fault);
     TEST_ASSERT_TRUE(home.heating);

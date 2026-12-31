@@ -20,6 +20,10 @@ struct Status {
 };
 Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant); ///< wholePlant: ohne Bezug auf einen Heizkreis
 
+/// Bei "Minimal" öffnet die Statuszeile nur die Erklärung einer Störung. Ohne WLAN ist auch der Browser nicht erreichbar,
+/// deshalb führt sie dann mit der Fachmann-PIN zur Einrichtung.
+void openMinimalStatus(app::Link link, const app::HomeValues & values);
+
 void formatDegrees(float value, char * out, size_t size); ///< "21,5°", bei NAN ein Strich
 void formatOutdoor(float value, char * out, size_t size); ///< "Außen 7,2°", bei NAN leer
 void formatLocalTime(uint32_t localTime, char * out, size_t size); ///< "17:10", bei nicht gestellter Uhr (0) leer
@@ -58,6 +62,7 @@ class CircuitPanel {
     void       buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height, bool tall);
     lv_obj_t * key(lv_obj_t * parent, const char * text, int direction);
     void       onTap(lv_obj_t * target, bool program);
+    bool       changeable() const;
     void       change(int direction);
     void       endTemporary();
     void       onEnd();
@@ -72,6 +77,7 @@ class CircuitPanel {
     app::WeekProgram      week_;
     bool                  hasWeek_ = false;
     uint32_t              drawn_   = 0; ///< Prüfsumme der gezeichneten Leiste
+    bool                  minimal_ = false; ///< siehe ui::minimal(), Stand beim Aufbau
     uint8_t               hc_      = 0;
     Shape                 shape_   = Shape::Wide;
     int32_t               unit_    = 0; ///< halbe Höhe der Leiste
@@ -88,6 +94,19 @@ class CircuitPanel {
     lv_obj_t * program_     = nullptr;
     lv_obj_t * until_       = nullptr;
     lv_obj_t * mode_        = nullptr;
+};
+
+/// Warmwasser bei "Minimal": Temperatur und ein Knopf für die Einmalladung. Bleibt verborgen, solange es keines gibt.
+class WaterBar {
+  public:
+    void build(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height);
+    void tick(float temperature, const app::PlantValues & plant);
+
+  private:
+    lv_obj_t * bar_     = nullptr;
+    lv_obj_t * value_   = nullptr;
+    lv_obj_t * caption_ = nullptr;
+    lv_obj_t * start_   = nullptr;
 };
 
 } // namespace ui

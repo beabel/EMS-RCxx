@@ -17,8 +17,8 @@ namespace ui {
 enum class Group : uint8_t { Operation, Temperatures, Schedule, Curve, Summer, Cooling, Circulation, Disinfection, Values, Other };
 constexpr uint8_t kGroupCount = 10;
 
-/// Menü-Tiefe, Zahlenwerte wie app::Settings::menuLevel
-enum Level : uint8_t { Standard = 0, Advanced = 1, Expert = 2 };
+/// Menü-Tiefe, Zahlenwerte wie app::Settings::menuLevel. Minimal kennt nur die Startseite und kam später dazu, daher die 3.
+enum Level : uint8_t { Standard = 0, Advanced = 1, Expert = 2, Minimal = 3 };
 
 struct Rule {
     Group group;

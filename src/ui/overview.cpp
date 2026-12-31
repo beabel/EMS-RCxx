@@ -66,6 +66,8 @@ class OverviewPage : public Page {
     uint8_t         page_            = 0;
     Tile            tiles_[kMaxTiles];
     uint8_t         tileCount_ = 0;
+    WaterBar        water_; ///< statt der Kacheln, nur bei "Minimal"
+    bool            minimal_ = false;
 
     lv_obj_t * clock_;
     lv_obj_t * date_;
@@ -94,6 +96,7 @@ void OverviewPage::build(lv_obj_t * root) {
     const Area      space = area();
     const int32_t   line  = lv_font_get_line_height(m.text);
     layout_               = readLayout();
+    minimal_              = minimal();
     page_                 = page_ < pages() ? page_ : 0;
     rail(root);
 
@@ -142,10 +145,14 @@ void OverviewPage::build(lv_obj_t * root) {
     tileCount_          = 0;
     shownCount_         = 0;
     const int32_t top   = m.header;
-    const uint8_t tiles = layout_.parts & (PartHotWater | PartGenerator | PartSolar);
+    const uint8_t tiles = layout_.parts & (minimal_ ? PartHotWater : PartHotWater | PartGenerator | PartSolar);
     int32_t       high  = space.height - top - m.pad;
     if (tiles) {
-        buildTiles(root);
+        if (minimal_) {
+            water_.build(root, space.x + m.pad, space.height - kTileHigh - m.pad, space.width - 2 * m.pad, kTileHigh);
+        } else {
+            buildTiles(root);
+        }
         high -= kTileHigh + m.pad;
     }
     if (layout_.circuits) {
@@ -180,7 +187,8 @@ void OverviewPage::buildCircuits(lv_obj_t * root, int32_t top, int32_t height) {
         lv_obj_t *    name = button(root, "", [](lv_event_t * e) { openCircuit(static_cast<OverviewPage *>(lv_event_get_user_data(e))->shown_[0]); }, this);
         char          text[32];
         circuitName(hc, text, sizeof(text));
-        lv_label_set_text_fmt(lv_obj_get_child(name, 0), "%s  %s", text, icon::kRight);
+        lv_label_set_text_fmt(lv_obj_get_child(name, 0), "%s  %s", text, minimal_ ? "" : icon::kRight);
+        lv_obj_set_clickable(name, !minimal_);
         lv_obj_set_pos(name, space.x + m.pad, top);
         lv_obj_set_size(name, space.width - 2 * m.pad, 44);
         const int32_t from = top + 44 + m.pad;
@@ -297,7 +305,9 @@ void OverviewPage::fillTile(Tile & tile, const app::PlantValues & plant, float h
 }
 
 void OverviewPage::openStatus() {
-    if (services().heating.link() != app::Link::Online) {
+    if (minimal_) {
+        openMinimalStatus(services().heating.link(), common_);
+    } else if (services().heating.link() != app::Link::Online) {
         push(makeSetupPage());
     } else if (common_.fault[0]) {
         push(makeFaultPage(common_.fault));
@@ -345,6 +355,9 @@ void OverviewPage::tick() {
     const app::PlantValues plant = heating.plant();
     for (uint8_t i = 0; i < tileCount_; i++) {
         fillTile(tiles_[i], plant, common_.hotWater);
+    }
+    if (minimal_ && layout_.parts & PartHotWater) {
+        water_.tick(common_.hotWater, plant);
     }
 }
 

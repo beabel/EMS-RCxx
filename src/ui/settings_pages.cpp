@@ -40,6 +40,30 @@ void choosePin() {
     }));
 }
 
+/// Danach führt am Display kein Weg zurück. Deshalb steht vorher da, wie es im Browser geht, und die PIN schützt die Wahl.
+void chooseMinimal() {
+    const app::NetworkState network  = services().network.state();
+    const app::Settings     settings = services().settings.load();
+    if (!network.connected) {
+        toast(tr(Text::MinimalNoWifi), color::kWarning);
+        return;
+    }
+    char      text[400];
+    const int used = snprintf(text, sizeof(text), tr(Text::MinimalNote), network.ip);
+    if (settings.webPassword[0]) {
+        snprintf(text + used, sizeof(text) - used, "\n%s", tr(Text::PhoneOwnPassword));
+    } else {
+        snprintf(text + used, sizeof(text) - used, "\n%s %s", tr(Text::PhonePassword), settings.setupCode);
+    }
+    push(makeConfirmPage(tr(Text::MenuLevel), text, tr(Text::LevelMinimal), [] {
+        app::Settings changed = services().settings.load();
+        changed.menuLevel     = Minimal;
+        if (saveSettings(changed)) {
+            pinGuard().lock();
+        }
+    }));
+}
+
 void chooseLevel() {
     const uint8_t current = level();
     auto * page = new OptionsPage(tr(Text::MenuLevel), tr(Text::MenuLevelNote), app::List::None, [](uint8_t index, const char *) {
@@ -51,14 +75,16 @@ void chooseLevel() {
             }
         };
         pop();
-        if (index == Expert) {
+        if (index == Minimal) {
+            withPin(chooseMinimal);
+        } else if (index == Expert) {
             withPin(store);
         } else {
             pinGuard().lock();
             store();
         }
     });
-    for (uint8_t i = 0; i < 3; i++) {
+    for (uint8_t i = Standard; i <= Minimal; i++) {
         page->add(tr(Text::LevelStandard, i), i == current);
     }
     push(page);

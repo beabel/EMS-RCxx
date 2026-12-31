@@ -58,6 +58,11 @@ shot update
 back
 back
 back
+level 3
+wait 1000
+shot minimal
+level 0
+wait 500
 # Ruhebild
 standby 10
 screenoff 1

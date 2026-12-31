@@ -52,6 +52,7 @@ A connected sensor is detected automatically. Pins and types are listed in [ROOM
 | --- | --- |
 | Gateway not reachable | Check the address. The display tries again every 5 to 30 seconds. |
 | Wrong API key | Enter it again. After a new address the display always asks for it. |
+| "More" is gone | The menu level is set to "Minimal". Switch back in the browser, see [MENU_LEVELS.en.md](MENU_LEVELS.en.md#minimal). |
 | WiFi is missing | After 3 minutes the display opens its own WiFi network again. |
 | New firmware is gone after a restart | It had not proved itself yet, see [firmware update](WEB_INTERFACE.en.md#firmware-update). |
 | Display restarts by itself | Look at the serial output at 115200 baud. The line "letzter Neustart" (last restart) names the reason, see [continuous operation](CONNECTION.en.md#continuous-operation). |

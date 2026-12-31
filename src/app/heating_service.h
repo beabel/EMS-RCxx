@@ -66,6 +66,8 @@ struct PlantValues {
     bool  hasHotWater    = false;
     float hotWaterTarget = NAN;
     bool  charging       = false; ///< Warmwasser wird gerade erwärmt
+    bool  canHeatOnce    = false; ///< Der Wärmeerzeuger kennt die Einmalladung ("dhw.onetime")
+    bool  heatingOnce    = false; ///< Eine Einmalladung läuft
     float flow           = NAN;   ///< Vorlauf am Wärmeerzeuger
     float pressure       = NAN;   ///< bar
     float collector      = NAN;   ///< Solarkollektor

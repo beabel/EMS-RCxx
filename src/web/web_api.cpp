@@ -860,7 +860,7 @@ int WebApi::writeSettings(JsonDocument & in, JsonDocument & out) {
         return fail(out, 400, "humidityOffset");
     }
 
-    if (!readInteger(in, "menuLevel", 0, 2, next.menuLevel) || !readInteger(in, "brightness", 10, 100, next.brightness)
+    if (!readInteger(in, "menuLevel", 0, 3, next.menuLevel) || !readInteger(in, "brightness", 10, 100, next.brightness)
         || !readInteger(in, "screenOffMinutes", 0, 60, next.screenOffMinutes)
         || !readInteger(in, "standbyBrightness", 0, 100, next.standbyBrightness)) {
         return fail(out, 400, "display");

@@ -695,13 +695,14 @@ void HeatingServiceImpl::pollHome(uint32_t now) {
     for (const char * value : {"heatingactive", "outdoortemp", "errorcode"}) {
         filter[value] = true;
     }
-    filter["dhw"]["curtemp"]  = true;
-    filter["dhw"]["curtemp2"] = true;
+    for (const char * value : {"curtemp", "curtemp2", "charging", "onetime"}) {
+        filter["dhw"][value] = true;
+    }
     if (!singleCircuit_) {
         for (const char * value : {"curflowtemp", "syspress"}) {
             filter[value] = true;
         }
-        for (const char * value : {"seltemp", "settemp", "charging"}) {
+        for (const char * value : {"seltemp", "settemp"}) {
             filter["dhw"][value] = true;
         }
     }
@@ -727,6 +728,8 @@ void HeatingServiceImpl::pollHome(uint32_t now) {
         plant.pressure       = doc["syspress"] | NAN;
         plant.hotWaterTarget = water["seltemp"] | (water["settemp"] | NAN);
         plant.charging       = isOn(water["charging"]);
+        plant.canHeatOnce    = !water["onetime"].isNull();
+        plant.heatingOnce    = isOn(water["onetime"]);
     }
     if (!singleCircuit_ && found_.hasDevice("solar")) {
         filter.clear();

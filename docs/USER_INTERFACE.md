@@ -4,6 +4,8 @@ Deutsch | [English](USER_INTERFACE.en.md)
 
 Die Oberfläche liegt in `src/ui/` und baut auf LVGL 9 auf. Beide Größen nutzen denselben Code: Das 2,8"-Display (320×240) zeigt einen Heizkreis, die 5"-Displays (800×480) verwalten die ganze Anlage. Die Maße stehen in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` unterscheidet die Aufgaben. Die Texte gibt es in 14 Sprachen, siehe [Sprachen](#sprachen).
 
+Was in welcher Menü-Tiefe zu sehen ist, vergleicht [MENU_LEVELS.md](MENU_LEVELS.md). In „Minimal“ gibt es nur die Startseite, `ui::minimal()` fragt das ab.
+
 ## Seiten auf 320×240
 
 | Seite | Inhalt |

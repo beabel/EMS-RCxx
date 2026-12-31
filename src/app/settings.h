@@ -33,7 +33,7 @@ struct Settings {
     float      humidityOffset    = 0;  ///< Prozentpunkte
 
     char    language[4]      = {}; ///< Sprache des Displays wie in locales/, z. B. "de". Leer = noch nicht gewählt
-    uint8_t menuLevel        = 0;  ///< 0 Standard, 1 Erweitert, 2 Fachmann
+    uint8_t menuLevel        = 0;  ///< 0 Standard, 1 Erweitert, 2 Fachmann, 3 Minimal
     char    pin[5]           = {}; ///< Fachmann-PIN, geheim wie wifiPassword. Leer = keine PIN
     uint8_t brightness       = 80; ///< %
     uint8_t screenOffMinutes = 5;  ///< 0 = nie

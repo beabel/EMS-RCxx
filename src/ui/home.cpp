@@ -48,6 +48,8 @@ class HomePage : public Page {
 
     app::HomeValues values_;
     CircuitPanel    panel_;
+    WaterBar        water_;
+    bool            minimal_ = false;
 
     lv_obj_t * clock_;
     lv_obj_t * name_;
@@ -68,7 +70,11 @@ void HomePage::build(lv_obj_t * root) {
     lv_obj_align(clock_, LV_ALIGN_TOP_LEFT, m.pad, m.pad);
     name_ = label(root, "", color::kMuted);
     lv_obj_align(name_, LV_ALIGN_TOP_MID, 0, m.pad);
-    lv_obj_align(connectionBadge(root, [](lv_event_t *) { push(makeSystemPage()); }), LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
+    lv_obj_align(connectionBadge(root, [](lv_event_t *) {
+        if (!minimal()) {
+            push(makeSystemPage());
+        }
+    }), LV_ALIGN_TOP_RIGHT, -m.pad, m.pad);
 
     const int32_t top    = line + 2 * m.pad;
     const int32_t status = line + 2 * m.pad;
@@ -88,6 +94,13 @@ void HomePage::build(lv_obj_t * root) {
     lv_obj_set_flex_grow(statusText_, 1);
     lv_obj_set_height(statusText_, line);
     outdoor_ = label(status_, "", color::kMuted);
+
+    minimal_ = minimal();
+    if (minimal_) {
+        water_.build(root, m.pad, high - m.pad - tiles, width - 2 * m.pad, tiles);
+        tick();
+        return;
+    }
 
     const struct {
         const char * icon;
@@ -127,7 +140,9 @@ void HomePage::build(lv_obj_t * root) {
 
 void HomePage::openStatus() {
     const app::Settings settings = services().settings.load();
-    if (services().heating.link() != app::Link::Online) {
+    if (minimal_) {
+        openMinimalStatus(services().heating.link(), values_);
+    } else if (services().heating.link() != app::Link::Online) {
         push(makeSetupPage());
     } else if (settings.circuit == 0) {
         push(makeCircuitPage());
@@ -166,6 +181,9 @@ void HomePage::tick() {
     panel_.tick(settings.circuit, link == app::Link::Online);
     formatOutdoor(status.normal ? values_.outdoor : NAN, text, sizeof(text));
     setText(outdoor_, text);
+    if (minimal_) {
+        water_.tick(values_.hotWater, heating.plant());
+    }
 }
 
 } // namespace

@@ -73,6 +73,14 @@ Status statusOf(app::Link link, const app::HomeValues & values, bool wholePlant)
     return {icon::kOk, color::kMuted, tr(Text::StatusIdle), true};
 }
 
+void openMinimalStatus(app::Link link, const app::HomeValues & values) {
+    if (values.fault[0]) {
+        push(makeFaultPage(values.fault));
+    } else if (link == app::Link::WifiFailed && services().settings.load().pin[0]) {
+        withPin([] { push(makeSetupPage()); });
+    }
+}
+
 float roomTemperature(uint8_t hc, const app::HomeValues & values, bool * own) {
     float measured = NAN;
     // Meldet das Display seinen Sensor an die Heizung, käme derselbe Wert von dort bis zu anderthalb Minuten später zurück.
@@ -93,10 +101,11 @@ int32_t CircuitPanel::programHeight() {
 }
 
 void CircuitPanel::build(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height, Shape shape, std::function<void()> tapped) {
-    shape_  = shape;
-    tapped_ = std::move(tapped);
-    name_   = nullptr;
-    drawn_  = 0;
+    shape_   = shape;
+    minimal_ = minimal();
+    tapped_  = std::move(tapped);
+    name_    = nullptr;
+    drawn_   = 0;
     if (!kLarge || shape == Shape::Wide) { // kleine Displays kennen nur diese Form
         buildWide(parent, x, y, width, height);
     } else {
@@ -114,6 +123,10 @@ lv_obj_t * CircuitPanel::key(lv_obj_t * parent, const char * text, int direction
 }
 
 void CircuitPanel::onTap(lv_obj_t * target, bool program) {
+    if (minimal_) {
+        lv_obj_set_clickable(target, false);
+        return;
+    }
     lv_obj_add_event_cb(
         target,
         program ? [](lv_event_t * e) {
@@ -263,7 +276,16 @@ void CircuitPanel::buildCard(lv_obj_t * parent, int32_t x, int32_t y, int32_t wi
     }
 }
 
+/// "Minimal" lässt nur vorübergehende Änderungen zu, keine dauerhaften.
+bool CircuitPanel::changeable() const {
+    return values_.roomTargetWritable && (!minimal_ || values_.untilNextPoint);
+}
+
 void CircuitPanel::change(int direction) {
+    if (values_.roomTargetWritable && !changeable()) {
+        toast(tr(Text::MinimalLocked), color::kWarning);
+        return;
+    }
     if (!values_.roomTargetWritable || (std::isnan(wanted_) && std::isnan(values_.roomTarget))) {
         toast(tr(Text::TargetLocked), color::kWarning);
         return;
@@ -375,7 +397,7 @@ void CircuitPanel::tick(uint8_t hc, bool online) {
         formatDegrees(target, text, sizeof(text));
     }
     setText(target_, text);
-    const lv_opa_t opacity = values_.roomTargetWritable ? LV_OPA_COVER : LV_OPA_30;
+    const lv_opa_t opacity = changeable() ? LV_OPA_COVER : LV_OPA_30;
     if (lv_obj_get_style_opa(plus_, LV_PART_MAIN) != opacity) {
         lv_obj_set_style_opa(plus_, opacity, 0);
         lv_obj_set_style_opa(minus_, opacity, 0);
@@ -485,6 +507,44 @@ void CircuitPanel::drawProgram(uint32_t time, bool resting, bool temporary) {
     lv_obj_set_pos(marker, now * width / 1440 - unit_ / 4, 0);
     lv_obj_set_style_bg_opa(marker, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(marker, lv_color_hex(color::kText), 0);
+}
+
+void WaterBar::build(lv_obj_t * parent, int32_t x, int32_t y, int32_t width, int32_t height) {
+    const Metrics & m = metrics();
+    bar_              = card(parent);
+    lv_obj_set_pos(bar_, x, y);
+    lv_obj_set_size(bar_, width, height);
+    lv_obj_set_clickable(bar_, false);
+    lv_obj_set_style_pad_ver(bar_, 0, 0);
+    lv_obj_set_flex_flow(bar_, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(bar_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(bar_, m.pad, 0);
+    label(bar_, icon::kWater, color::kWater, m.title);
+    value_   = label(bar_, "", color::kText, m.title);
+    caption_ = label(bar_, "", color::kMuted);
+    lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_set_flex_grow(caption_, 1);
+    lv_obj_set_height(caption_, lv_font_get_line_height(m.text));
+    start_ = button(bar_, tr(Text::WaterOnce), [](lv_event_t *) {
+        app::Item item{};
+        snprintf(item.device, sizeof(item.device), "boiler");
+        snprintf(item.name, sizeof(item.name), "dhw.onetime");
+        send(item, "1");
+    }, nullptr, color::kWater);
+    lv_obj_set_size(start_, LV_SIZE_CONTENT, height - m.pad);
+    lv_obj_set_style_pad_hor(start_, m.pad, 0);
+    lv_obj_set_hidden(bar_, true);
+}
+
+void WaterBar::tick(float temperature, const app::PlantValues & plant) {
+    char text[16];
+    formatDegrees(temperature, text, sizeof(text));
+    setText(value_, text);
+    const bool start = plant.canHeatOnce && !plant.heatingOnce;
+    const bool named = kLarge || !start; // neben dem Knopf ist auf kleinen Displays kein Platz, Symbol und Knopf sagen es auch
+    setText(caption_, !named ? "" : tr(plant.charging || plant.heatingOnce ? Text::WaterHeating : Text::WarmWater));
+    lv_obj_set_hidden(start_, !start);
+    lv_obj_set_hidden(bar_, !plant.hasHotWater);
 }
 
 } // namespace ui

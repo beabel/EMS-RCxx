@@ -52,6 +52,7 @@ Ein angeschlossener Sensor wird von selbst erkannt. Pins und Typen stehen in [RO
 | --- | --- |
 | Gateway nicht erreichbar | Adresse prüfen. Das Display versucht es alle 5 bis 30 Sekunden erneut. |
 | API-Key falsch | Neu eingeben. Nach einer neuen Adresse verlangt ihn das Display immer. |
+| Es gibt kein „Mehr“ mehr | Die Menü-Tiefe steht auf „Minimal“. Zurück geht es im Browser, siehe [MENU_LEVELS.md](MENU_LEVELS.md#minimal). |
 | WLAN fehlt | Nach 3 Minuten öffnet das Display wieder sein eigenes WLAN. |
 | Neue Firmware ist nach einem Neustart wieder weg | Sie hatte sich noch nicht bewährt, siehe [Firmware-Update](WEB_INTERFACE.md#firmware-update). |
 | Display startet von selbst neu | Serielle Ausgabe mit 115200 Baud ansehen. Die Zeile „letzter Neustart“ nennt den Grund, siehe [Dauerbetrieb](CONNECTION.md#dauerbetrieb). |

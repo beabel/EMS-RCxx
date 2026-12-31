@@ -327,9 +327,11 @@ function DisplayForm({ settings, save }: PageProps) {
     >
       <Select
         label={t('menuLevel')}
+        hint={level === 3 ? t('level3Hint') : undefined}
         value={level}
         onChange={(value) => setLevel(Number(value))}
         options={[
+          [3, t('level3')],
           [0, t('level0')],
           [1, t('level1')],
           [2, t('level2')]

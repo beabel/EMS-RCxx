@@ -148,6 +148,7 @@ uint8_t viewedCircuit();          ///< Heizkreis dieser Einstellungen, 0 = der d
 
 const Services & services();
 PinGuard &       pinGuard();
+bool             minimal(); ///< Menü-Tiefe "Minimal": nur die Startseite, zurück geht es im Browser
 uint8_t          level(); ///< Menü-Tiefe, die gerade gilt. Fachmann nur, solange die PIN eingegeben ist.
 bool             saveSettings(const app::Settings & settings, bool reconnect = false);
 

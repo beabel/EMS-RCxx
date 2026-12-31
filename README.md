@@ -40,7 +40,7 @@ Der Simulator liegt unter `.pio/build/<Umgebung>/program`.
 
 Einrichtung, Ausprobieren ohne Gateway und Hilfe bei Problemen stehen in [docs/SETUP_AND_USAGE.md](docs/SETUP_AND_USAGE.md).
 
-WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md), die Bedienung am Display [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md), die lernende Heizkurve [docs/HEAT_CURVE.md](docs/HEAT_CURVE.md).
+WLAN und Verbindung zum Gateway beschreibt [docs/CONNECTION.md](docs/CONNECTION.md), die Weboberfläche [docs/WEB_INTERFACE.md](docs/WEB_INTERFACE.md), die Bedienung am Display [docs/USER_INTERFACE.md](docs/USER_INTERFACE.md), den Unterschied der Menü-Tiefen [docs/MENU_LEVELS.md](docs/MENU_LEVELS.md), die lernende Heizkurve [docs/HEAT_CURVE.md](docs/HEAT_CURVE.md).
 
 ## Zugangsdaten
 

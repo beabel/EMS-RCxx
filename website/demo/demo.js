@@ -16,6 +16,7 @@
       setup: 'Ersteinrichtung zeigen',
       deviceTitle: 'Display',
       deviceHint: 'Mit Maus oder Finger bedienen wie den Touchscreen. In der Ersteinrichtung gilt jedes WLAN-Passwort ab 8 Zeichen und jeder API-Key, bitte keine echten.',
+      minimalHint: 'Unter „Mehr“ > „Menü-Tiefe“ gibt es „Minimal“, zum Beispiel für vermietete Räume. Ab dann lässt sich das Display nur noch in der Weboberfläche zurückstellen: hier auf der Seite unter „Gerät“ > „Umfang der Menüs am Display“.',
       connectionHint: 'WLAN-Symbol und „EMS“ (das Gateway) zeigen die Verbindung: beim 5-Zoll-Display unten links, beim 2,8-Zoll-Display oben rechts auf der Startseite. Probiere es oben mit „WLAN“ und „Gateway getrennt“ aus.',
       sensorHint: 'Der Raumsensor zeigt zuerst nur an. Unter „Mehr“ > „Raumsensor“ kannst du ihn auch für die Heizung nutzen, bei der ersten Anlage am besten in Heizkreis 3, dort misst sonst niemand.',
       licenses: 'Lizenzen',
@@ -54,6 +55,7 @@
       setup: 'Show first-time setup',
       deviceTitle: 'Display',
       deviceHint: 'Use your mouse or finger like on the touchscreen. The first-time setup accepts any Wi-Fi password with 8 or more characters and any API key, please do not use real ones.',
+      minimalHint: '“More” > “Menu level” offers “Minimal”, for example for rented rooms. From then on you can only change the display back in the web interface: on this page under “Device” > “Menu depth on the display”.',
       connectionHint: 'The WiFi symbol and "EMS" (the gateway) show the connection: at the bottom left on the 5 inch display, at the top right of the home page on the 2.8 inch display. Try it with "WiFi" and "Gateway disconnected" above.',
       sensorHint: 'At first the room sensor only displays its values. Under “More” > “Room sensor” you can also use it for the heating. With the first system, heating circuit 3 works best because nothing else measures there.',
       licenses: 'Licenses',
@@ -169,6 +171,7 @@
       const at = module._demo_pixels();
       context.putImageData(new ImageData(new Uint8ClampedArray(module.HEAPU8.buffer, at, width * height * 4), width, height), 0, 0);
     }
+    $('minimal').classList.toggle('active', Boolean(current?.module._demo_minimal()));
     requestAnimationFrame(draw);
   }
 

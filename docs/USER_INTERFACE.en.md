@@ -4,6 +4,8 @@
 
 The user interface is in `src/ui/` and is based on LVGL 9. Both sizes share the same code: the 2.8" display (320×240) shows one heating circuit, the 5" displays (800×480) manage the whole heating system. The dimensions are in `metrics()` in `src/ui/widgets.cpp`, `kLarge` in `src/ui/ui.h` tells the two roles apart. The texts are available in 14 languages, see [Languages](#languages). On-screen texts are quoted in German here, with a translation.
 
+[MENU_LEVELS.en.md](MENU_LEVELS.en.md) compares what each menu level shows. In "Minimal" there is only the home page, `ui::minimal()` tells whether it applies.
+
 ## Pages on 320×240
 
 | Page | Contents |

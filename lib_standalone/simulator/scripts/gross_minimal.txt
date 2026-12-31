@@ -1,0 +1,22 @@
+# Menü-Tiefe "Minimal" auf 800x480, Anlage 6
+level 3
+wait 1000
+shot gross_minimal
+absent Anlage
+absent Mehr
+tap Heizkreis 1
+at 400 25
+expect Einmal aufheizen
+# Ein einzelner Heizkreis
+hide 14 0
+wait 1000
+shot gross_minimal_einer
+at 400 90
+at 400 370
+expect Einmal aufheizen
+hide 14 1
+wait 1000
+absent Einmal aufheizen
+level 0
+wait 1000
+expect Anlage
