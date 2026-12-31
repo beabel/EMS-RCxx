@@ -1,10 +1,10 @@
 /**
  * Bedienoberfläche am PC mit simulierter Heizungsanlage. Öffnet keine Netzwerkverbindung.
  *
- *   program [--plant -1..8] [--lang de] [--new] [--locked] [--frames N]     Fenster mit Mausbedienung
+ *   program [--plant -1..8] [--lang de] [--new] [--frames N]     Fenster mit Mausbedienung
  *   program --script datei --out ordner [...]                  ohne Fenster, spielt ein Skript ab
  *
- * --new startet ohne Einrichtung, --locked mit dem Schreibschutz der Testfirmware.
+ * --new startet ohne Einrichtung.
  * --lang wählt die Sprache. Skripte sind deutsch geschrieben: Texte des Displays übersetzt der Simulator dabei
  * selbst, so laufen dieselben Skripte in jeder Sprache. "shot" meldet Texte, die nicht passen oder Zeichen ohne Schrift haben.
  * Befehle im Skript: "tap Text", "hold Text ms", "keys Text", "wait ms", "shot name", "expect Text", "absent Text",
@@ -81,9 +81,9 @@ struct Simulation {
     uint32_t                networkMs = 100;
 
     /// Anlage -1 ist die aus der Firmware, siehe demo_gateway.h
-    Simulation(int number, bool configured, bool locked)
+    Simulation(int number, bool configured)
         : demo(store, hal::BOARD.role == hal::DeviceRole::System, [] { return clockMs; })
-        , heating(number < 0 ? static_cast<core::SimulatedTransport &>(demo) : plant, store, locked ? core::WritePolicy::TestEntitiesOnly : core::WritePolicy::Production, hal::BOARD.maxHeatingCircuits() == 1) {
+        , heating(number < 0 ? static_cast<core::HttpTransport &>(demo) : plant, store, hal::BOARD.maxHeatingCircuits() == 1) {
         loadPlant(plant, number);
         plant.apiKey = "simulation";
         snprintf(store.value.setupCode, sizeof(store.value.setupCode), "k7mwq4xr");
@@ -555,7 +555,6 @@ int runScript(Simulation & sim, const ui::Services & services, const char * scri
 int main(int argc, char ** argv) {
     int          plant      = 0;
     bool         configured = true;
-    bool         locked     = false;
     const char * script     = nullptr;
     const char * out        = ".";
     const char * lang       = "";
@@ -568,8 +567,6 @@ int main(int argc, char ** argv) {
             lang = argv[++i];
         } else if (!strcmp(argv[i], "--new")) {
             configured = false;
-        } else if (!strcmp(argv[i], "--locked")) {
-            locked = true;
         } else if (!strcmp(argv[i], "--script") && more) {
             script = argv[++i];
         } else if (!strcmp(argv[i], "--out") && more) {
@@ -583,7 +580,7 @@ int main(int argc, char ** argv) {
     setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
     tzset();
     lv_init();
-    static Simulation  sim(plant, configured, locked);
+    static Simulation  sim(plant, configured);
     const ui::Services services{sim.heating, sim.store, sim.network, &sim.remote, &sim.curve, &sim.sensor, [](uint8_t percent) { printf("Helligkeit %u %%\n", percent); }, hal::BOARD.role == hal::DeviceRole::System ? &sim.history : nullptr,
                                 [](bool turned) { flipped = turned; }, &sim.updater, simulatedDevice};
     snprintf(sim.store.value.language, sizeof(sim.store.value.language), "%s", lang);

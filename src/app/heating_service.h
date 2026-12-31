@@ -149,7 +149,7 @@ class HeatingService {
     virtual bool      item(size_t index, Item & out)                                  = 0;
     virtual bool      option(size_t index, uint8_t option, char * out, size_t size) = 0; ///< Auswahltext bei Enum
 
-    /// Schreibt im Hintergrund, immer durch den Schreibschutz. false, wenn noch ein Auftrag läuft.
+    /// Schreibt im Hintergrund, immer über die Prüfung in SafetyGuard. false, wenn noch ein Auftrag läuft.
     virtual bool            write(const char * device, const char * name, const char * text) = 0;
     virtual bool            write(const char * device, const char * name, float value)       = 0;
     virtual WriteState      writeState()                                                     = 0;

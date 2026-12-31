@@ -20,8 +20,6 @@ const char * errorName(core::ApiStatus status) {
     switch (status) {
     case core::ApiStatus::Ok:
         return "";
-    case core::ApiStatus::BlockedBySafetyGuard:
-        return "testMode";
     case core::ApiStatus::TransportError:
         return "programNoAnswer";
     case core::ApiStatus::Unauthorized:

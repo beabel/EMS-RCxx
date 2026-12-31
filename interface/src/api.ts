@@ -39,7 +39,6 @@ export interface Status {
   version: string;
   uptime: number;
   freeHeap: number;
-  writeLock: boolean;
   localTime: number;
   circuit: number;
   link: Link;

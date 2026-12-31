@@ -367,7 +367,7 @@ int Plant::open(const core::HttpRequest & request) {
     if (!strncmp(request.path, "/api/thermostat/", 16) && strstr(request.path, "switchprogram")) {
         answerProgram(request.path + 5);
     }
-    if (request.method == core::HttpMethod::Post && offline == 0 && forcedStatus == 0 && !strncmp(request.path, "/api/", 5) && strncmp(request.path, "/api/custom/", 12)) {
+    if (request.method == core::HttpMethod::Post && offline == 0 && forcedStatus == 0 && !strncmp(request.path, "/api/", 5)) {
         std::string  path = request.path + 5;
         const size_t cut  = path.find('/');
         std::string  name = path.substr(cut + 1);

@@ -50,7 +50,7 @@ Die Übersicht zeigt dort alle Heizkreise, Warmwasser, Wärmeerzeuger und Solar,
 ## Zeitprogramme
 
 - Zur Auswahl stehen die Zeitprogramme aller Heizkreise, von Warmwasser und Zirkulation, ohne das unter „Anzeige“ Abgewählte. Das 2,8"-Display zeigt nur seinen Heizkreis.
-- Griffe an den Tagesleisten und die Auswahlfelder daneben ändern dasselbe. Umgerechnet, geprüft und geschrieben wird im Display, mit demselben Schreibschutz wie dort.
+- Griffe an den Tagesleisten und die Auswahlfelder daneben ändern dasselbe. Umgerechnet, geprüft und geschrieben wird im Display, mit denselben Grenzen wie dort.
 - Im Speicher liegt immer nur ein Programm. Ist am Display inzwischen ein anderes offen, lädt die Seite ihres vor dem Speichern neu. Wurde es zwischendurch geändert, lehnt sie das Speichern ab.
 - Es genügt das Passwort der Weboberfläche, die PIN gilt nur am Display.
 

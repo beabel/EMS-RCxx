@@ -36,7 +36,7 @@ Manche Displays sind verdreht eingebaut. Der Knopf „↺ 180°“ oben rechts b
 
 In der Einrichtung „2. Gateway“ > „Ohne Gateway testen“ wählen, oder in der Weboberfläche „Ohne Gateway ausprobieren“. Das Display startet neu und zeigt eine erfundene Anlage: einen RC310 mit drei Heizkreisen und Warmwasser, auf den 5"-Displays dazu Mischer und Solar. WLAN ist dafür nicht nötig.
 
-- Auf der Startseite steht „Simulation“. Alles lässt sich bedienen, auch Änderungen, die der Schreibschutz sonst sperrt. Räume und Speicher werden langsam warm.
+- Auf der Startseite steht „Simulation“. Alles lässt sich bedienen. Räume und Speicher werden langsam warm.
 - Mit dem echten Gateway spricht das Display dabei nie. Dessen Adresse und Schlüssel bleiben gespeichert, ebenso der gewählte Heizkreis.
 - Änderungen an der erfundenen Anlage gelten bis zum Neustart. Die lernende Heizkurve ist in der Simulation aus.
 - Mit angeschlossenem Raumsensor lässt sich auch „Für die Heizung nutzen“ ausprobieren. Dafür ist Heizkreis 3 frei, die beiden anderen haben schon ein Raumgerät.
@@ -50,7 +50,6 @@ Ein angeschlossener Sensor wird von selbst erkannt. Pins und Typen stehen in [RO
 
 | Anzeige oder Verhalten | Ursache und Abhilfe |
 | --- | --- |
-| „Testbetrieb“ bei jeder Änderung | Der Schreibschutz ist an, siehe [CORE_LOGIC.md](CORE_LOGIC.md#schreibschutz). |
 | Gateway nicht erreichbar | Adresse prüfen. Das Display versucht es alle 5 bis 30 Sekunden erneut. |
 | API-Key falsch | Neu eingeben. Nach einer neuen Adresse verlangt ihn das Display immer. |
 | WLAN fehlt | Nach 3 Minuten öffnet das Display wieder sein eigenes WLAN. |

@@ -226,7 +226,7 @@ bool entityPath(const char * device, const char * name, char * out, size_t size)
     if (length < 0 || static_cast<size_t>(length) >= size) {
         return false;
     }
-    // Das Gateway vergleicht ohne Groß- und Kleinschreibung, der Schreibschutz lässt nur Kleinbuchstaben zu.
+    // Das Gateway vergleicht ohne Groß- und Kleinschreibung, SafetyGuard lässt nur Kleinbuchstaben zu.
     for (char * p = out; *p; p++) {
         if (*p == '.') {
             *p = '/';

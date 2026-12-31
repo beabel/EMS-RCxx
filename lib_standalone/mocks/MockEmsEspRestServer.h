@@ -12,9 +12,9 @@
 /// Simuliertes EMS-ESP-Gateway im Speicher. Es öffnet keine Netzwerkverbindung.
 ///
 /// Pfade, Statuscodes und Nebenwirkungen sind dem Quellcode von EMS-ESP32 nachgebildet (Stand 3.10.0-dev.41:
-/// WebAPIService.cpp, command.cpp, thermostat.cpp, WebCustomEntityService.cpp). Die Klasse kennt den Schreibschutz
+/// WebAPIService.cpp, command.cpp, thermostat.cpp). Die Klasse kennt SafetyGuard
 /// nicht und führt auch gefährliche Anfragen aus. So zeigen die Tests, was ohne ihn passieren würde.
-class MockEmsEspRestServer : public core::SimulatedTransport {
+class MockEmsEspRestServer : public core::HttpTransport {
   public:
     struct Received {
         bool        post;
@@ -31,7 +31,6 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
     std::map<std::string, std::string> entityLists; ///< "thermostat/entities" -> JSON
     /// Mehrere Geräte je Typ: {"thermostat", {"hc1.seltemp":{...}}}, Reihenfolge wie im Gateway erkannt
     std::vector<std::pair<std::string, std::string>> deviceEntities;
-    std::map<std::string, std::string> storage; ///< Custom Entities: Name -> "ram", "nvs" oder "ems"
     std::string                        controlOptions = R"(["RC310","RC200","RC100","RC100H","TC100"])";
     std::string                        devices = R"({"type":"boiler","name":"GB172","deviceID":"0x08","productID":123},)"
                                                  R"({"type":"thermostat","name":"RC310","deviceID":"0x10","productID":158})";
@@ -51,15 +50,6 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         values["thermostat/hc1/control"]    = "RC310";
         values["thermostat/hc1/remotetemp"] = "-1";
         values["thermostat/hc1/hpmode"]     = "Heizen & Kühlen";
-        addCustom("test_ram", "ram");
-        addCustom("test_nvs", "nvs");
-        addCustom("test_bus", "ems"); // heißt test_*, schreibt aber auf den Heizungsbus
-        addCustom("hausautomation", "ram");
-    }
-
-    void addCustom(const std::string & name, const std::string & where) {
-        values["custom/" + name] = "0";
-        storage[name]            = where;
     }
 
     size_t postCount() const {
@@ -274,9 +264,6 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         if (attribute == "enum" && entity.size() > 7 && entity.substr(entity.size() - 7) == "/hpmode") {
             return reply(R"(["Heizen","Kühlen","Heizen & Kühlen","nur Kühlen"])");
         }
-        if (attribute == "storage" && entity.rfind("custom/", 0) == 0 && !storage[entity.substr(7)].empty()) {
-            return reply(storage[entity.substr(7)]);
-        }
         return modelledAttribute(entity, attribute);
     }
 
@@ -285,10 +272,7 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         if (!humidity && values.find(path) == values.end()) {
             return 404;
         }
-        const bool custom = path.rfind("custom/", 0) == 0;
-        if (!custom || storage[path.substr(7)] == "ems") {
-            busWrites.push_back(path + "=" + value);
-        }
+        busWrites.push_back(path + "=" + value);
         if (!humidity) {
             const bool off = path.size() > 11 && path.substr(path.size() - 11) == "/remotetemp" && strtof(value.c_str(), nullptr) < 0;
             values[path]   = off ? "-1" : value;

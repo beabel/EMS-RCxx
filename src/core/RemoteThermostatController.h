@@ -33,7 +33,6 @@ enum class RemoteResult {
     GatewayError,
     NotAccepted,          ///< der Hauptregler hat das Raumgerät kurz nach dem Start nicht behalten
     Replaced,             ///< im Betrieb beendet, weil "control" auf etwas anderes gestellt wurde
-    BlockedBySafetyGuard, ///< TEST_SAFE_MODE ist an, das Gateway wurde nicht verändert
 };
 
 struct RemoteOptions {

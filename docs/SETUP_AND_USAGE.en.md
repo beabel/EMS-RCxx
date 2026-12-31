@@ -36,7 +36,7 @@ Some displays are installed the other way round. The "↺ 180°" button at the t
 
 In the setup choose "2. Gateway" > "Try without gateway", or "Try without a gateway" in the web interface. The display restarts and shows an invented heating system: an RC310 with three heating circuits and hot water, on the 5" displays also mixers and solar. WiFi is not needed for this.
 
-- The start page shows "Simulation". Everything can be operated, including changes the write protection normally blocks. Rooms and hot water slowly warm up.
+- The start page shows "Simulation". Everything can be operated. Rooms and hot water slowly warm up.
 - The display never talks to the real gateway meanwhile. Its address and key stay stored, and so does the selected heating circuit.
 - Changes to the invented system last until the next restart. The learning heat curve is off in the simulation.
 - With a room sensor connected you can also try "Use for the heating". Heating circuit 3 is free for this, the other two already have a room unit.
@@ -50,7 +50,6 @@ A connected sensor is detected automatically. Pins and types are listed in [ROOM
 
 | Message or behaviour | Cause and remedy |
 | --- | --- |
-| "Test mode" on every change | The write protection is on, see [CORE_LOGIC.en.md](CORE_LOGIC.en.md#write-protection). |
 | Gateway not reachable | Check the address. The display tries again every 5 to 30 seconds. |
 | Wrong API key | Enter it again. After a new address the display always asks for it. |
 | WiFi is missing | After 3 minutes the display opens its own WiFi network again. |

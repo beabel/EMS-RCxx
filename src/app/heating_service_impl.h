@@ -30,14 +30,9 @@ class HeatingServiceImpl final : public HeatingService {
     static constexpr size_t   kMaxJobs      = 4;
     static constexpr size_t   kMaxListBytes = core::kBuildSingleCircuit ? 24 * 1024 : 96 * 1024;
 
-    HeatingServiceImpl(core::HttpTransport & transport, SettingsStore & store)
+    HeatingServiceImpl(core::HttpTransport & transport, SettingsStore & store, bool singleCircuit = core::kBuildSingleCircuit)
         : store_(store)
-        , client_(transport, key_) {
-    }
-    /// Nur für Simulationen, siehe EmsEspRestClient
-    HeatingServiceImpl(core::SimulatedTransport & transport, SettingsStore & store, core::WritePolicy policy, bool singleCircuit = false)
-        : store_(store)
-        , client_(transport, key_, policy, singleCircuit)
+        , client_(transport, key_, singleCircuit)
         , singleCircuit_(singleCircuit) {
     }
 

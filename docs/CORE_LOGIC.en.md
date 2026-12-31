@@ -1,6 +1,6 @@
 [Deutsch](CORE_LOGIC.md) | English
 
-# Core logic and write protection
+# Core logic
 
 `src/core/` contains the logic without Arduino, display or network code. It therefore runs unchanged on the ESP32 and in the tests on the PC.
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | `HttpTransport.h` | interface to the HTTP client |
 | `SafetyGuard` | decides which requests may leave the device |
-| `EmsEspRestClient` | reads and writes through the REST API, always through the write protection |
+| `EmsEspRestClient` | reads and writes through the REST API, checks every request with `SafetyGuard` |
 | `SystemDiscovery` | detects devices, master thermostat and heating circuits |
 | `EntityCatalog` | reads all settings with type, limits, options and write permission |
 | `HeatCurveReader`, `HeatCurveLearner` | learning heating curve, see [HEAT_CURVE.en.md](HEAT_CURVE.en.md) |
@@ -16,22 +16,14 @@
 | `SensorManager` | checks and corrects the values of the room sensor |
 | `RemoteThermostatController` | starts, runs and ends the remote thermostat simulation |
 
-## Write protection
+## What the display may send
 
-`TEST_SAFE_MODE` is on unless the build explicitly sets `-DTEST_SAFE_MODE=0`. The following then applies:
+Changes go to the heating system. `SafetyGuard` checks every request before it leaves the display:
 
-1. Writing is only done with POST to `/api/custom/test_*`.
-2. Before every write the client queries the storage of the entity. Only `ram` and `nvs` are allowed. A custom entity with storage `ems` writes to the heating bus even if it is called `test_*`, and is blocked.
-3. GET is limited to a fixed list as well, because EMS-ESP executes commands through GET, for example `/api/system/restart` or `/api?device=...&data=...`. The only commands allowed are `switchprogram` and `circswitchprogram`, which merely return the weekly program.
-4. Blocked requests return `ApiStatus::BlockedBySafetyGuard`. Nothing goes out to the network.
-
-For a first write test on a real system there is `-DTEST_SAFE_MODE=2`: only the set temperature of a heating circuit (`seltemp`, and `tempautotemp` to cancel it) is sent, on the 2.8" display only that of its own circuit. `-DTEST_SAFE_MODE=3` also allows the simulated room unit (`control`, `remotetemp`, `remotehum`). Everything else stays blocked. Published versions are not built this way.
-
-The protection cannot be switched off at runtime. The policy can only be chosen freely with a `SimulatedTransport`, that is, without a real gateway. The remote thermostat test and the [simulation on the display](SETUP_AND_USAGE.en.md#trying-it-without-a-gateway) (`src/app/demo_gateway.*`) need this. A transport that sends to the network must never inherit from `SimulatedTransport` and must not follow redirects.
-
-System commands stay blocked in the production firmware too.
-
-Create the test entities in the gateway with storage **RAM**.
+1. Writing is only done with POST to entities of the heating system, for example `/api/thermostat/hc1/seltemp`. System commands, stored actions and custom entities stay blocked.
+2. GET is limited to a fixed list as well, because EMS-ESP executes commands through GET, for example `/api/system/restart` or `/api?device=...&data=...`. The only commands allowed are `switchprogram` and `circswitchprogram`, which merely return the weekly program.
+3. Paths with characters other than a-z, 0-9 and _ are rejected. A transport must not follow redirects.
+4. Blocked requests return `ApiStatus::Blocked`. Nothing goes out to the network.
 
 ## What the display can manage
 
@@ -85,7 +77,7 @@ The timeout for remote thermostats in the gateway (`remote_timeout_en`) is off b
 
 ## Tests
 
-`pio test -e native` runs all tests on the PC. `test/test_core/` checks this logic against `lib_standalone/mocks/`. The simulated gateway also executes dangerous requests and logs them, so that a hole in the write protection is noticed.
+`pio test -e native` runs all tests on the PC. `test/test_core/` checks this logic against `lib_standalone/mocks/`. The simulated gateway also executes dangerous requests and logs them, so that a hole in the check is noticed.
 
 ## Assumptions and limitations
 

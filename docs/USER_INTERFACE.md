@@ -75,7 +75,6 @@ Auf 320×240 steht der Zustand von WLAN und Gateway oben rechts auf der Hauptsei
 - Gilt eine geänderte Wunschtemperatur nur bis zum nächsten Schaltpunkt, steht ein ✕ davor. Tippen darauf hebt sie auf, dann gilt wieder das Zeitprogramm. Das gibt es bei RC300, RC310 und verwandten Reglern. Beim RC35 ist nicht belegt, wie sich die Temperatur aufheben lässt.
 - „Heizt gerade“ gilt für den angezeigten Heizkreis: Er fordert Wärme an (`targetflowtemp`) und der Wärmeerzeuger heizt. Fordert er keine an, steht dort „Heizkreis ruht“. Meldet der Regler das nicht, und auf der Übersicht der 5"-Displays, steht „Wärmeerzeuger heizt“.
 - „Aus“ als Wunschtemperatur heißt: Der Regler meldet 0, er heizt den Kreis gerade nicht.
-- Mit `TEST_SAFE_MODE` meldet das Display bei Änderungen „Testbetrieb“ und sendet nichts an die Heizung.
 
 ## Für Entwickler
 
@@ -92,7 +91,7 @@ Der Simulator bringt neun erfundene Anlagen mit (`--plant 0` bis `--plant 8`, `-
 .pio/build/simulator_320x240/program --plant 1 --script lib_standalone/simulator/scripts/rc35.txt --out bilder
 ```
 
-`--new` startet ohne Einrichtung, `--locked` mit Schreibschutz, `--lang fr` in einer anderen Sprache. Die Skripte sind auf Deutsch geschrieben und laufen in jeder Sprache. Bei jedem Bild meldet der Simulator abgeschnittene oder überlappende Texte und Zeichen, die in den Schriften fehlen. Die Skripte in `lib_standalone/simulator/scripts/` sind für 320×240 geschrieben, die mit `gross_` am Anfang für 800×480. Welche Anlage sie brauchen, steht am Anfang oder im Namen.
+`--new` startet ohne Einrichtung, `--lang fr` in einer anderen Sprache. Die Skripte sind auf Deutsch geschrieben und laufen in jeder Sprache. Bei jedem Bild meldet der Simulator abgeschnittene oder überlappende Texte und Zeichen, die in den Schriften fehlen. Die Skripte in `lib_standalone/simulator/scripts/` sind für 320×240 geschrieben, die mit `gross_` am Anfang für 800×480. Welche Anlage sie brauchen, steht am Anfang oder im Namen.
 
 ## Sprachen
 

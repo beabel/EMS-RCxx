@@ -9,7 +9,7 @@ namespace core {
 
 enum class ApiStatus {
     Ok,
-    BlockedBySafetyGuard, ///< Es wurde nichts gesendet.
+    Blocked, ///< Es wurde nichts gesendet.
     OutsideCircuit,       ///< Liegt außerhalb dessen, was dieses Display verwaltet. Es wurde nichts gesendet.
     InvalidArgument,      ///< Wert nicht darstellbar. Es wurde nichts gesendet.
     TransportError,       ///< Gateway nicht erreichbar. Ob ein Schreibbefehl noch ankam, ist offen.
@@ -26,21 +26,16 @@ inline bool isMissing(ApiStatus status) {
     return status == ApiStatus::NotFound || status == ApiStatus::Rejected;
 }
 
-/// Zugriff auf die REST-API des EMS-ESP-Gateways. Jede Anfrage läuft durch den Schreibschutz.
+/// Zugriff auf die REST-API des EMS-ESP-Gateways. Jede Anfrage wird vorher geprüft, siehe SafetyGuard.h.
 class EmsEspRestClient {
   public:
     /// Längere Antworten gelten als unlesbar. Die größte echte ist die Liste eines Gerätes mit gut 60 KB.
     static constexpr size_t kMaxResponse = 256 * 1024;
 
-    /// Normalfall: Der Schreibschutz folgt fest dem Build-Flag TEST_SAFE_MODE und ist zur Laufzeit nicht änderbar.
-    EmsEspRestClient(HttpTransport & transport, const char * apiKey)
-        : EmsEspRestClient(transport, apiKey, kBuildWritePolicy, kBuildSingleCircuit, 0) {
-    }
-
-    /// Nur für Simulationen: Hier ist die Regel frei wählbar, weil keine echte Heizung dahinter hängt.
-    /// Mit einem echten Transport lässt sich dieser Konstruktor nicht übersetzen.
-    EmsEspRestClient(SimulatedTransport & transport, const char * apiKey, WritePolicy policy, bool singleCircuit = false)
-        : EmsEspRestClient(transport, apiKey, policy, singleCircuit, 0) {
+    EmsEspRestClient(HttpTransport & transport, const char * apiKey, bool singleCircuit = kBuildSingleCircuit)
+        : transport_(transport)
+        , apiKey_(apiKey)
+        , singleCircuit_(singleCircuit) {
     }
 
     /// Weist einem Display für nur einen Heizkreis diesen Kreis zu, Warmwasser kommt dazu. Bis dahin kann es an der Heizung nichts ändern.
@@ -69,19 +64,11 @@ class EmsEspRestClient {
     [[nodiscard]] ApiStatus writeText(const char * path, const char * value);
 
   private:
-    EmsEspRestClient(HttpTransport & transport, const char * apiKey, WritePolicy policy, bool singleCircuit, int)
-        : transport_(transport)
-        , apiKey_(apiKey)
-        , policy_(policy)
-        , singleCircuit_(singleCircuit) {
-    }
-
     ApiStatus open(HttpMethod method, const char * path, const char * body);
     ApiStatus write(const char * path, const char * body);
 
     HttpTransport &   transport_;
     const char *      apiKey_; // gehört dem Aufrufer und muss länger leben als der Client
-    const WritePolicy policy_;
     const bool        singleCircuit_;
     uint8_t           assignedCircuit_ = 0; // 0 = noch keiner
 };

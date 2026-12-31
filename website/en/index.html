@@ -34,7 +34,7 @@
 <li><a href="#faults">Faults</a></li>
 <li><a href="#browser">Settings in the browser</a></li>
 <li><a href="#update">Update the firmware</a></li>
-<li><a href="#write-protection">Write protection</a></li>
+<li><a href="#tested">What has been tested</a></li>
 <li><a href="#help">If something does not work</a></li>
 </ul></details></nav>
 <main>
@@ -46,7 +46,7 @@
 <li><strong>5 inch:</strong> overview of the whole system with all heating circuits, hot water, solar, readings and history curves.</li>
 </ul>
 <p>The display asks the gateway what your system has and shows only that. Two systems can therefore look different. All pictures here show a made-up system.</p>
-<div class="note warn"><p><strong>State of the first version:</strong> write protection is permanently on. With a real heating system the display shows everything but sends no changes. In the <a href="#simulation">simulation</a> you can operate everything.</p><p>So far only the firmware for the 2.8-inch display runs on a real device. The 5-inch devices have only been tested on a PC.</p></div>
+<div class="note warn"><p><strong>Changes on the display take effect on your heating immediately.</strong> To try things out, use the <a href="#simulation">simulation</a>. See <a href="#tested">What has been tested</a> for what was checked on a real system.</p><p>So far only the firmware for the 2.8-inch display runs on a real device. The 5-inch devices have only been tested on a PC.</p></div>
 </section>
 
 <section id="how-it-works">
@@ -212,7 +212,7 @@
 <section id="room-sensor">
 <h2>Room sensor</h2>
 <p>A connected sensor measures temperature and, depending on the type, humidity. DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 and BMP280 are supported. The display detects it by itself.</p>
-<p>By default the readings are only shown. Under "More" &gt; "Room sensor" &gt; "Use for the heating" the display reports them to the heating system as a room unit. The line shows the current state: "Display only" or, for example, "as RC100H". While the display reports to the heating system, the start page shows this in green as well.</p>
+<p>By default the readings are only shown. Under "More" &gt; "Room sensor" &gt; "Use for the heating" the display reports them to the heating system as a room unit. The line shows the current state: "Display only", "Checking ..." or, for example, "as RC200". Once the thermostat accepts the room unit, the start page shows this in green as well. If it is refused, the display warns with "Not used" and the thermostat heats without this sensor. The display always shows the humidity, but with thermostats such as RC300 and RC310 it only sends it to the heating if the system has cooling.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/raumsensor.png" width="320" height="240" alt="Readings, type and adjustment of the sensor." loading="lazy"></div><figcaption>Readings, type and adjustment of the sensor.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/raumgeraet.png" width="320" height="240" alt="If you like, the display acts as a room unit for the heating system. It only offers what fits the thermostat." loading="lazy"></div><figcaption>If you like, the display acts as a room unit for the heating system. It only offers what fits the thermostat.</figcaption></figure>
@@ -260,9 +260,9 @@
 <h2>Settings in the browser</h2>
 <p>The display has its own page for phone and PC. You find the address under “More” &gt; “Open with your phone”.</p>
 <div class="shots">
-<figure class="web"><img src="img/web_uebersicht.png" width="780" height="2652" alt="Overview with the values of the heating system and the connection." loading="lazy"><figcaption>Overview with the values of the heating system and the connection.</figcaption></figure>
+<figure class="web"><img src="img/web_uebersicht.png" width="780" height="2478" alt="Overview with the values of the heating system and the connection." loading="lazy"><figcaption>Overview with the values of the heating system and the connection.</figcaption></figure>
 </div>
-<figure class="web large"><img src="img/web_desktop.png" width="1600" height="1329" alt="On a PC the page uses the full width. 5-inch displays show all heating circuits there." loading="lazy"><figcaption>On a PC the page uses the full width. 5-inch displays show all heating circuits there.</figcaption></figure>
+<figure class="web large"><img src="img/web_desktop.png" width="1600" height="1220" alt="On a PC the page uses the full width. 5-inch displays show all heating circuits there." loading="lazy"><figcaption>On a PC the page uses the full width. 5-inch displays show all heating circuits there.</figcaption></figure>
 <ul>
 <li>Here you change WiFi, gateway, sensor, display, firmware and the <a href="#schedule">schedules</a>. Everything else on the heating system is changed on the display itself.</li>
 <li>The first password is the setup code shown on the display. Set your own under “Device”.</li>
@@ -286,10 +286,16 @@
 </ul>
 </section>
 
-<section id="write-protection">
-<h2>Write protection</h2>
-<p>The first version changes nothing on real heating systems. This is built into the firmware and cannot be switched off by accident. On every change the display says “Test mode: nothing sent to the heating”.</p>
-<p>The reason: sending has only been tested in the simulation so far. It will be enabled once it has proven itself with real gateways.</p>
+<section id="tested">
+<h2>What has been tested</h2>
+<p>Checked on a real heating system with the RC300 thermostat and the 2.8-inch display:</p>
+<ul>
+<li>operating mode, target temperature and schedule of one heating circuit</li>
+<li>temperature and schedule of the hot water</li>
+<li>the room sensor as an RC200 room unit</li>
+</ul>
+<p>Everything else has only been tested in the simulation so far, including other thermostats and the 5-inch devices. Write down the old values before your first change and check on the thermostat afterwards that it has arrived.</p>
+<p>Vacation and absence are set on the thermostat, the display does not offer them. It can never restart or reconfigure the gateway.</p>
 </section>
 
 <section id="help">
@@ -303,7 +309,6 @@
 <tr><td>“Gateway cannot be reached”</td><td>Check the address. The display keeps trying by itself.</td></tr>
 <tr><td>“API key is missing or wrong”</td><td>Enter it again. After a change of address the display always asks for it.</td></tr>
 <tr><td>“EMS-ESP too old, 3.7 is required”</td><td>Update the gateway first.</td></tr>
-<tr><td>“Test mode” on every change</td><td><a href="#write-protection">Write protection</a> is on.</td></tr>
 <tr><td>New firmware is gone again</td><td>The display restarted too early. Install it again and let it run for 5 minutes.</td></tr>
 <tr><td>Start all over again</td><td>“More” &gt; “Reset”.</td></tr>
 </tbody></table></div>

@@ -96,7 +96,6 @@ class Heating : public app::HeatingService {
         if (hc != 1) {
             v.room = 18.0f + hc, v.roomTarget = 18.5f + hc, v.humidity = 40.0f + hc;
             strcpy(v.mode, hc == 2 ? "eco" : "auto");
-            v.vacation = hc == 3;
         }
         if (hc == 3) { // ohne Raumgerät, hier zählt der Sensor des Displays
             v.room = v.humidity = NAN;
@@ -168,7 +167,7 @@ class Heating : public app::HeatingService {
     }
 
     app::DemoGateway       gateway_{store, hal::BOARD.role == hal::DeviceRole::System, millis};
-    core::EmsEspRestClient client_{gateway_, "", core::WritePolicy::Production, hal::BOARD.role != hal::DeviceRole::System};
+    core::EmsEspRestClient client_{gateway_, "", hal::BOARD.role != hal::DeviceRole::System};
     app::ProgramJob        job_;
 };
 Heating heating;
@@ -225,7 +224,7 @@ web::RoomReading room() {
     web::RoomReading r;
     if (store.value.sensor != app::SensorType::None) {
         r.temperature = 21.4f + store.value.temperatureOffset, r.humidity = 46 + store.value.humidityOffset, r.health = "ok", r.model = "DHT22";
-        r.use = "heating", strcpy(r.profile, "RC100H");
+        r.use = "heating", strcpy(r.profile, "RC200");
     }
     return r;
 }

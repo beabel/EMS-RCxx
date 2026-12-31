@@ -41,8 +41,6 @@ const char * resultText(RemoteResult result) {
         return tr(Text::RemoteNotAccepted);
     case RemoteResult::Replaced:
         return tr(Text::RemoteReplaced);
-    case RemoteResult::BlockedBySafetyGuard:
-        return tr(Text::RemoteTestMode);
     case RemoteResult::GatewayError:
         break;
     }

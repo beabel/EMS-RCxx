@@ -901,7 +901,7 @@ void test_curve_job_reads_only_and_paces_itself() {
     MockEmsEspRestServer server;
     server.deviceEntities.push_back(
         {"thermostat", R"({"hc1.designtemp":{"name":"hc1.designtemp","type":"number","value":55,"min":30,"max":90,"readable":true,"writeable":true}})"});
-    core::EmsEspRestClient client(server, "test-key", core::WritePolicy::Production);
+    core::EmsEspRestClient client(server, "test-key");
     FakeStore              settings;
     FakeHeating            heating;
     FakeCurveStore         store;
@@ -967,7 +967,7 @@ uint32_t programTime = 0;
 void test_programs_are_shown_and_changed() {
     Fixture                f;
     app::DemoGateway       gateway(f.store, true, [] { return programTime; });
-    core::EmsEspRestClient client(gateway, "", core::WritePolicy::Production);
+    core::EmsEspRestClient client(gateway, "");
     JsonDocument           json;
     const auto             run = [&] {
         for (int i = 0; i < 20; i++, programTime += 1000) {

@@ -50,7 +50,7 @@ The overview there shows all heating circuits, hot water, heat generator and sol
 ## Time programs
 
 - You can choose the time programs of all heating circuits, of hot water and of circulation, except those deselected under "Display". The 2.8" display shows only its own heating circuit.
-- The handles on the day bars and the selection fields next to them change the same thing. Conversion, checks and writing happen in the display, with the same write protection as there.
+- The handles on the day bars and the selection fields next to them change the same thing. Conversion, checks and writing happen in the display, with the same limits as there.
 - Only one program is kept in memory at a time. If another one has been opened on the display meanwhile, the page reloads its own before saving. If it was changed in between, the page refuses to save.
 - The password of the web interface is enough, the PIN only applies on the display.
 

@@ -452,7 +452,7 @@ std::string entity(const char * name, const char * value, const char * extra = R
 
 struct Gateway {
     MockEmsEspRestServer mock;
-    EmsEspRestClient     client{mock, "test-key", WritePolicy::Production};
+    EmsEspRestClient     client{mock, "test-key"};
     HeatCurveReading     reading;
 
     ApiStatus read(uint8_t hc, const std::string & entities, bool fahrenheit = false) {

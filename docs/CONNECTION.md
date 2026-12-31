@@ -45,7 +45,7 @@ Die Dateien in `src/app/` kommen ohne Arduino aus und laufen in den Tests am PC.
 - Ohne Verbindung sind die Hauptwerte leer. Ein alter Wert soll nicht wie ein aktueller aussehen.
 - Ohne Verbindung wird ein Schreibauftrag sofort abgelehnt und nie später nachgeholt.
 - Meldet ein Auftrag `TransportError`, kann er trotzdem angekommen sein.
-- Als Gateway-Adresse gilt nur Name oder IP-Adresse, wahlweise mit Port. Pfade werden abgelehnt, sie kämen am Schreibschutz vorbei. Weiterleitungen werden nicht verfolgt.
+- Als Gateway-Adresse gilt nur Name oder IP-Adresse, wahlweise mit Port. Pfade werden abgelehnt, sie kämen an der Prüfung in `SafetyGuard` vorbei. Weiterleitungen werden nicht verfolgt.
 - Bei einem Wechsel von Heizkreis oder Gateway ruft der Dienst erst `GatewayJob::release()` auf. Ein Kreiswechsel wartet, bis alle Jobs fertig sind, ein Gatewaywechsel höchstens 60 s.
 
 ## Speicher

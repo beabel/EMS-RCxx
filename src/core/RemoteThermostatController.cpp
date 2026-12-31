@@ -180,7 +180,7 @@ RemoteResult RemoteThermostatController::start(uint8_t hc, const char * profile,
     if (status != ApiStatus::Ok && status != ApiStatus::TransportError) { // sicher abgelehnt, nichts zurückzunehmen
         store_.clear();
         session_ = RemoteSession{};
-        return status == ApiStatus::BlockedBySafetyGuard ? RemoteResult::BlockedBySafetyGuard : RemoteResult::GatewayError;
+        return RemoteResult::GatewayError;
     }
     accepted_  = false;
     startedAt_ = now;

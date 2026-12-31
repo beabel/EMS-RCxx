@@ -31,7 +31,7 @@ struct MemoryStore : RemoteSessionStore {
 /// Alles für einen Fernthermostat-Test. Die Produktiv-Regel ist nur möglich, weil das Gateway simuliert ist.
 struct Rig {
     MockEmsEspRestServer      gateway;
-    EmsEspRestClient          client{gateway, "test-key", WritePolicy::Production};
+    EmsEspRestClient          client{gateway, "test-key"};
     MockSensor                sensor;
     SensorManager             sensors{sensor};
     MemoryStore               store;
@@ -71,21 +71,21 @@ void test_status_codes() {
     MockEmsEspRestServer gateway;
     char                 text[16];
     EmsEspRestClient     wrongKey(gateway, "falsch");
-    TEST_ASSERT_TRUE(wrongKey.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::Unauthorized);
+    TEST_ASSERT_TRUE(wrongKey.readText("/api/thermostat/hc1/seltemp/value", text, sizeof(text)) == ApiStatus::Unauthorized);
 
     EmsEspRestClient client(gateway, "test-key");
-    TEST_ASSERT_TRUE(client.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::Ok);
-    TEST_ASSERT_EQUAL_STRING("0", text);
+    TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc1/seltemp/value", text, sizeof(text)) == ApiStatus::Ok);
+    TEST_ASSERT_EQUAL_STRING("21.0", text);
     TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc2/seltemp/value", text, sizeof(text)) == ApiStatus::NotFound);
-    gateway.values["custom/test_ram"] = "0123456789012345"; // ein Zeichen zu lang
-    TEST_ASSERT_TRUE(client.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::ParseError);
+    gateway.values["thermostat/hc1/seltemp"] = "0123456789012345"; // ein Zeichen zu lang
+    TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc1/seltemp/value", text, sizeof(text)) == ApiStatus::ParseError);
     TEST_ASSERT_EQUAL_STRING("", text);
     gateway.forcedStatus = 429;
-    TEST_ASSERT_TRUE(client.writeNumber("/api/custom/test_ram", 1) == ApiStatus::TooManyWrites);
+    TEST_ASSERT_TRUE(client.writeNumber("/api/thermostat/hc1/seltemp", 1) == ApiStatus::TooManyWrites);
     gateway.forcedStatus = 307; // Weiterleitung wird nicht verfolgt
-    TEST_ASSERT_TRUE(client.writeNumber("/api/custom/test_ram", 1) == ApiStatus::Rejected);
+    TEST_ASSERT_TRUE(client.writeNumber("/api/thermostat/hc1/seltemp", 1) == ApiStatus::Rejected);
     gateway.offline = -1;
-    TEST_ASSERT_TRUE(client.readText("/api/custom/test_ram/value", text, sizeof(text)) == ApiStatus::TransportError);
+    TEST_ASSERT_TRUE(client.readText("/api/thermostat/hc1/seltemp/value", text, sizeof(text)) == ApiStatus::TransportError);
 }
 
 void test_json_filter_keeps_only_requested_fields() {
@@ -367,7 +367,7 @@ void test_plant_circuit_without_any_value_is_listed() {
     TEST_ASSERT_TRUE(readEntities(rig.client, "boiler", Collected::add, &found) == ApiStatus::Ok);
     TEST_ASSERT_EQUAL(1, found.count("dhw.onetime"));
     TEST_ASSERT_TRUE(readCircuitEntities(rig.client, "boiler", "hc4", Collected::add, &found) == ApiStatus::Rejected);
-    TEST_ASSERT_TRUE(readCircuitEntities(rig.client, "boiler", "x/../y", Collected::add, &found) == ApiStatus::BlockedBySafetyGuard);
+    TEST_ASSERT_TRUE(readCircuitEntities(rig.client, "boiler", "x/../y", Collected::add, &found) == ApiStatus::Blocked);
 }
 
 void test_plant_offers_simulation_only_without_real_room_device() {
@@ -424,11 +424,6 @@ void test_remote_does_not_limit_what_can_be_changed() {
     }
     TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
     TEST_ASSERT_TRUE(rig.remote.state() == State::Active);
-
-    // Im Testbetrieb bleibt genau das gesperrt.
-    EmsEspRestClient safe(rig.gateway, "test-key");
-    TEST_ASSERT_TRUE(safe.writeText("/api/thermostat/hc1/holidays", "24.12.2026-06.01.2027") == ApiStatus::BlockedBySafetyGuard);
-    TEST_ASSERT_EQUAL(7, rig.gateway.busWrites.size());
 }
 
 // Eine beendete Simulation des Gateways bleibt bis zu dessen Neustart als Gerät stehen. Sie darf den Start nur mit Zustimmung zulassen.
@@ -461,9 +456,9 @@ void test_leftover_of_a_simulated_remote() {
 // Das kleine Display verwaltet einen Heizkreis und Warmwasser. Lesen darf es alles, etwa die Außentemperatur.
 void test_single_circuit_display() {
     MockEmsEspRestServer gateway;
-    EmsEspRestClient     client(gateway, "test-key", WritePolicy::Production, true);
+    EmsEspRestClient     client(gateway, "test-key", true);
     const char * const   others[] = {"/api/thermostat/hc1/seltemp", "/api/thermostat/hc3/mode", "/api/thermostat/hc1/holidays", "/api/thermostat/absent", "/api/thermostat/vacations",
-                                     "/api/thermostat/seltemp", "/api/boiler/absent", "/api/boiler/hs2/mode", "/api/boiler/ahs1/mode", "/api/boiler/heatingtemp", "/api/custom/hausautomation"};
+                                     "/api/thermostat/seltemp", "/api/boiler/absent", "/api/boiler/hs2/mode", "/api/boiler/ahs1/mode", "/api/boiler/heatingtemp"};
     for (const char * path : others) {
         gateway.values[path + 5] = "0";
     }
@@ -482,7 +477,7 @@ void test_single_circuit_display() {
     for (const char * path : others) {
         TEST_ASSERT_TRUE_MESSAGE(client.writeNumber(path, 1) == ApiStatus::OutsideCircuit, path);
     }
-    TEST_ASSERT_TRUE(client.writeText("/api/system/restart", "1") == ApiStatus::BlockedBySafetyGuard);
+    TEST_ASSERT_TRUE(client.writeText("/api/system/restart", "1") == ApiStatus::Blocked);
     TEST_ASSERT_EQUAL(0, gateway.postCount());
 
     char path[48];
@@ -498,7 +493,7 @@ void test_single_circuit_display() {
 
 void test_single_circuit_display_runs_remote_only_in_its_circuit() {
     Rig              rig;
-    EmsEspRestClient client(rig.gateway, "test-key", WritePolicy::Production, true);
+    EmsEspRestClient client(rig.gateway, "test-key", true);
     rig.gateway.values["thermostat/hc2/seltemp"] = "20";
     RemoteThermostatController remote(client, rig.sensors, rig.store);
     client.assignCircuit(2);
@@ -896,28 +891,6 @@ void test_resume_after_reboot() {
     TEST_ASSERT_TRUE(rebooted.state() == State::Off);
 }
 
-// Im Testbetrieb kommt auch das Fernthermostat nicht am Schreibschutz vorbei.
-void test_remote_is_blocked_in_safe_mode() {
-    MockEmsEspRestServer gateway;
-    EmsEspRestClient     client(gateway, "test-key"); // Regel aus dem Build-Flag
-    MockSensor           sensor;
-    SensorManager        sensors(sensor);
-    MemoryStore          store;
-    sensor.reading.temperature = 21;
-    sensors.update(0);
-    RemoteThermostatController remote(client, sensors, store);
-    TEST_ASSERT_TRUE(remote.start(1, "RC200", 0) == RemoteResult::BlockedBySafetyGuard);
-
-    RemoteSession session;
-    session.hc = 1;
-    strcpy(session.previousControl, "RC310");
-    remote.resume(session, 0);
-    remote.tick(30000);
-    remote.stop(70000);
-    TEST_ASSERT_EQUAL(0, gateway.postCount());
-    TEST_ASSERT_EQUAL(0, gateway.busWrites.size());
-}
-
 } // namespace
 
 void run_core_logic_tests() {
@@ -962,5 +935,4 @@ void run_core_logic_tests() {
     RUN_TEST(test_stop_is_retried_until_it_works);
     RUN_TEST(test_sending_resumes_after_network_outage);
     RUN_TEST(test_resume_after_reboot);
-    RUN_TEST(test_remote_is_blocked_in_safe_mode);
 }

@@ -250,7 +250,7 @@ void ProgramJob::again(ApiStatus status, uint32_t now) {
         return;
     }
     at_ = now + kRetryMs;
-    if (++tries_ >= kMaxTries || status == ApiStatus::BlockedBySafetyGuard || status == ApiStatus::OutsideCircuit || status == ApiStatus::Unauthorized) {
+    if (++tries_ >= kMaxTries || status == ApiStatus::Blocked || status == ApiStatus::OutsideCircuit || status == ApiStatus::Unauthorized) {
         fail(status);
     }
 }

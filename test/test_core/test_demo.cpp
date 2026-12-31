@@ -39,7 +39,7 @@ struct Fixture {
 
     explicit Fixture(bool whole = true, const char * language = "de")
         : gateway(store, whole, clockMs)
-        , heating(gateway, store, core::WritePolicy::Production) {
+        , heating(gateway, store) {
         real.value.demo = 1;
         strcpy(real.value.language, language);
         store.begin();

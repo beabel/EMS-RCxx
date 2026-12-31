@@ -58,7 +58,7 @@ uint32_t millis() {
 
 /// Das Gateway hinter dem Display: die lebendige Anlage der Firmware oder eine der Anlagen mit festen Werten.
 /// Auf Wunsch der Seite ist es nicht erreichbar.
-class Gateway : public core::SimulatedTransport {
+class Gateway : public core::HttpTransport {
   public:
     simulator::Plant plant;
     app::DemoGateway living;
@@ -83,8 +83,8 @@ class Gateway : public core::SimulatedTransport {
     }
 
   private:
-    core::SimulatedTransport & source() {
-        return lively ? static_cast<core::SimulatedTransport &>(living) : plant;
+    core::HttpTransport & source() {
+        return lively ? static_cast<core::HttpTransport &>(living) : plant;
     }
 };
 
@@ -127,7 +127,7 @@ struct Demo {
     app::RoomSensorService   sensor{sensorBus, store, kShownBoard.sensorDataPin, kShownBoard.sensorSclPin};
     app::RemoteSessionMemory session;
     app::RemoteJob           remote{sensor.manager(), store, session};
-    app::HeatingServiceImpl  heating{gateway, store, core::WritePolicy::Production, !kWholePlant};
+    app::HeatingServiceImpl  heating{gateway, store, !kWholePlant};
     app::History             history;
     simulator::SimulatedUpdater updater;
     BrowserPlatform          platform;

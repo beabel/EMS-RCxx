@@ -49,7 +49,7 @@ class LimitedReader final : public BodyReader {
 };
 
 /// HTTP-Schnittstelle. Auf dem ESP32 über den HTTP-Client, in Tests über das simulierte Gateway.
-/// Eine Umsetzung darf Weiterleitungen (3xx) nicht folgen, sonst liefe eine Anfrage am Schreibschutz vorbei.
+/// Eine Umsetzung darf Weiterleitungen (3xx) nicht folgen, sonst liefe eine Anfrage an der Prüfung vorbei.
 class HttpTransport {
   public:
     virtual ~HttpTransport() = default;
@@ -59,10 +59,5 @@ class HttpTransport {
     virtual BodyReader & body()                            = 0; ///< gültig zwischen open() und close()
     virtual void         close()                           = 0;
 };
-
-/// Kennzeichnet einen Transport, hinter dem keine echte Heizung hängt.
-/// Nur damit lässt sich der Schreibschutz in einem Test-Build lockern (siehe EmsEspRestClient).
-/// Niemals für eine Klasse verwenden, die ins Netzwerk sendet.
-class SimulatedTransport : public HttpTransport {};
 
 } // namespace core

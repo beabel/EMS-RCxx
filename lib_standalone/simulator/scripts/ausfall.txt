@@ -1,10 +1,4 @@
-# mit --locked: Schreibschutz der Testfirmware
-at 290 80
-wait 2200
-expect Testbetrieb
-shot testbetrieb
-written 
-wait 3000
+# Das Gateway antwortet nicht mehr: Änderungen werden nicht angenommen
 expect 21,5°
 offline
 wait 60000

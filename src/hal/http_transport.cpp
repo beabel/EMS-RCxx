@@ -79,7 +79,7 @@ int EspHttpTransport::open(const core::HttpRequest & request) {
         esp_http_client_config_t config{};
         config.url                   = url;
         config.timeout_ms            = kTimeoutMs;
-        config.disable_auto_redirect = true; // eine Weiterleitung liefe am Schreibschutz vorbei
+        config.disable_auto_redirect = true; // eine Weiterleitung liefe an der Prüfung in SafetyGuard vorbei
         config.buffer_size           = 1024;
         config.buffer_size_tx        = 640; // der längste API-Key hat 192 Zeichen
         client_                      = esp_http_client_init(&config);

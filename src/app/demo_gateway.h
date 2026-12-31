@@ -17,7 +17,7 @@
 
 namespace app {
 
-class DemoGateway final : public core::SimulatedTransport {
+class DemoGateway final : public core::HttpTransport {
   public:
     static constexpr uint8_t kCircuits = 3;
     static constexpr uint8_t kFreeCircuit = 3; ///< ohne Raumgerät, dort kann der eigene Sensor einspringen

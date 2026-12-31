@@ -387,10 +387,9 @@ struct MemoryStorage : RemoteSessionStorage {
     }
 };
 
-/// Schreiben ist hier nur möglich, weil das Gateway simuliert ist.
 struct JobRig : Device {
     MockEmsEspRestServer gateway;
-    EmsEspRestClient     client{gateway, "test-key", WritePolicy::Production};
+    EmsEspRestClient     client{gateway, "test-key"};
     MemoryStorage        storage;
     RemoteJob            job{service.manager(), settings, storage};
 
@@ -515,20 +514,9 @@ void test_release_ends_the_session_before_a_change() {
     TEST_ASSERT_EQUAL_STRING("RC310", rig.value("control"));
     TEST_ASSERT_EQUAL(0, rig.storage.saved.hc);
 
-    EmsEspRestClient other(rig.gateway, "test-key", WritePolicy::Production);
+    EmsEspRestClient other(rig.gateway, "test-key");
     rig.job.run(other, rig.now + 11000);
     TEST_ASSERT_TRUE(rig.job.state() == RemoteJob::State::Off);
-}
-
-void test_safety_guard_stays_in_charge() {
-    JobRig           rig;
-    EmsEspRestClient guarded(rig.gateway, "test-key"); // Regel aus dem Build-Flag
-    RemoteJob        job(rig.service.manager(), rig.settings, rig.storage);
-    job.start("RC100H", true);
-    job.run(guarded, rig.now);
-    TEST_ASSERT_TRUE(job.result() == RemoteResult::BlockedBySafetyGuard);
-    TEST_ASSERT_TRUE(job.state() == RemoteJob::State::Off);
-    TEST_ASSERT_EQUAL(0, rig.gateway.postCount());
 }
 
 } // namespace
@@ -554,6 +542,5 @@ int main() {
     RUN_TEST(test_stop_cancels_a_waiting_start);
     RUN_TEST(test_sensor_loss_ends_the_simulation);
     RUN_TEST(test_release_ends_the_session_before_a_change);
-    RUN_TEST(test_safety_guard_stays_in_charge);
     return UNITY_END();
 }

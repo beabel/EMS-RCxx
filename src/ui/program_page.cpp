@@ -269,7 +269,7 @@ void ProgramPage::buildState(lv_obj_t * content) {
         return;
     }
     if (state_.id == id_ && state_.load == ProgramState::Load::Failed) {
-        paragraph(content, state_.error == core::ApiStatus::TransportError || state_.error == core::ApiStatus::BlockedBySafetyGuard || state_.error == core::ApiStatus::TooManyWrites ? apiError(state_.error)
+        paragraph(content, state_.error == core::ApiStatus::TransportError || state_.error == core::ApiStatus::TooManyWrites ? apiError(state_.error)
                                                                                                                                                          : tr(Text::ScheduleUnknown));
         lv_obj_t * again = button(
             bar(content),

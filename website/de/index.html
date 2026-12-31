@@ -34,7 +34,7 @@
 <li><a href="#stoerung">Störungen</a></li>
 <li><a href="#browser">Einstellungen im Browser</a></li>
 <li><a href="#update">Firmware aktualisieren</a></li>
-<li><a href="#schreibschutz">Schreibschutz</a></li>
+<li><a href="#erprobt">Was schon erprobt ist</a></li>
 <li><a href="#hilfe">Wenn etwas nicht geht</a></li>
 </ul></details></nav>
 <main>
@@ -46,7 +46,7 @@
 <li><strong>5 Zoll:</strong> Übersicht der ganzen Anlage mit allen Heizkreisen, Warmwasser, Solar, Messwerten und Verlaufskurven.</li>
 </ul>
 <p>Das Display fragt das Gateway, was es an deiner Anlage gibt, und zeigt nur das. Zwei Anlagen können deshalb unterschiedlich aussehen. Alle Bilder hier zeigen eine erfundene Anlage.</p>
-<div class="note warn"><p><strong>Stand der ersten Version:</strong> Der Schreibschutz ist fest eingeschaltet. An einer echten Heizung zeigt das Display alles an, sendet aber keine Änderung. In der <a href="#simulation">Simulation</a> lässt sich alles bedienen.</p><p>Auf echten Geräten läuft bisher nur die Firmware für das 2,8-Zoll-Display. Die 5-Zoll-Geräte sind nur am PC getestet.</p></div>
+<div class="note warn"><p><strong>Änderungen am Display wirken sofort auf deine Heizung.</strong> Zum Ausprobieren gibt es die <a href="#simulation">Simulation</a>. Was an einer echten Anlage geprüft ist, steht unter <a href="#erprobt">Was schon erprobt ist</a>.</p><p>Auf echten Geräten läuft bisher nur die Firmware für das 2,8-Zoll-Display. Die 5-Zoll-Geräte sind nur am PC getestet.</p></div>
 </section>
 
 <section id="funktionsweise">
@@ -212,7 +212,7 @@
 <section id="raumsensor">
 <h2>Raumsensor</h2>
 <p>Ein angeschlossener Sensor misst Temperatur und je nach Bauart die Luftfeuchte. Unterstützt werden DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 und BMP280. Das Display erkennt ihn von selbst.</p>
-<p>Ab Werk werden die Werte nur angezeigt. Unter „Mehr“ &gt; „Raumsensor“ &gt; „Für die Heizung nutzen“ meldet das Display sie als Raumgerät an die Heizung. In der Zeile steht, was gerade gilt: „Nur Anzeige“ oder zum Beispiel „als RC100H“. Meldet das Display an die Heizung, steht das auch grün auf der Startseite.</p>
+<p>Ab Werk werden die Werte nur angezeigt. Unter „Mehr“ &gt; „Raumsensor“ &gt; „Für die Heizung nutzen“ meldet das Display sie als Raumgerät an die Heizung. In der Zeile steht, was gerade gilt: „Nur Anzeige“, „Wird geprüft ...“ oder zum Beispiel „als RC200“. Nimmt der Regler das Raumgerät an, steht das auch grün auf der Startseite. Lehnt er es ab, warnt das Display mit „Nicht genutzt“, dann heizt der Regler ohne diesen Sensor. Die Luftfeuchte zeigt das Display immer an, an Reglern wie RC300 und RC310 geht sie nur bei Anlagen mit Kühlung an die Heizung.</p>
 <div class="shots">
 <figure class="small"><div class="screen"><img src="img/raumsensor.png" width="320" height="240" alt="Messwerte, Bauart und Abgleich des Sensors." loading="lazy"></div><figcaption>Messwerte, Bauart und Abgleich des Sensors.</figcaption></figure>
 <figure class="small"><div class="screen"><img src="img/raumgeraet.png" width="320" height="240" alt="Auf Wunsch meldet sich das Display bei der Heizung als Raumgerät. Angeboten wird nur, was zum Regler passt." loading="lazy"></div><figcaption>Auf Wunsch meldet sich das Display bei der Heizung als Raumgerät. Angeboten wird nur, was zum Regler passt.</figcaption></figure>
@@ -260,9 +260,9 @@
 <h2>Einstellungen im Browser</h2>
 <p>Das Display hat eine eigene Seite für Handy und PC. Die Adresse steht unter „Mehr“ &gt; „Mit dem Handy öffnen“.</p>
 <div class="shots">
-<figure class="web"><img src="img/web_uebersicht.png" width="780" height="2652" alt="Übersicht mit den Werten der Heizung und der Verbindung." loading="lazy"><figcaption>Übersicht mit den Werten der Heizung und der Verbindung.</figcaption></figure>
+<figure class="web"><img src="img/web_uebersicht.png" width="780" height="2526" alt="Übersicht mit den Werten der Heizung und der Verbindung." loading="lazy"><figcaption>Übersicht mit den Werten der Heizung und der Verbindung.</figcaption></figure>
 </div>
-<figure class="web large"><img src="img/web_desktop.png" width="1600" height="1329" alt="Am PC nutzt die Seite die ganze Breite. 5-Zoll-Displays zeigen dort alle Heizkreise." loading="lazy"><figcaption>Am PC nutzt die Seite die ganze Breite. 5-Zoll-Displays zeigen dort alle Heizkreise.</figcaption></figure>
+<figure class="web large"><img src="img/web_desktop.png" width="1600" height="1220" alt="Am PC nutzt die Seite die ganze Breite. 5-Zoll-Displays zeigen dort alle Heizkreise." loading="lazy"><figcaption>Am PC nutzt die Seite die ganze Breite. 5-Zoll-Displays zeigen dort alle Heizkreise.</figcaption></figure>
 <ul>
 <li>Hier änderst du WLAN, Gateway, Sensor, Anzeige, Firmware und die <a href="#zeitprogramm">Zeitprogramme</a>. Alles andere an der Heizung änderst du am Display.</li>
 <li>Das erste Passwort ist der Einrichtungscode vom Display. Lege unter „Gerät“ ein eigenes fest.</li>
@@ -286,10 +286,16 @@
 </ul>
 </section>
 
-<section id="schreibschutz">
-<h2>Schreibschutz</h2>
-<p>Die erste Version ändert nichts an echten Heizungen. Das ist in der Firmware fest eingebaut und lässt sich nicht versehentlich ausschalten. Bei jeder Änderung meldet das Display „Testbetrieb: nichts an die Heizung gesendet“.</p>
-<p>Der Grund: Das Senden ist bisher nur in der Simulation getestet. Freigegeben wird es, wenn es sich an echten Gateways bewährt hat.</p>
+<section id="erprobt">
+<h2>Was schon erprobt ist</h2>
+<p>An einer echten Heizung mit dem Regler RC300 und dem 2,8-Zoll-Display geprüft:</p>
+<ul>
+<li>Betriebsart, Wunschtemperatur und Zeitprogramm eines Heizkreises</li>
+<li>Temperatur und Zeitprogramm des Warmwassers</li>
+<li>der Raumsensor als Raumgerät RC200</li>
+</ul>
+<p>Alles andere ist bisher nur in der Simulation getestet, auch andere Regler und die 5-Zoll-Geräte. Notiere dir vor der ersten Änderung die alten Werte und schau danach am Regler nach, ob sie angekommen ist.</p>
+<p>Urlaub und Abwesenheit stellst du am Regler ein, das Display bietet sie nicht an. Das Gateway neu starten oder umstellen kann es nie.</p>
 </section>
 
 <section id="hilfe">
@@ -303,7 +309,6 @@
 <tr><td>„Gateway nicht erreichbar“</td><td>Adresse prüfen. Das Display versucht es von selbst weiter.</td></tr>
 <tr><td>„API-Schlüssel fehlt oder ist falsch“</td><td>Neu eintragen. Nach einer neuen Adresse verlangt ihn das Display immer.</td></tr>
 <tr><td>„EMS-ESP zu alt, nötig ist 3.7“</td><td>Zuerst das Gateway aktualisieren.</td></tr>
-<tr><td>„Testbetrieb“ bei jeder Änderung</td><td>Der <a href="#schreibschutz">Schreibschutz</a> ist an.</td></tr>
 <tr><td>Neue Firmware ist wieder weg</td><td>Das Display hat zu früh neu gestartet. Noch einmal installieren und 5 Minuten laufen lassen.</td></tr>
 <tr><td>Noch einmal ganz von vorn</td><td>„Mehr“ &gt; „Zurücksetzen“.</td></tr>
 </tbody></table></div>

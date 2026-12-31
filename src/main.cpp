@@ -55,11 +55,10 @@ uint32_t clockMs() {
     return millis();
 }
 
-/// Der Schreibschutz ist nur für die erfundene Anlage offen. Mit einem echten Transport ließe sich das nicht übersetzen.
 app::HeatingServiceImpl & startHeating() {
     if (settings.active()) {
         static app::DemoGateway demo(settings, hal::BOARD.role == hal::DeviceRole::System, clockMs);
-        return *new app::HeatingServiceImpl(demo, settings, core::WritePolicy::Production, core::kBuildSingleCircuit);
+        return *new app::HeatingServiceImpl(demo, settings);
     }
     static hal::EspHttpTransport transport;
     auto &                       service = *new app::HeatingServiceImpl(transport, settings);

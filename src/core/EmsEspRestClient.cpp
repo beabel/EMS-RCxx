@@ -28,10 +28,10 @@ ApiStatus fromHttp(int code) {
 
 } // namespace
 
-// Einzige Stelle, an der Anfragen das Gerät verlassen. Der Schreibschutz greift davor.
+// Einzige Stelle, an der Anfragen das Gerät verlassen. Die Prüfung greift davor.
 ApiStatus EmsEspRestClient::open(HttpMethod method, const char * path, const char * body) {
-    if (!isRequestAllowed(policy_, method, path)) {
-        return ApiStatus::BlockedBySafetyGuard;
+    if (!isRequestAllowed(method, path)) {
+        return ApiStatus::Blocked;
     }
     const ApiStatus status = fromHttp(transport_.open({method, path, apiKey_, body}));
     if (status != ApiStatus::Ok) {
@@ -157,26 +157,11 @@ ApiStatus EmsEspRestClient::writeText(const char * path, const char * value) {
 }
 
 ApiStatus EmsEspRestClient::write(const char * path, const char * body) {
-    if (!isRequestAllowed(policy_, HttpMethod::Post, path)) {
-        return ApiStatus::BlockedBySafetyGuard;
+    if (!isRequestAllowed(HttpMethod::Post, path)) {
+        return ApiStatus::Blocked;
     }
-    // Im Testbetrieb sind ohnehin nur test_*-Entitäten möglich, die zu keinem Heizkreis gehören.
-    if (singleCircuit_ && policy_ != WritePolicy::TestEntitiesOnly && !isInSingleCircuitScope(path, assignedCircuit_)) {
+    if (singleCircuit_ && !isInSingleCircuitScope(path, assignedCircuit_)) {
         return ApiStatus::OutsideCircuit;
-    }
-    if (policy_ == WritePolicy::TestEntitiesOnly) {
-        // Der Name allein genügt nicht: Vor jedem Schreiben klären, dass die Entität nur im Gateway liegt.
-        // Lässt sich das nicht feststellen, wird nicht geschrieben.
-        char storagePath[112];
-        char storage[8];
-        snprintf(storagePath, sizeof(storagePath), "%s/storage", path);
-        const ApiStatus status = readText(storagePath, storage, sizeof(storage));
-        if (status == ApiStatus::TransportError || status == ApiStatus::Unauthorized || status == ApiStatus::NotFound) {
-            return status;
-        }
-        if (status != ApiStatus::Ok || !isTestStorage(storage)) {
-            return ApiStatus::BlockedBySafetyGuard;
-        }
     }
     const ApiStatus status = open(HttpMethod::Post, path, body);
     if (status == ApiStatus::Ok) {

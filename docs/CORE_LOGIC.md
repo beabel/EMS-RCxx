@@ -1,6 +1,6 @@
 Deutsch | [English](CORE_LOGIC.en.md)
 
-# Kernlogik und Schreibschutz
+# Kernlogik
 
 `src/core/` enthält die Logik ohne Arduino-, Display- oder Netzwerkcode. Sie läuft deshalb unverändert auf dem ESP32 und in den Tests am PC.
 
@@ -8,7 +8,7 @@ Deutsch | [English](CORE_LOGIC.en.md)
 | --- | --- |
 | `HttpTransport.h` | Schnittstelle zum HTTP-Client |
 | `SafetyGuard` | entscheidet, welche Anfragen das Gerät verlassen dürfen |
-| `EmsEspRestClient` | liest und schreibt über die REST-API, immer durch den Schreibschutz |
+| `EmsEspRestClient` | liest und schreibt über die REST-API, prüft jede Anfrage mit `SafetyGuard` |
 | `SystemDiscovery` | erkennt Geräte, Hauptthermostat und Heizkreise |
 | `EntityCatalog` | liest alle Einstellungen mit Typ, Grenzen, Auswahl und Schreibrecht aus |
 | `HeatCurveReader`, `HeatCurveLearner` | lernende Heizkurve, siehe [HEAT_CURVE.md](HEAT_CURVE.md) |
@@ -16,22 +16,14 @@ Deutsch | [English](CORE_LOGIC.en.md)
 | `SensorManager` | prüft und korrigiert die Werte des Raumsensors |
 | `RemoteThermostatController` | startet, betreibt und beendet die Fernthermostat-Simulation |
 
-## Schreibschutz
+## Was das Display senden darf
 
-`TEST_SAFE_MODE` ist an, solange der Build nicht ausdrücklich `-DTEST_SAFE_MODE=0` setzt. Dann gilt:
+Änderungen gehen an die Heizung. `SafetyGuard` prüft jede Anfrage, bevor sie das Display verlässt:
 
-1. Geschrieben wird nur mit POST auf `/api/custom/test_*`.
-2. Vor jedem Schreiben fragt der Client den Speicherort der Entität ab. Nur `ram` und `nvs` sind erlaubt. Eine Custom Entity mit Speicherort `ems` schreibt auf den Heizungsbus, auch wenn sie `test_*` heißt, und wird blockiert.
-3. Auch GET ist auf eine feste Liste begrenzt, weil EMS-ESP über GET Befehle ausführt, zum Beispiel `/api/system/restart` oder `/api?device=...&data=...`. Als einzige Befehle sind `switchprogram` und `circswitchprogram` erlaubt, sie liefern nur das Wochenprogramm.
-4. Blockierte Anfragen liefern `ApiStatus::BlockedBySafetyGuard`. Es geht nichts ins Netz.
-
-Für einen ersten Schreibversuch an einer echten Anlage gibt es `-DTEST_SAFE_MODE=2`: Dann geht nur die Solltemperatur eines Heizkreises (`seltemp`, zum Aufheben auch `tempautotemp`) hinaus, auf dem 2,8"-Display nur die des eigenen Heizkreises. `-DTEST_SAFE_MODE=3` lässt zusätzlich das simulierte Raumgerät zu (`control`, `remotetemp`, `remotehum`). Alles andere bleibt gesperrt. Veröffentlichte Versionen werden nicht so gebaut.
-
-Zur Laufzeit lässt sich der Schutz nicht abschalten. Nur mit einem `SimulatedTransport`, also ohne echtes Gateway, ist die Regel frei wählbar. Das brauchen der Test des Fernthermostats und die [Simulation im Display](SETUP_AND_USAGE.md#ohne-gateway-ausprobieren) (`src/app/demo_gateway.*`). Ein Transport, der ins Netzwerk sendet, darf nie von `SimulatedTransport` erben und darf Weiterleitungen nicht folgen.
-
-Systembefehle bleiben auch in der Produktiv-Firmware gesperrt.
-
-Lege die Testentitäten im Gateway mit Speicherort **RAM** an.
+1. Geschrieben wird nur mit POST auf Entitäten der Heizung, zum Beispiel `/api/thermostat/hc1/seltemp`. Systembefehle, gespeicherte Aktionen und benutzerdefinierte Entitäten bleiben gesperrt.
+2. Auch GET ist auf eine feste Liste begrenzt, weil EMS-ESP über GET Befehle ausführt, zum Beispiel `/api/system/restart` oder `/api?device=...&data=...`. Als einzige Befehle sind `switchprogram` und `circswitchprogram` erlaubt, sie liefern nur das Wochenprogramm.
+3. Pfade mit anderen Zeichen als a-z, 0-9 und _ werden abgelehnt. Weiterleitungen darf ein Transport nicht folgen.
+4. Gesperrte Anfragen liefern `ApiStatus::Blocked`. Es geht nichts ins Netz.
 
 ## Was das Display verwalten kann
 
@@ -85,7 +77,7 @@ Der Zeitablauf für Fernthermostate im Gateway (`remote_timeout_en`) ist ab Werk
 
 ## Tests
 
-`pio test -e native` führt alle Tests am PC aus. `test/test_core/` prüft diese Logik gegen `lib_standalone/mocks/`. Das simulierte Gateway führt auch gefährliche Anfragen aus und protokolliert sie, damit ein Loch im Schreibschutz auffällt.
+`pio test -e native` führt alle Tests am PC aus. `test/test_core/` prüft diese Logik gegen `lib_standalone/mocks/`. Das simulierte Gateway führt auch gefährliche Anfragen aus und protokolliert sie, damit ein Loch in der Prüfung auffällt.
 
 ## Annahmen und Grenzen
 

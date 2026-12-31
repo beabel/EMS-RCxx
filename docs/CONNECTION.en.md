@@ -45,7 +45,7 @@ The files in `src/app/` do not need Arduino and run in the tests on the PC.
 - Without a connection the main values are empty. An old value must not look like a current one.
 - Without a connection a write order is rejected immediately and never made up for later.
 - If an order reports `TransportError`, it may still have arrived.
-- Only a name or an IP address is accepted as gateway address, optionally with a port. Paths are rejected because they would bypass the write protection. Redirects are not followed.
+- Only a name or an IP address is accepted as gateway address, optionally with a port. Paths are rejected because they would bypass the check in `SafetyGuard`. Redirects are not followed.
 - When the heating circuit or the gateway changes, the service first calls `GatewayJob::release()`. A change of circuit waits until all jobs are done, a change of gateway waits 60 s at most.
 
 ## Memory

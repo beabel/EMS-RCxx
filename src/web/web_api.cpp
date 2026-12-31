@@ -565,7 +565,6 @@ int WebApi::status(JsonDocument & out) {
     out["version"]   = APP_VERSION;
     out["uptime"]    = platform_.now() / 1000;
     out["freeHeap"]  = platform_.freeHeap();
-    out["writeLock"] = !settings.demo && core::kBuildWritePolicy != core::WritePolicy::Production;
     out["localTime"] = heating_.localTime();
     out["circuit"]   = settings.circuit;
     out["link"]      = linkName(link);

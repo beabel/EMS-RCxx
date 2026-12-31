@@ -82,8 +82,8 @@ struct Setup {
     uint32_t               now = 5000;
     int                    saved = 0;
 
-    explicit Setup(core::WritePolicy policy = core::WritePolicy::Production, bool single = false)
-        : client(gateway, "test-key", policy, single) {
+    explicit Setup(bool single = false)
+        : client(gateway, "test-key", single) {
         for (int day = 0; day < 7; day++) {
             gateway.points[day * 6]     = "05:00 comfort";
             gateway.points[day * 6 + 1] = "22:00 eco";
@@ -137,7 +137,7 @@ void test_program_available() {
     all.run(1);
     TEST_ASSERT_EQUAL_HEX32(1 | 1 << 4 | 3 << 16, all.job.available());
 
-    Setup single(core::WritePolicy::Production, true);
+    Setup single(true);
     single.client.assignCircuit(3);
     single.job.available();
     single.run(1);
@@ -223,19 +223,6 @@ void test_program_save_stops_on_errors() {
     TEST_ASSERT_EQUAL(before, s.gateway.postCount());
 }
 
-void test_program_safe_mode() {
-    Setup s(core::WritePolicy::TestEntitiesOnly);
-    s.job.open({1, Kind::Main});
-    s.run(3);
-    HeatPlan plan                 = s.plan();
-    plan.days[0].periods[0].start = 6 * 60;
-    s.job.save({1, Kind::Main}, plan);
-    s.run(3);
-    TEST_ASSERT_EQUAL(Save::Failed, s.job.state().save);
-    TEST_ASSERT_EQUAL(core::ApiStatus::BlockedBySafetyGuard, s.job.state().error);
-    TEST_ASSERT_EQUAL(0, s.gateway.postCount());
-}
-
 void test_program_reads_a_list_point_by_point() {
     Setup s;
     s.list();
@@ -291,7 +278,6 @@ void run_program_job_tests() {
     RUN_TEST(test_program_loads_and_saves_a_week);
     RUN_TEST(test_program_waits_when_the_gateway_is_busy);
     RUN_TEST(test_program_save_stops_on_errors);
-    RUN_TEST(test_program_safe_mode);
     RUN_TEST(test_program_reads_a_list_point_by_point);
     RUN_TEST(test_program_missing);
 }

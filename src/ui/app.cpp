@@ -108,7 +108,7 @@ void checkProgram() {
     if (state.save == app::ProgramState::Save::Done) {
         toast(tr(Text::Saved), color::kGood);
     } else if (state.save == app::ProgramState::Save::Failed) {
-        toast(state.done ? tr(Text::SavedPartly) : apiError(state.error), state.error == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
+        toast(state.done ? tr(Text::SavedPartly) : apiError(state.error), color::kError);
     }
 }
 
@@ -125,7 +125,7 @@ void checkWrite() {
     const bool ok = state == app::WriteState::Done;
     if (!ok) {
         const core::ApiStatus status = heating.writeResult();
-        toast(apiError(status), status == core::ApiStatus::BlockedBySafetyGuard ? color::kWarning : color::kError);
+        toast(apiError(status), color::kError);
     } else if (!writeQuiet) {
         toast(tr(Text::Saved), color::kGood);
     }
@@ -192,8 +192,6 @@ bool startWrite(bool accepted, bool quiet) {
 
 const char * apiError(core::ApiStatus status) {
     switch (status) {
-    case core::ApiStatus::BlockedBySafetyGuard:
-        return tr(Text::ErrorTestMode);
     case core::ApiStatus::OutsideCircuit:
         return tr(Text::ErrorOtherCircuit);
     case core::ApiStatus::TransportError:

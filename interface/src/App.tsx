@@ -186,7 +186,6 @@ export function App() {
       </nav>
       <main className="wide" key={starts}>
         {banners}
-        {status.writeLock && <Notice>{t('lockBanner')}</Notice>}
         {!session.ownPassword && tab !== 'device' && (
           <Notice kind="warn">
             {t('codeBanner')} <a href="#device">{t('codeBannerLink')}</a>

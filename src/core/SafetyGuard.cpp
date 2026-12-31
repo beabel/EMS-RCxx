@@ -25,10 +25,8 @@ constexpr string_view kHeatingDevices[] = {"boiler", "thermostat", "mixer", "sol
 constexpr string_view kLists[]          = {"info", "values", "entities"};
 constexpr string_view kReserved[]       = {"info", "values", "entities", "commands", "metrics"};
 
-constexpr string_view kRemoteEntities[] = {"control", "remotetemp", "remotehum"}; // schreibt der RemoteThermostatController
-
 // Mit angehängtem Attribut sucht EMS-ESP nur nach einem Wert und führt keinen Befehl aus.
-constexpr string_view kAttributes[] = {"value", "enum", "storage", "type", "fullname", "uom", "min", "max", "readable", "writeable"};
+constexpr string_view kAttributes[] = {"value", "enum", "type", "fullname", "uom", "min", "max", "readable", "writeable"};
 
 // Kreise, wie EMS-ESP sie benennt: Heizkreis, Warmwasser, Wärmeerzeuger einer Kaskade und Quellen
 constexpr struct {
@@ -105,45 +103,29 @@ bool isReadAllowed(const string_view (&s)[kMaxSegments], size_t n) {
     if (n == 2 && s[0] == "system") {
         return s[1] == "info";
     }
-    const bool heating = isOneOf(s[0], kHeatingDevices);
-    if (!heating && s[0] != "custom") {
+    if (!isOneOf(s[0], kHeatingDevices)) {
         return false;
     }
     switch (n) {
     case 2: // /api/thermostat/values
         return isOneOf(s[1], kLists);
-    case 3: // /api/thermostat/hc1/values oder /api/custom/test_x/value
-        return isCircuit(s[1]) ? heating && (isOneOf(s[2], kLists) || isSwitchProgram(s)) : isEntity(s[1]) && isOneOf(s[2], kAttributes);
+    case 3: // /api/thermostat/hc1/values oder /api/boiler/heatingactive/value
+        return isCircuit(s[1]) ? isOneOf(s[2], kLists) || isSwitchProgram(s) : isEntity(s[1]) && isOneOf(s[2], kAttributes);
     case 4: // /api/thermostat/hc1/control/value
-        return heating && isCircuit(s[1]) && isEntity(s[2]) && isOneOf(s[3], kAttributes);
+        return isCircuit(s[1]) && isEntity(s[2]) && isOneOf(s[3], kAttributes);
     default:
         return false;
     }
 }
 
-bool isTestEntity(const string_view (&s)[kMaxSegments], size_t n) {
-    constexpr string_view prefix = "test_";
-    return n == 2 && s[0] == "custom" && s[1].size() > prefix.size() && s[1].substr(0, prefix.size()) == prefix;
-}
-
-bool isWriteAllowed(WritePolicy policy, const string_view (&s)[kMaxSegments], size_t n) {
-    if (policy == WritePolicy::RoomTargetOnly || policy == WritePolicy::RoomTargetAndRemote) {
-        const bool circuit = n == 3 && s[0] == "thermostat" && s[1].substr(0, 2) == "hc" && isCircuit(s[1]);
-        return circuit && (s[2] == "seltemp" || s[2] == "tempautotemp" || (policy == WritePolicy::RoomTargetAndRemote && isOneOf(s[2], kRemoteEntities)));
-    }
-    if (policy != WritePolicy::Production) {
-        return isTestEntity(s, n);
-    }
+bool isWriteAllowed(const string_view (&s)[kMaxSegments], size_t n) {
     const bool heating = isOneOf(s[0], kHeatingDevices);
-    if (n == 2) {
-        return (heating || s[0] == "custom") && isEntity(s[1]);
-    }
-    return n == 3 && heating && isCircuit(s[1]) && isEntity(s[2]);
+    return heating && (n == 2 ? isEntity(s[1]) : n == 3 && isCircuit(s[1]) && isEntity(s[2]));
 }
 
 } // namespace
 
-bool isRequestAllowed(WritePolicy policy, HttpMethod method, const char * path) {
+bool isRequestAllowed(HttpMethod method, const char * path) {
     string_view  segments[kMaxSegments];
     const size_t count = splitPath(path, segments);
     if (count == 0) {
@@ -153,7 +135,7 @@ bool isRequestAllowed(WritePolicy policy, HttpMethod method, const char * path) 
     case HttpMethod::Get:
         return isReadAllowed(segments, count);
     case HttpMethod::Post:
-        return isWriteAllowed(policy, segments, count);
+        return isWriteAllowed(segments, count);
     }
     return false;
 }
@@ -169,10 +151,6 @@ bool isInSingleCircuitScope(const char * path, uint8_t hc) {
         return heatingCircuit ? s[1][2] == '0' + hc : s[1].substr(0, 3) == "dhw";
     }
     return false;
-}
-
-bool isTestStorage(const char * storage) {
-    return storage != nullptr && (string_view(storage) == "ram" || string_view(storage) == "nvs");
 }
 
 } // namespace core

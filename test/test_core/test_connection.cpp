@@ -259,8 +259,8 @@ struct Plant {
     HeatingServiceImpl   service;
     uint32_t             now = 0;
 
-    explicit Plant(core::WritePolicy policy = core::WritePolicy::Production, bool single = false, uint8_t circuit = 1)
-        : service(gateway, store, policy, single) {
+    explicit Plant(bool single = false, uint8_t circuit = 1)
+        : service(gateway, store, single) {
         snprintf(store.value.gatewayHost, sizeof(store.value.gatewayHost), "ems-esp.local");
         snprintf(store.value.gatewayKey, sizeof(store.value.gatewayKey), "test-key");
         store.value.circuit = circuit;
@@ -391,7 +391,7 @@ void test_gateway_host_never_carries_a_path() {
 }
 
 void test_lists_leave_out_holidays() {
-    Plant plant(core::WritePolicy::Production, true, 2);
+    Plant plant(true, 2);
     plant.service.openList(List::Circuit);
     TEST_ASSERT_TRUE(plant.service.listState() == ListState::Loading);
     plant.run(5000);
@@ -453,7 +453,7 @@ void test_week_program_is_read_when_available() {
     TEST_ASSERT_FALSE(plant.service.program(Program::Circuit, program)); // ältere Firmware oder anderer Regler
     TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
 
-    Plant       second(core::WritePolicy::TestEntitiesOnly);
+    Plant       second;
     std::string days;
     for (const char * day : {"mo", "tu", "we", "th", "fr", "sa", "su"}) {
         days += std::string(days.empty() ? "" : ",") + "{\"day\":\"" + day + R"(","points":[{"no":0,"time":"05:30","minutes":330,"mode":"comfort"}],"empty":false})";
@@ -581,7 +581,7 @@ void test_large_display_reads_every_circuit_and_solar() {
 }
 
 void test_small_display_reads_only_its_circuit() {
-    Plant plant(core::WritePolicy::Production, true, 2);
+    Plant plant(true, 2);
     makeWholePlant(plant);
     plant.run(30000);
     TEST_ASSERT_EQUAL_FLOAT(18.5f, plant.service.home().roomTarget);
@@ -739,23 +739,6 @@ void test_choice_of_time_servers() {
     TEST_ASSERT_FALSE(app::validTimeServer(std::string(64, 'a').c_str()));
 }
 
-void test_write_is_blocked_in_safe_mode() {
-    Plant plant(core::WritePolicy::TestEntitiesOnly);
-    plant.run(3000);
-    plant.gateway.received.clear();
-    TEST_ASSERT_TRUE(plant.service.write("thermostat", "hc1.seltemp", 22.0f));
-    plant.run(500);
-    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Failed);
-    TEST_ASSERT_TRUE(plant.service.writeResult() == ApiStatus::BlockedBySafetyGuard);
-    TEST_ASSERT_EQUAL(0, plant.gateway.postCount());
-    TEST_ASSERT_TRUE(plant.service.link() == Link::Online);
-
-    TEST_ASSERT_TRUE(plant.service.write("custom", "test_ram", 5.0f));
-    plant.run(500);
-    TEST_ASSERT_TRUE(plant.service.writeState() == WriteState::Done);
-    TEST_ASSERT_EQUAL(0, plant.gateway.busWrites.size());
-}
-
 void test_write_is_never_caught_up_later() {
     Plant plant;
     plant.gateway.values["thermostat/hc1/mode"] = "auto";
@@ -784,7 +767,7 @@ struct CountingJob : GatewayJob {
 };
 
 void test_circuit_change_waits_for_jobs() {
-    Plant       plant(core::WritePolicy::Production, true, 1);
+    Plant       plant(true, 1);
     CountingJob job;
     TEST_ASSERT_TRUE(plant.service.addJob(job));
     plant.gateway.values["thermostat/hc1/mode"] = "auto";
@@ -832,7 +815,7 @@ void test_gateway_change_does_not_wait_forever() {
 }
 
 void test_small_display_does_not_guess_the_circuit() {
-    Plant several(core::WritePolicy::Production, true, 0);
+    Plant several(true, 0);
     several.gateway.values["thermostat/hc1/mode"] = "auto";
     several.run(3000);
     TEST_ASSERT_TRUE(std::isnan(several.service.home().roomTarget));
@@ -840,7 +823,7 @@ void test_small_display_does_not_guess_the_circuit() {
     several.run(500);
     TEST_ASSERT_TRUE(several.service.writeResult() == ApiStatus::OutsideCircuit);
 
-    Plant one(core::WritePolicy::Production, true, 0);
+    Plant one(true, 0);
     one.gateway.deviceEntities = {{"thermostat", "{" + entity("hc3.seltemp", R"("type":"number","value":19,"writeable":true)") + "}"}};
     one.run(3000);
     TEST_ASSERT_EQUAL_FLOAT(19, one.service.home().roomTarget);
@@ -897,7 +880,6 @@ void run_connection_tests() {
     RUN_TEST(test_temporary_target_can_be_ended_only_where_the_effect_is_known);
     RUN_TEST(test_boiler_heating_for_another_circuit);
     RUN_TEST(test_controller_reports_zero_while_temporary_target_is_set);
-    RUN_TEST(test_write_is_blocked_in_safe_mode);
     RUN_TEST(test_write_is_never_caught_up_later);
     RUN_TEST(test_circuit_change_waits_for_jobs);
     RUN_TEST(test_gateway_change_does_not_wait_forever);

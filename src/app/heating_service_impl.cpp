@@ -19,7 +19,7 @@ bool due(uint32_t now, uint32_t at) {
     return static_cast<int32_t>(now - at) >= 0;
 }
 
-/// Übernimmt nur Rechnername oder IP-Adresse mit Port. Ein Pfad in der Adresse käme am Schreibschutz vorbei.
+/// Übernimmt nur Rechnername oder IP-Adresse mit Port. Ein Pfad in der Adresse käme an der Prüfung in SafetyGuard vorbei.
 void copyHost(const char * text, char * out, size_t size) {
     out[0] = '\0';
     while (*text == ' ') {
