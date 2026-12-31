@@ -53,14 +53,15 @@ The remote thermostat does not restrict any of this. It is only the way in which
 
   | Master thermostat | with humidity | temperature only |
   | --- | --- | --- |
-  | RC100, RC200, RC300, RC310 with cooling | RC100H, RC100, RC200 | RC100, RC200 |
-  | RC100, RC200, RC300, RC310 without cooling | RC100, RC200 | RC100, RC200 |
+  | RC100, RC200, RC300, RC310 with cooling | RC100H, RC200, RC100 | RC200, RC100 |
+  | RC100, RC200, RC300, RC310 without cooling | RC200, RC100 | RC200, RC100 |
   | BC400 | RC100H, RC120RF, RC220, RC100 | RC100 |
   | UI800 | CR10H, CR20RF, RT800, CR10 | CR10 |
   | RC30, RC35 | RC20 | RC20 |
   | FW120 and similar | FB10 | FB10 |
 
 - RC100H is meant for systems that cool. On a gas boiler an RC300 set it back to RC310 after a few seconds. It is therefore only offered if `hpmode` of the heating circuit is not set to heating. If the value is missing, RC100H is missing too. The display still shows the humidity, it just does not send it to the heating system.
+- A simulated RC100 was accepted by an RC300, but after four minutes fault A11(3113) appeared. It did not with RC200, so RC200 is the suggestion.
 - For RC200, `restrictsMaster` is set: the RC300/RC310 then restricts its own settings for the heating circuit. The user interface must point this out.
 - `readAssignment()` uses the EMS values to detect who measures in the room of a heating circuit. A room unit on the bus or in `control` yields `RoomDevice`. If there is none and a measured room temperature (`currtemp`) exists anyway, the master controller is located there: `Master`. If it reports none, it is mounted on the boiler or in another circuit: `Free`.
 

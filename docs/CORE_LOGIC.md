@@ -53,14 +53,15 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
 
   | Hauptthermostat | mit Feuchte | nur Temperatur |
   | --- | --- | --- |
-  | RC100, RC200, RC300, RC310 mit Kühlung | RC100H, RC100, RC200 | RC100, RC200 |
-  | RC100, RC200, RC300, RC310 ohne Kühlung | RC100, RC200 | RC100, RC200 |
+  | RC100, RC200, RC300, RC310 mit Kühlung | RC100H, RC200, RC100 | RC200, RC100 |
+  | RC100, RC200, RC300, RC310 ohne Kühlung | RC200, RC100 | RC200, RC100 |
   | BC400 | RC100H, RC120RF, RC220, RC100 | RC100 |
   | UI800 | CR10H, CR20RF, RT800, CR10 | CR10 |
   | RC30, RC35 | RC20 | RC20 |
   | FW120 und ähnliche | FB10 | FB10 |
 
 - RC100H ist für Anlagen gedacht, die kühlen. An einem Gaskessel stellte ein RC300 ihn nach wenigen Sekunden auf RC310 zurück. Angeboten wird er deshalb nur, wenn `hpmode` des Heizkreises nicht auf Heizen steht. Fehlt der Wert, fehlt auch RC100H. Die Feuchte zeigt das Display trotzdem an, sie geht dann nur nicht an die Heizung.
+- Ein simulierter RC100 wurde an einem RC300 angenommen, nach vier Minuten kam aber die Störung A11(3113). Mit RC200 blieb sie aus, deshalb ist RC200 der Vorschlag.
 - Bei RC200 ist `restrictsMaster` gesetzt: Der RC300/RC310 schränkt dann seine eigenen Einstellungen für den Heizkreis ein. Die Oberfläche muss darauf hinweisen.
 - `readAssignment()` erkennt aus den EMS-Werten, wer im Raum eines Heizkreises misst. Ein Raumgerät am Bus oder in `control` ergibt `RoomDevice`. Ist keines da und es gibt trotzdem eine gemessene Raumtemperatur (`currtemp`), sitzt der Hauptregler dort: `Master`. Meldet er keine, hängt er am Kessel oder in einem anderen Kreis: `Free`.
 

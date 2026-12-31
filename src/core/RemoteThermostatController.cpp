@@ -14,12 +14,13 @@ struct Family {
     RemoteProfile profiles[RemoteOptions::kMax];
 };
 
-// Der erste passende Eintrag ist der Vorschlag. RC100 steht vor RC200, weil der RC310 bei einem RC200
-// seine eigenen Einstellungen für den Heizkreis einschränkt. FB100 und TC100 fehlen absichtlich:
+// Der erste passende Eintrag ist der Vorschlag. RC200 steht vor RC100: Mit einem simulierten RC100 meldete ein
+// RC300 nach vier Minuten A11(3113), mit RC200 nicht. Dafür schränkt der Regler bei einem RC200 seine eigenen
+// Einstellungen für den Heizkreis ein. FB100 und TC100 fehlen absichtlich:
 // Bei FB100 sendet EMS-ESP trotzdem als FB10, TC100 simuliert es gar nicht.
 constexpr Family kFamilies[] = {
     {"RC20", {{"RC20", false}}},                                                            // RC30, RC35
-    {"RC310", {{"RC100H", true}, {"RC100", false}, {"RC200", false, true}}},                   // RC100, RC200, RC300, RC310
+    {"RC310", {{"RC100H", true}, {"RC200", false, true}, {"RC100", false}}},                   // RC100, RC200, RC300, RC310
     {"RC120RF", {{"RC100H", true}, {"RC120RF", true}, {"RC220", true}, {"RC100", false}}},  // BC400
     {"CR10H", {{"CR10H", true}, {"CR20RF", true}, {"RT800", true}, {"CR10", false}}},       // UI800
     {"FB10", {{"FB10", false}}},                                                            // Junkers/Bosch FW

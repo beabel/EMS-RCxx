@@ -87,6 +87,7 @@
     "faultHygiene": "Le chauffage contre les légionelles n'a pas atteint la température requise. Relance-le quand personne n'utilise d'eau chaude.",
     "faultBus": "Le régulateur et la chaudière ne communiquent plus. Le chauffage peut rester froid. Fais contrôler le câble qui les relie.",
     "faultRemote": "Un appareil d'ambiance ne répond plus. Vérifie qu'il est alimenté et bien en place dans son support.",
+    "faultRemoteType": "La commande d'ambiance ne convient pas au régulateur principal. Si le chauffage utilise la sonde de cet écran, choisissez une autre commande dans « Sonde d'ambiance ».",
     "faultRoomSensor": "La sonde d'ambiance d'un circuit n'envoie aucune valeur. Vérifie l'appareil d'ambiance.",
     "faultFlowSensor": "La sonde de départ d'un circuit n'envoie aucune valeur. Appelle un chauffagiste.",
     "faultModule": "Un module de l'installation ne répond pas, par exemple pour la vanne ou le solaire. Vérifie qu'il est alimenté.",

@@ -558,7 +558,7 @@ void test_compatibility_matrix() {
         const char * temperatureOnly;
     } cases[] = {
         {R"(["off","RC20","RC3x"])", "RC20", "RC20"},                                                          // RC30, RC35
-        {R"(["RC310","RC200","RC100","RC100H","TC100"])", "RC100H,RC100,RC200", "RC100,RC200"},                // RC300, RC310 mit Kühlung
+        {R"(["RC310","RC200","RC100","RC100H","TC100"])", "RC100H,RC200,RC100", "RC200,RC100"},                // RC300, RC310 mit Kühlung
         {R"(["off","-","RC100","RC100H","-","RC120RF","RC220","single"])", "RC100H,RC120RF,RC220,RC100", "RC100"}, // BC400
         {R"(["off","-","CR10","CR10H","-","CR20RF","RT800","single"])", "CR10H,CR20RF,RT800,CR10", "CR10"},    // UI800
         {R"(["off","FB10","FB100"])", "FB10", "FB10"},                                                         // FW120
@@ -586,7 +586,7 @@ void test_humidity_profile_needs_cooling() {
             rig.gateway.values.erase("thermostat/hc1/hpmode");
         }
         const bool cooling = !strcmp(mode, "Kühlen") || !strcmp(mode, "2");
-        TEST_ASSERT_EQUAL_STRING_MESSAGE(cooling ? "RC100H,RC100,RC200" : "RC100,RC200", names(rig.remote.options(1, 0)).c_str(), mode);
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(cooling ? "RC100H,RC200,RC100" : "RC200,RC100", names(rig.remote.options(1, 0)).c_str(), mode);
     }
 }
 
@@ -604,11 +604,11 @@ void test_assignment_is_detected_from_values() {
         A            expected;
         const char * profile;
     } cases[] = {
-        {rc310, "RC310", "21.4", A::Master, "RC100"},
-        {rc310, "RC310", nullptr, A::Free, "RC100"}, // Regler am Kessel oder in einem anderen Kreis
-        {rc310, "0", "21.4", A::Master, "RC100"},    // Gateway liefert Zahlen statt Texte
-        {rc310, "RC200", "21", A::RoomDevice, "RC100"}, // eingetragen, aber nicht erreichbar
-        {rc310, "RC200", nullptr, A::RoomDevice, "RC100"},
+        {rc310, "RC310", "21.4", A::Master, "RC200"},
+        {rc310, "RC310", nullptr, A::Free, "RC200"}, // Regler am Kessel oder in einem anderen Kreis
+        {rc310, "0", "21.4", A::Master, "RC200"},    // Gateway liefert Zahlen statt Texte
+        {rc310, "RC200", "21", A::RoomDevice, "RC200"}, // eingetragen, aber nicht erreichbar
+        {rc310, "RC200", nullptr, A::RoomDevice, "RC200"},
         {rc35, "RC3x", "20.1", A::Master, "RC20"},
         {rc35, "RC3x", nullptr, A::Free, "RC20"},
         {rc35, "aus", "20.1", A::Master, "RC20"},
@@ -811,7 +811,7 @@ void test_refused_profile_is_reported() {
     TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::NotAccepted);
     TEST_ASSERT_EQUAL_STRING("RC200", control.c_str()); // wie vor dem Start
     const RemoteOptions options = rig.remote.options(1, 30000);
-    TEST_ASSERT_EQUAL_STRING("RC100,RC200", names(options).c_str()); // abgelehnt, also nicht mehr angeboten
+    TEST_ASSERT_EQUAL_STRING("RC200,RC100", names(options).c_str()); // abgelehnt, also nicht mehr angeboten
 }
 
 void test_sensor_loss_stops_cleanly() {

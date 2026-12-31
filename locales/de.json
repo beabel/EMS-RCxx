@@ -87,6 +87,7 @@
     "faultHygiene": "Das Aufheizen gegen Legionellen hat die nötige Temperatur nicht erreicht. Bitte zu einer Zeit wiederholen, in der niemand Wasser zapft.",
     "faultBus": "Regler und Kessel haben keine Verbindung. Die Heizung kann kalt bleiben. Bitte die Leitung zwischen beiden prüfen lassen.",
     "faultRemote": "Ein Raumgerät meldet sich nicht mehr. Bitte prüfen, ob es Strom hat und richtig in der Halterung sitzt.",
+    "faultRemoteType": "Das Raumgerät passt nicht zum Hauptregler. Nutzt die Heizung den Sensor dieses Displays, wähle unter „Raumsensor“ ein anderes Raumgerät.",
     "faultRoomSensor": "Der Raumfühler eines Heizkreises liefert keine Werte. Bitte das Raumgerät prüfen.",
     "faultFlowSensor": "Der Vorlauffühler eines Heizkreises liefert keine Werte. Bitte den Fachbetrieb rufen.",
     "faultModule": "Ein Modul der Anlage antwortet nicht, etwa für Mischer oder Solar. Bitte prüfen, ob es Strom hat.",

@@ -87,6 +87,7 @@
     "faultHygiene": "Ohrev proti legionele nedosiahol potrebnú teplotu. Zopakuj ho, keď nikto nepoužíva teplú vodu.",
     "faultBus": "Regulátor a kotol nemajú spojenie. Kúrenie môže zostať studené. Daj skontrolovať kábel medzi nimi.",
     "faultRemote": "Priestorová jednotka už neodpovedá. Skontroluj, či má napájanie a či správne sedí v držiaku.",
+    "faultRemoteType": "Priestorová jednotka sa nehodí k hlavnému regulátoru. Ak kúrenie používa snímač tohto displeja, zvoľte inú jednotku v ponuke „Priestorový snímač“.",
     "faultRoomSensor": "Priestorový snímač okruhu neposiela hodnoty. Skontroluj priestorovú jednotku.",
     "faultFlowSensor": "Snímač výstupu okruhu neposiela hodnoty. Zavolaj servis.",
     "faultModule": "Modul zariadenia neodpovedá, napríklad pre zmiešavač alebo soláry. Skontroluj, či má napájanie.",

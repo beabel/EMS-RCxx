@@ -87,6 +87,7 @@
     "faultHygiene": "Ohřev proti legionele nedosáhl potřebné teploty. Zopakuj ho, když nikdo nepoužívá teplou vodu.",
     "faultBus": "Regulátor a kotel nemají spojení. Topení může zůstat studené. Nech zkontrolovat kabel mezi nimi.",
     "faultRemote": "Prostorová jednotka už neodpovídá. Zkontroluj, zda má napájení a správně sedí v držáku.",
+    "faultRemoteType": "Prostorová jednotka se nehodí k hlavnímu regulátoru. Pokud topení používá čidlo tohoto displeje, zvolte jinou jednotku v nabídce „Prostorové čidlo“.",
     "faultRoomSensor": "Prostorové čidlo okruhu neposílá hodnoty. Zkontroluj prostorovou jednotku.",
     "faultFlowSensor": "Čidlo výstupu okruhu neposílá hodnoty. Zavolej servis.",
     "faultModule": "Modul zařízení neodpovídá, například pro směšovač nebo soláry. Zkontroluj, zda má napájení.",
