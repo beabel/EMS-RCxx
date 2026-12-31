@@ -59,8 +59,6 @@ class SensorManager {
     bool hasHumidity(uint32_t now) const {
         return !std::isnan(current(now).humidity);
     }
-    float temperature() const;
-    float humidity() const;
 
   private:
     /// now kann etwas älter als die Messung sein, wenn beide aus verschiedenen Tasks stammen. Das zählt als Alter 0.

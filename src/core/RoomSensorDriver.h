@@ -13,10 +13,6 @@ enum class SensorModel : uint8_t { None, Dht11, Dht22, Ds18b20, Sht3x, Bme280, B
 
 const char * sensorModelName(SensorModel model); ///< zur Anzeige, leer bei None
 
-constexpr bool sensorMeasuresHumidity(SensorModel model) {
-    return model != SensorModel::None && model != SensorModel::Ds18b20 && model != SensorModel::Bmp280;
-}
-
 /// Rechnet eine Aufnahme der RMT-Einheit in Abstände der fallenden Flanken um. Jedes Symbol enthält zwei Abschnitte
 /// zu 16 Bit, den ersten unten: Bit 15 = Pegel, darunter die Dauer in µs. Dauer 0 = Ende der Aufnahme.
 uint8_t dhtIntervals(const uint32_t * symbols, size_t count, uint16_t * us, uint8_t max);

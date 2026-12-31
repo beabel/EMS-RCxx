@@ -12,6 +12,11 @@
 
 namespace app {
 
+/// Ist der Zeitpunkt erreicht? Der Überlauf des Millisekundenzählers nach 49 Tagen stört nicht.
+inline bool due(uint32_t now, uint32_t at) {
+    return static_cast<int32_t>(now - at) >= 0;
+}
+
 struct ProgramId {
     enum class Kind : uint8_t {
         Main,

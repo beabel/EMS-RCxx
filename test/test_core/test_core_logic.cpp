@@ -523,8 +523,8 @@ void test_sensor_filter() {
     sensors.setOffsets(-0.5f, 3);
     sensor.reading = {21.0f, 99.0f};
     sensors.update(1000);
-    TEST_ASSERT_EQUAL_FLOAT(20.5f, sensors.temperature());
-    TEST_ASSERT_EQUAL_FLOAT(100.0f, sensors.humidity());
+    TEST_ASSERT_EQUAL_FLOAT(20.5f, sensors.current(1000).temperature);
+    TEST_ASSERT_EQUAL_FLOAT(100.0f, sensors.current(1000).humidity);
 }
 
 void test_sensor_value_expires() {

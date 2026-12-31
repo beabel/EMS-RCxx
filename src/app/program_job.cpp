@@ -6,16 +6,9 @@
 #include "app/program_service.h"
 
 namespace app {
-namespace {
 
 using core::ApiStatus;
 using Lock = std::lock_guard<std::mutex>;
-
-bool due(uint32_t now, uint32_t at) {
-    return static_cast<int32_t>(now - at) >= 0;
-}
-
-} // namespace
 
 ProgramId ProgramId::at(uint8_t index) {
     if (index >= 16) {

@@ -56,7 +56,6 @@ void expect(RoomSensorDriver & driver, SensorModel model, float temperature, flo
     } else {
         TEST_ASSERT_FLOAT_WITHIN(0.1f, humidity, reading.humidity);
     }
-    TEST_ASSERT_EQUAL(!std::isnan(humidity), sensorMeasuresHumidity(model));
 }
 
 // ---- Treiber ----
@@ -211,15 +210,15 @@ void test_single_spike_is_ignored_real_change_is_taken() {
     manager.update(0);
     sensor.reading = {35, 5}; // Übertragungsfehler mit zufällig passender Prüfsumme
     TEST_ASSERT_TRUE(manager.update(10000) == Update::Implausible);
-    TEST_ASSERT_EQUAL_FLOAT(21, manager.temperature());
-    TEST_ASSERT_EQUAL_FLOAT(50, manager.humidity());
+    TEST_ASSERT_EQUAL_FLOAT(21, manager.current(10000).temperature);
+    TEST_ASSERT_EQUAL_FLOAT(50, manager.current(10000).humidity);
     sensor.reading = {21.2f, 50};
     TEST_ASSERT_TRUE(manager.update(20000) == Update::Ok);
 
     sensor.reading = {26, 40}; // Display in einen anderen Raum getragen
     TEST_ASSERT_TRUE(manager.update(30000) == Update::Implausible);
     TEST_ASSERT_TRUE(manager.update(40000) == Update::Ok);
-    TEST_ASSERT_EQUAL_FLOAT(26, manager.temperature());
+    TEST_ASSERT_EQUAL_FLOAT(26, manager.current(40000).temperature);
 }
 
 void test_offsets_are_limited_and_apply_at_once() {
@@ -228,13 +227,13 @@ void test_offsets_are_limited_and_apply_at_once() {
     sensor.reading = {21, 95};
     manager.update(0);
     manager.setOffsets(-99, 99);
-    TEST_ASSERT_EQUAL_FLOAT(16, manager.temperature());
-    TEST_ASSERT_EQUAL_FLOAT(100, manager.humidity());
+    TEST_ASSERT_EQUAL_FLOAT(16, manager.current(0).temperature);
+    TEST_ASSERT_EQUAL_FLOAT(100, manager.current(0).humidity);
     TEST_ASSERT_TRUE(manager.update(10000) == Update::Ok); // kein vermeintlicher Sprung
     manager.setOffsets(NAN, NAN);
     TEST_ASSERT_TRUE(manager.update(20000) == Update::Ok);
-    TEST_ASSERT_EQUAL_FLOAT(21, manager.temperature());
-    TEST_ASSERT_EQUAL_FLOAT(95, manager.humidity());
+    TEST_ASSERT_EQUAL_FLOAT(21, manager.current(20000).temperature);
+    TEST_ASSERT_EQUAL_FLOAT(95, manager.current(20000).humidity);
 }
 
 // Der Netzwerk-Task merkt sich "now" vor einer langen Anfrage, währenddessen misst der Sensor-Task neu.

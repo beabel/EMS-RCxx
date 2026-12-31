@@ -83,14 +83,4 @@ uint32_t SensorManager::temperatureAge(uint32_t now) const {
     return age(now, temperatureAt_);
 }
 
-float SensorManager::temperature() const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return temperature_;
-}
-
-float SensorManager::humidity() const {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    return humidity_;
-}
-
 } // namespace core

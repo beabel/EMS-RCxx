@@ -121,7 +121,6 @@ void test_plan_over_midnight() {
     const HeatPlan again = plan(after);
     TEST_ASSERT_EQUAL_STRING("330-480:3 930-1500:3 /1", text(again.days[4]).c_str());
     TEST_ASSERT_EQUAL_HEX8_MESSAGE(0x60, sameDays(again, 5), "Samstag bleibt wie Sonntag, das Ende gehört zum Freitag");
-    TEST_ASSERT_EQUAL(WeekProgram::Comfort, again.before(5));
 
     // weiter als bis zur ersten Heizzeit am nächsten Tag geht es nicht
     uint16_t low;

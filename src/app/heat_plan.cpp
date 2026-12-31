@@ -175,11 +175,6 @@ bool DayPlan::operator==(const DayPlan & other) const {
     return count == other.count && rest == other.rest && std::equal(periods, periods + count, other.periods);
 }
 
-uint8_t HeatPlan::before(uint8_t day) const {
-    const DayPlan & yesterday = days[(day + 6) % 7];
-    return yesterday.count && yesterday.periods[yesterday.count - 1].end > kDay ? yesterday.periods[yesterday.count - 1].level : yesterday.rest;
-}
-
 bool planFromPoints(const ProgramPoints & program, HeatPlan & out) {
     out = HeatPlan{};
     // Zuerst nur die Uhrzeiten zählen, Points für alle Tage zugleich wäre auf dem ESP32 viel Stapel.

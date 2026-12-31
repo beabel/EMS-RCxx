@@ -39,9 +39,6 @@ struct HeatPlan {
     static constexpr uint16_t kDay = 1440;
 
     DayPlan days[7]; ///< 0 = Montag
-
-    /// Stufe, die um 0 Uhr noch vom Vortag gilt
-    uint8_t before(uint8_t day) const;
 };
 
 /// false, wenn ein Tag mehr Heizzeiten hat, als sich darstellen lassen
