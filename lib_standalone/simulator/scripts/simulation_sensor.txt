@@ -17,9 +17,9 @@ wait 300
 expect SHT3x
 tap Für die Heizung nutzen
 wait 4000
-expect RC100H
+expect RC100
 shot sensor_auswahl
-tap RC100H
+tap RC100
 wait 300
 tap Starten
 wait 5000
@@ -27,4 +27,4 @@ expect Beenden
 shot sensor_heizung
 tap Beenden
 wait 6000
-expect RC100H
+expect RC100

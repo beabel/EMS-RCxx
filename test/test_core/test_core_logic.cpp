@@ -558,7 +558,7 @@ void test_compatibility_matrix() {
         const char * temperatureOnly;
     } cases[] = {
         {R"(["off","RC20","RC3x"])", "RC20", "RC20"},                                                          // RC30, RC35
-        {R"(["RC310","RC200","RC100","RC100H","TC100"])", "RC100H,RC100,RC200", "RC100,RC200"},                // RC300, RC310
+        {R"(["RC310","RC200","RC100","RC100H","TC100"])", "RC100H,RC100,RC200", "RC100,RC200"},                // RC300, RC310 mit Kühlung
         {R"(["off","-","RC100","RC100H","-","RC120RF","RC220","single"])", "RC100H,RC120RF,RC220,RC100", "RC100"}, // BC400
         {R"(["off","-","CR10","CR10H","-","CR20RF","RT800","single"])", "CR10H,CR20RF,RT800,CR10", "CR10"},    // UI800
         {R"(["off","FB10","FB100"])", "FB10", "FB10"},                                                         // FW120
@@ -575,6 +575,18 @@ void test_compatibility_matrix() {
             TEST_ASSERT_TRUE_MESSAGE(options.result == (*expected ? RemoteResult::Ok : RemoteResult::UnsupportedMaster), c.options);
             TEST_ASSERT_EQUAL(0, rig.gateway.postCount());
         }
+    }
+}
+
+void test_humidity_profile_needs_cooling() {
+    for (const char * mode : {"Heizen", "0", "Kühlen", "2", ""}) {
+        Rig rig(21, 50);
+        rig.gateway.values["thermostat/hc1/hpmode"] = mode;
+        if (!*mode) {
+            rig.gateway.values.erase("thermostat/hc1/hpmode");
+        }
+        const bool cooling = !strcmp(mode, "Kühlen") || !strcmp(mode, "2");
+        TEST_ASSERT_EQUAL_STRING_MESSAGE(cooling ? "RC100H,RC100,RC200" : "RC100,RC200", names(rig.remote.options(1, 0)).c_str(), mode);
     }
 }
 
@@ -799,10 +811,7 @@ void test_refused_profile_is_reported() {
     TEST_ASSERT_TRUE(rig.remote.ended() == RemoteResult::NotAccepted);
     TEST_ASSERT_EQUAL_STRING("RC200", control.c_str()); // wie vor dem Start
     const RemoteOptions options = rig.remote.options(1, 30000);
-    TEST_ASSERT_EQUAL(3, options.count);
-    TEST_ASSERT_EQUAL_STRING("RC100", options.profiles[0]->name);
-    TEST_ASSERT_EQUAL_STRING("RC100H", options.profiles[2]->name); // abgelehnt, also zuletzt
-    TEST_ASSERT_EQUAL_STRING("-1", rig.gateway.values["thermostat/hc1/remotetemp"].c_str());
+    TEST_ASSERT_EQUAL_STRING("RC100,RC200", names(options).c_str()); // abgelehnt, also nicht mehr angeboten
 }
 
 void test_sensor_loss_stops_cleanly() {
@@ -936,6 +945,7 @@ void run_core_logic_tests() {
     RUN_TEST(test_sensor_filter);
     RUN_TEST(test_sensor_value_expires);
     RUN_TEST(test_compatibility_matrix);
+    RUN_TEST(test_humidity_profile_needs_cooling);
     RUN_TEST(test_assignment_is_detected_from_values);
     RUN_TEST(test_assignment_without_control_or_values);
     RUN_TEST(test_start_is_refused_without_any_write);

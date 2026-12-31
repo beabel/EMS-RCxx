@@ -41,7 +41,7 @@ struct RemoteOptions {
     /// ConfirmationRequired: profiles ist gefüllt, start() verlangt aber die ausdrückliche Zustimmung
     RemoteResult             result     = RemoteResult::GatewayError;
     CircuitAssignment        assignment = CircuitAssignment::Unknown;
-    const RemoteProfile *    profiles[kMax] = {}; ///< Vorschlag zuerst, abgelehnte zuletzt
+    const RemoteProfile *    profiles[kMax] = {}; ///< Vorschlag zuerst, ohne abgelehnte
     uint8_t                  count          = 0;
     bool                     fahrenheit     = false;
     /// true: Das Gateway verrät nicht, ob schon eine andere Quelle remotetemp liefert (vor 3.10).
@@ -130,7 +130,9 @@ class RemoteThermostatController {
     ApiStatus sendHumidity(uint32_t now);
     /// true nur, wenn "control" lesbar ist und ein anderes Raumgerät nennt. Der gelesene Wert steht dann in control.
     bool      controlChanged(char * control, size_t size);
-    /// Bietet das Raumgerät bis zum Neustart des Displays erst nach allen anderen an.
+    /// Setzt cooling. false: Das Gateway hat nicht geantwortet.
+    bool      coolingEnabled(uint8_t hc, bool & cooling);
+    /// Bietet das Raumgerät bis zum Neustart des Displays nicht mehr an, solange es andere gibt.
     void      refuse(const char * name);
     void      path(char (&out)[48], const char * entity) const;
 

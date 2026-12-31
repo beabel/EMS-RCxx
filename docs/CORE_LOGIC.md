@@ -53,12 +53,14 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
 
   | Hauptthermostat | mit Feuchte | nur Temperatur |
   | --- | --- | --- |
-  | RC100, RC200, RC300, RC310 | RC100H, RC100, RC200 | RC100, RC200 |
+  | RC100, RC200, RC300, RC310 mit Kühlung | RC100H, RC100, RC200 | RC100, RC200 |
+  | RC100, RC200, RC300, RC310 ohne Kühlung | RC100, RC200 | RC100, RC200 |
   | BC400 | RC100H, RC120RF, RC220, RC100 | RC100 |
   | UI800 | CR10H, CR20RF, RT800, CR10 | CR10 |
   | RC30, RC35 | RC20 | RC20 |
   | FW120 und ähnliche | FB10 | FB10 |
 
+- RC100H ist für Anlagen gedacht, die kühlen. An einem Gaskessel stellte ein RC300 ihn nach wenigen Sekunden auf RC310 zurück. Angeboten wird er deshalb nur, wenn `hpmode` des Heizkreises nicht auf Heizen steht. Fehlt der Wert, fehlt auch RC100H. Die Feuchte zeigt das Display trotzdem an, sie geht dann nur nicht an die Heizung.
 - Bei RC200 ist `restrictsMaster` gesetzt: Der RC300/RC310 schränkt dann seine eigenen Einstellungen für den Heizkreis ein. Die Oberfläche muss darauf hinweisen.
 - `readAssignment()` erkennt aus den EMS-Werten, wer im Raum eines Heizkreises misst. Ein Raumgerät am Bus oder in `control` ergibt `RoomDevice`. Ist keines da und es gibt trotzdem eine gemessene Raumtemperatur (`currtemp`), sitzt der Hauptregler dort: `Master`. Meldet er keine, hängt er am Kessel oder in einem anderen Kreis: `Free`.
 
@@ -74,7 +76,7 @@ Das Fernthermostat schränkt das nicht ein. Es ist nur der Weg, auf dem der Mess
 - Der Ausgangswert von `control` wird vor dem ersten Schreiben dauerhaft gesichert.
 - Die Feuchte wird erst 90 Sekunden nach dem Start gesendet, wenn der Hauptregler das Raumgerät behalten hat, und beim Beenden vor der Temperatur zurückgenommen. Fällt der Regler auf ein Raumgerät ohne Feuchte zurück, behält EMS-ESP sie sonst: Laut Quellcode bestätigt das simulierte Gerät dann keine Abfrage mehr am Bus.
 - Nach dem Start dauert es einige Minuten, bis der Kessel das simulierte Raumgerät am Bus findet. So lange kann der Hauptregler melden, dass die Fernbedienung fehlt (an einem RC300 gesehen: A11 mit 3073 für Heizkreis 3). Dort verschwand die Meldung nach rund vier Minuten von selbst.
-- In den ersten 90 Sekunden nach dem Start wird `control` alle 10 Sekunden geprüft. Hat der Hauptregler das Raumgerät nicht behalten, endet die Simulation mit `NotAccepted`, und der Ausgangswert wird wiederhergestellt. An einem RC300 hielt nur RC200, RC100 und RC100H fielen auf RC310 zurück. Ein abgelehntes Raumgerät steht danach bis zum Neustart des Displays am Ende der Auswahl.
+- In den ersten 90 Sekunden nach dem Start wird `control` alle 10 Sekunden geprüft. Hat der Hauptregler das Raumgerät nicht behalten, endet die Simulation mit `NotAccepted`, und der Ausgangswert wird wiederhergestellt. An einem RC300 hielt nur RC200, RC100 und RC100H fielen auf RC310 zurück. Ein abgelehntes Raumgerät fehlt danach bis zum Neustart des Displays in der Auswahl, außer es bliebe sonst keines übrig.
 - Vor jedem Senden wird `control` zurückgelesen. Nennt es zweimal hintereinander ein anderes Raumgerät, benutzt der Hauptregler die Temperatur nicht. Das Display setzt `control` dann einmal neu, etwa nach einem Neustart des Reglers. Wird es innerhalb von 10 Minuten wieder verstellt, endet die Simulation mit `Replaced`, und die fremde Einstellung bleibt stehen.
 - Gesendet wird alle 60 Sekunden. EMS-ESP verwirft gleiche Werte, die innerhalb von 55 Sekunden kommen.
 - Ohne neue Messung wird nichts gesendet. Liefert der Sensor 4 Minuten lang nichts, wird sauber beendet und danach nicht von selbst neu gestartet.

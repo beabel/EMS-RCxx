@@ -50,6 +50,7 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         values["thermostat/hc1/seltemp"]    = "21.0";
         values["thermostat/hc1/control"]    = "RC310";
         values["thermostat/hc1/remotetemp"] = "-1";
+        values["thermostat/hc1/hpmode"]     = "Heizen & Kühlen";
         addCustom("test_ram", "ram");
         addCustom("test_nvs", "nvs");
         addCustom("test_bus", "ems"); // heißt test_*, schreibt aber auf den Heizungsbus
@@ -269,6 +270,9 @@ class MockEmsEspRestServer : public core::SimulatedTransport {
         }
         if (attribute == "enum" && entity.size() > 8 && entity.substr(entity.size() - 8) == "/control") {
             return reply(controlOptions);
+        }
+        if (attribute == "enum" && entity.size() > 7 && entity.substr(entity.size() - 7) == "/hpmode") {
+            return reply(R"(["Heizen","Kühlen","Heizen & Kühlen","nur Kühlen"])");
         }
         if (attribute == "storage" && entity.rfind("custom/", 0) == 0 && !storage[entity.substr(7)].empty()) {
             return reply(storage[entity.substr(7)]);

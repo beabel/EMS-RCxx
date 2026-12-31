@@ -101,21 +101,28 @@ RemoteOptions RemoteThermostatController::options(uint8_t hc, uint32_t now) {
         return fail(status == ApiStatus::NotFound ? RemoteResult::UnsupportedMaster : RemoteResult::GatewayError);
     }
 
-    const JsonArrayConst list     = choices.as<JsonArrayConst>();
-    const bool           humidity = sensors_.hasHumidity(now);
+    const JsonArrayConst list = choices.as<JsonArrayConst>();
     uint32_t bit = 1; // je Eintrag in kFamilies ein Bit in refused_
     for (const Family & family : kFamilies) {
         if (!contains(list, family.marker)) {
             bit <<= RemoteOptions::kMax;
             continue;
         }
-        for (const bool refused : {false, true}) { // was der Hauptregler schon abgelehnt hat, ans Ende
+        // Ein RC100H gehört zu Heizkreisen, die kühlen. Ein RC300 ohne Kühlung stellt ihn nach wenigen Sekunden zurück.
+        bool humidity = sensors_.hasHumidity(now);
+        if (humidity && !strcmp(family.marker, "RC310") && !coolingEnabled(hc, humidity)) {
+            return fail(RemoteResult::GatewayError);
+        }
+        // Was der Hauptregler schon abgelehnt hat, fehlt ebenfalls, außer es bliebe sonst nichts übrig.
+        for (const bool all : {false, true}) {
             for (uint8_t i = 0; i < RemoteOptions::kMax; i++) {
                 const RemoteProfile & profile = family.profiles[i];
-                if (((refused_ & bit << i) != 0) == refused && profile.name != nullptr && (humidity || !profile.humidity)
-                    && contains(list, profile.name)) {
+                if ((all || (refused_ & bit << i) == 0) && profile.name != nullptr && (humidity || !profile.humidity) && contains(list, profile.name)) {
                     out.profiles[out.count++] = &profile;
                 }
+            }
+            if (out.count > 0) {
+                break;
             }
         }
         break;
@@ -277,6 +284,29 @@ bool RemoteThermostatController::controlChanged(char * control, size_t size) {
     }
     const char * name = choices[atoi(control)] | "";
     return *name && strcmp(name, session_.profile) != 0;
+}
+
+// "hpmode" kommt aus demselben Telegramm wie "control": 0 = nur heizen, sonst mit Kühlung. Die Texte hängen von der Gateway-Sprache ab.
+bool RemoteThermostatController::coolingEnabled(uint8_t hc, bool & cooling) {
+    char url[48];
+    char mode[32];
+    cooling = false;
+    snprintf(url, sizeof(url), "/api/thermostat/hc%u/hpmode/value", static_cast<unsigned>(hc));
+    ApiStatus status = client_.readText(url, mode, sizeof(mode));
+    if (status != ApiStatus::Ok || mode[0] == '\0') { // ohne den Wert kennt der Regler keine Kühlung
+        return status == ApiStatus::Ok || status == ApiStatus::NotFound;
+    }
+    if (mode[0] >= '0' && mode[0] <= '9') {
+        cooling = atoi(mode) > 0;
+        return true;
+    }
+    JsonDocument all;
+    JsonDocument choices;
+    all.set(true);
+    snprintf(url, sizeof(url), "/api/thermostat/hc%u/hpmode/enum", static_cast<unsigned>(hc));
+    status  = client_.readJson(url, all, choices);
+    cooling = status == ApiStatus::Ok && strcmp(choices[0] | "", mode) != 0;
+    return status == ApiStatus::Ok || status == ApiStatus::NotFound;
 }
 
 void RemoteThermostatController::refuse(const char * name) {

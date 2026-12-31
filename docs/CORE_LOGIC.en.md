@@ -53,12 +53,14 @@ The remote thermostat does not restrict any of this. It is only the way in which
 
   | Master thermostat | with humidity | temperature only |
   | --- | --- | --- |
-  | RC100, RC200, RC300, RC310 | RC100H, RC100, RC200 | RC100, RC200 |
+  | RC100, RC200, RC300, RC310 with cooling | RC100H, RC100, RC200 | RC100, RC200 |
+  | RC100, RC200, RC300, RC310 without cooling | RC100, RC200 | RC100, RC200 |
   | BC400 | RC100H, RC120RF, RC220, RC100 | RC100 |
   | UI800 | CR10H, CR20RF, RT800, CR10 | CR10 |
   | RC30, RC35 | RC20 | RC20 |
   | FW120 and similar | FB10 | FB10 |
 
+- RC100H is meant for systems that cool. On a gas boiler an RC300 set it back to RC310 after a few seconds. It is therefore only offered if `hpmode` of the heating circuit is not set to heating. If the value is missing, RC100H is missing too. The display still shows the humidity, it just does not send it to the heating system.
 - For RC200, `restrictsMaster` is set: the RC300/RC310 then restricts its own settings for the heating circuit. The user interface must point this out.
 - `readAssignment()` uses the EMS values to detect who measures in the room of a heating circuit. A room unit on the bus or in `control` yields `RoomDevice`. If there is none and a measured room temperature (`currtemp`) exists anyway, the master controller is located there: `Master`. If it reports none, it is mounted on the boiler or in another circuit: `Free`.
 
@@ -74,7 +76,7 @@ The remote thermostat does not restrict any of this. It is only the way in which
 - The original value of `control` is stored permanently before the first write.
 - Humidity is only sent 90 seconds after the start, once the thermostat has kept the room unit, and it is withdrawn before the temperature when stopping. If the thermostat falls back to a room unit without humidity, EMS-ESP would otherwise keep it: according to the source code the simulated unit then no longer acknowledges polls on the bus.
 - After the start it takes a few minutes until the boiler finds the simulated room unit on the bus. Until then the thermostat may report that the remote control is missing (seen on an RC300: A11 with 3073 for heating circuit 3). There the message disappeared by itself after about four minutes.
-- During the first 90 seconds after the start `control` is checked every 10 seconds. If the thermostat did not keep the room unit, the simulation ends with `NotAccepted` and the original value is restored. On one RC300 only RC200 was kept, RC100 and RC100H fell back to RC310. A refused room unit then moves to the end of the list until the display restarts.
+- During the first 90 seconds after the start `control` is checked every 10 seconds. If the thermostat did not keep the room unit, the simulation ends with `NotAccepted` and the original value is restored. On one RC300 only RC200 was kept, RC100 and RC100H fell back to RC310. A refused room unit is then no longer offered until the display restarts, unless nothing else would be left.
 - `control` is read back before each value is sent. If it names a different room unit twice in a row, the thermostat is not using the temperature. The display then sets `control` once more, for example after the thermostat restarted. If it is changed again within 10 minutes, the simulation ends with `Replaced` and the other setting is left as it is.
 - A value is sent every 60 seconds. EMS-ESP discards identical values that arrive within 55 seconds.
 - Without a new measurement nothing is sent. If the sensor provides nothing for 4 minutes, the simulation ends cleanly and does not restart by itself.
