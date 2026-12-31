@@ -4,6 +4,8 @@
 
 Touch display for operating a heating system through the REST API of an existing [EMS-ESP32](https://github.com/emsesp/EMS-ESP32) gateway.
 
+With a temperature sensor the display becomes an inexpensive room unit in place of an RC200, with no bus cable to the heating system. It reports the room temperature to the thermostat over WiFi and the gateway and does more than the original: colour touch operation, a web interface in the browser, updates over WiFi, plus schedules and hot water on the same device. The display still needs power, for example from a USB power supply. So far this has been tested on a real system as an RC200 with an RC300. Depending on the thermostat, other room units are offered as well.
+
 **Status:** The firmware runs on the 2.8" display, the 5" boards have not been tried on real hardware yet. Changes on the display take effect on the heating system immediately. Tested on a real system so far: one RC300 with operating mode, time program, hot water and the room sensor as RC200. Other controllers have only been tested in the simulation.
 
 Ready-made firmware is available under [Releases](https://github.com/beabel/EMS-RCxx/releases), the illustrated guide and the live demo are at [beabel.github.io/EMS-RCxx](https://beabel.github.io/EMS-RCxx/en/).

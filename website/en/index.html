@@ -13,7 +13,7 @@
 <nav class="top"><strong>EMS-RCxx</strong><a href="../demo/">Live demo</a><a href="https://github.com/beabel/EMS-RCxx">Source code</a><a href="../de/" lang="de" hreflang="de">Deutsch</a></nav>
 <div class="day"></div>
 <div class="hero">
-<div><h1>Keep an eye on your heating without a trip to the basement</h1><p>EMS-RCxx turns an inexpensive touch display into a control unit for heating systems with an EMS-ESP32 gateway. It shows temperatures, schedules and faults and runs entirely on your own WiFi.</p><div class="buttons"><a class="button main" href="../demo/">Try it in the browser</a><a class="button" href="#install">Install and set up</a></div></div>
+<div><h1>Keep an eye on your heating without a trip to the basement</h1><p>EMS-RCxx turns an inexpensive touch display into a control unit for heating systems with an EMS-ESP32 gateway. It shows temperatures, schedules and faults and runs entirely on your own WiFi.</p><p><strong>With a temperature sensor the display becomes an inexpensive room unit in place of an RC200, with no bus cable to the heating system.</strong> It reports the room temperature to the thermostat over WiFi and the gateway and does more than the original: colour touch operation, a web interface in the browser, updates over WiFi, plus schedules and hot water on the same device.</p><div class="buttons"><a class="button main" href="../demo/">Try it in the browser</a><a class="button" href="#install">Install and set up</a></div></div>
 <div class="screen"><img src="img/gross_start.png" width="800" height="480" alt="Home page on the 5-inch display with three heating circuits, hot water, heating and solar"></div>
 </div>
 </header>
@@ -234,6 +234,7 @@
 
 <section id="room-sensor">
 <h2>Room sensor</h2>
+<p>With a sensor the display replaces a room unit such as the RC200, with no bus cable to the heating system. The display still needs power, for example from a USB power supply. So far this has been tested on a real system as an RC200 with an RC300. Depending on the thermostat, other room units are offered as well.</p>
 <p>A connected sensor measures temperature and, depending on the type, humidity. DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 and BMP280 are supported. The display detects it by itself.</p>
 <p>By default the readings are only shown. Under "More" &gt; "Room sensor" &gt; "Use for the heating" the display reports them to the heating system as a room unit. The line shows the current state: "Display only", "Checking ..." or, for example, "as RC200". Once the thermostat accepts the room unit, the start page shows this in green as well. If it is refused, the display warns with "Not used" and the thermostat heats without this sensor. The display always shows the humidity, but with thermostats such as RC300 and RC310 it only sends it to the heating if the system has cooling.</p>
 <div class="shots">

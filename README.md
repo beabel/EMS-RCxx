@@ -4,6 +4,8 @@ Deutsch | [English](README.en.md)
 
 Touch-Display zur Bedienung einer Heizung über die REST-API eines vorhandenen [EMS-ESP32](https://github.com/emsesp/EMS-ESP32)-Gateways.
 
+Mit einem Temperatursensor wird das Display zum günstigen Raumgerät anstelle eines RC200, ohne Buskabel zur Heizung. Es meldet die Raumtemperatur über WLAN und das Gateway an den Regler und kann mehr als das Original: farbige Touch-Bedienung, Weboberfläche im Browser, Updates über WLAN, dazu Zeitprogramme und Warmwasser am selben Gerät. Strom braucht das Display weiterhin, zum Beispiel über ein USB-Netzteil. An einer echten Anlage geprüft ist das bisher als RC200 an einem RC300, je nach Regler werden auch andere Raumgeräte angeboten.
+
 **Stand:** Die Firmware läuft auf dem 2,8"-Display, die 5"-Boards sind noch nicht am Gerät erprobt. Änderungen am Display wirken sofort auf die Heizung. An einer echten Anlage geprüft sind bisher ein RC300 mit Betriebsart, Zeitprogramm, Warmwasser und dem Raumsensor als RC200, andere Regler nur in der Simulation.
 
 Fertige Firmware steht unter [Releases](https://github.com/beabel/EMS-RCxx/releases), Anleitung mit Bildern und Live-Demo unter [beabel.github.io/EMS-RCxx](https://beabel.github.io/EMS-RCxx/de/).

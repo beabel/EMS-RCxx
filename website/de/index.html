@@ -13,7 +13,7 @@
 <nav class="top"><strong>EMS-RCxx</strong><a href="../demo/">Live-Demo</a><a href="https://github.com/beabel/EMS-RCxx">Quellcode</a><a href="../en/" lang="en" hreflang="en">English</a></nav>
 <div class="day"></div>
 <div class="hero">
-<div><h1>Die Heizung im Blick, ohne in den Keller zu gehen</h1><p>EMS-RCxx macht aus einem günstigen Touch-Display ein Bediengerät für Heizungen mit EMS-ESP32-Gateway. Es zeigt Temperaturen, Zeitprogramme und Störungen und läuft ganz im eigenen WLAN.</p><div class="buttons"><a class="button main" href="../demo/">Im Browser ausprobieren</a><a class="button" href="#aufspielen">Aufspielen und einrichten</a></div></div>
+<div><h1>Die Heizung im Blick, ohne in den Keller zu gehen</h1><p>EMS-RCxx macht aus einem günstigen Touch-Display ein Bediengerät für Heizungen mit EMS-ESP32-Gateway. Es zeigt Temperaturen, Zeitprogramme und Störungen und läuft ganz im eigenen WLAN.</p><p><strong>Mit einem Temperatursensor wird das Display zum günstigen Raumgerät anstelle eines RC200, ohne Buskabel zur Heizung.</strong> Es meldet die Raumtemperatur über WLAN und das Gateway an den Regler und kann mehr als das Original: farbige Touch-Bedienung, Weboberfläche im Browser, Updates über WLAN, dazu Zeitprogramme und Warmwasser am selben Gerät.</p><div class="buttons"><a class="button main" href="../demo/">Im Browser ausprobieren</a><a class="button" href="#aufspielen">Aufspielen und einrichten</a></div></div>
 <div class="screen"><img src="img/gross_start.png" width="800" height="480" alt="Startseite auf dem 5-Zoll-Display mit drei Heizkreisen, Warmwasser, Heizung und Solar"></div>
 </div>
 </header>
@@ -234,6 +234,7 @@
 
 <section id="raumsensor">
 <h2>Raumsensor</h2>
+<p>Mit Sensor ersetzt das Display ein Raumgerät wie das RC200, ohne Buskabel zur Heizung. Strom braucht das Display weiterhin, zum Beispiel über ein USB-Netzteil. An einer echten Anlage geprüft ist das bisher als RC200 an einem RC300, je nach Regler werden auch andere Raumgeräte angeboten.</p>
 <p>Ein angeschlossener Sensor misst Temperatur und je nach Bauart die Luftfeuchte. Unterstützt werden DHT11, DHT22, AM2302, DS18B20, SHT30, SHT31, SHT35, BME280 und BMP280. Das Display erkennt ihn von selbst.</p>
 <p>Ab Werk werden die Werte nur angezeigt. Unter „Mehr“ &gt; „Raumsensor“ &gt; „Für die Heizung nutzen“ meldet das Display sie als Raumgerät an die Heizung. In der Zeile steht, was gerade gilt: „Nur Anzeige“, „Wird geprüft ...“ oder zum Beispiel „als RC200“. Nimmt der Regler das Raumgerät an, steht das auch grün auf der Startseite. Lehnt er es ab, warnt das Display mit „Nicht genutzt“, dann heizt der Regler ohne diesen Sensor. Die Luftfeuchte zeigt das Display immer an, an Reglern wie RC300 und RC310 geht sie nur bei Anlagen mit Kühlung an die Heizung.</p>
 <div class="shots">
